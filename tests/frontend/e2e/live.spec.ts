@@ -371,6 +371,38 @@ async function expectNoHorizontalOverflow(page: Page) {
     .toBe(0);
 }
 
+async function measureWrappedTitle(title: Locator) {
+  return title.evaluate((node: HTMLTextAreaElement | HTMLInputElement) => {
+    const box = node.getBoundingClientRect();
+    const lineHeight = parseFloat(getComputedStyle(node).lineHeight);
+    const lines = Math.round(node.clientHeight / lineHeight);
+    const x = box.x + box.width / 2;
+    // 同时检查上下边缘和每行中心，吸顶工具条可能只遮住中间一行。
+    const samples = [
+      box.top + 1,
+      ...Array.from(
+        { length: lines },
+        (_, i) => box.top + (i + 0.5) * lineHeight,
+      ),
+      box.bottom - 1,
+    ];
+    return {
+      lines,
+      fullyVisible: samples.every(
+        (y) => document.elementFromPoint(x, y) === node,
+      ),
+      scrollLeft: node.scrollLeft,
+      scrollTop: node.scrollTop,
+      widthOverflow: node.scrollWidth - node.clientWidth,
+      heightOverflow: node.scrollHeight - node.clientHeight,
+      caretAtEnd:
+        node.selectionStart === node.value.length &&
+        node.selectionEnd === node.value.length,
+      bodyScrollTop: node.closest(".overflow-y-auto")?.scrollTop,
+    };
+  });
+}
+
 for (const theme of ["light", "dark"] as const) {
   test(`任务标题行支持创建、编辑与窄抽屉 ${theme}`, async ({
     page,
@@ -395,28 +427,21 @@ for (const theme of ["light", "dark"] as const) {
       path: testInfo.outputPath("create.png"),
       scale: "css",
     });
-    await page.setViewportSize({ width: 328, height: 800 });
-    await expect(dialog).toHaveCSS("width", "280px");
-    await expectTitleBesideType(type, editor);
-    await expect(
-      dialog.getByRole("button", { name: "关闭", exact: true }),
-    ).toBeInViewport({ ratio: 1 });
-    await expectNoHorizontalOverflow(page);
     const title = "查看英伟达最新动态";
     await editor.fill(title);
-    await page.screenshot({
-      path: testInfo.outputPath("create-narrow.png"),
-      scale: "css",
+    let createRequests = 0;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().endsWith("/tasks")) createRequests++;
     });
     const submitted = page.waitForResponse(
       (r) => r.request().method() === "POST" && r.url().endsWith("/tasks"),
     );
-    await editor.press("Control+Enter");
+    await editor.press(theme === "light" ? "Control+Enter" : "Meta+Enter");
     const created = await submitted;
     expect(created.status()).toBe(201);
+    expect(created.request().postDataJSON().title).toBe(title);
     expect(created.request().postDataJSON()).not.toHaveProperty("acceptance");
     const task = await created.json();
-    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(board + "?task=" + task.display_id);
     const drawer = page.getByRole("dialog");
     const detailTitle = drawer.getByRole("textbox", { name: "任务标题" });
@@ -448,18 +473,82 @@ for (const theme of ["light", "dark"] as const) {
     expect((await saved).status()).toBe(200);
     await page.reload();
     await expect(detailTitle).toHaveValue(longTitle);
-    // 默认抽屉宽度为视口减 378px。
-    await page.setViewportSize({ width: 658, height: 800 });
-    await expect(drawer).toHaveCSS("width", "280px");
-    await expectTitleBesideType(chip, detailTitle);
-    expect((await detailTitle.boundingBox())!.height).toBeGreaterThan(32);
+    await drawer.getByRole("button", { name: "展开", exact: true }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "任务标题" })).toHaveValue(
+      longTitle,
+    );
+
+    await page.setViewportSize({ width: 328, height: 800 });
+    await page.goto(board + "?view=list");
+    await expect(
+      page.getByRole("heading", { name: "任务", exact: true, level: 1 }),
+    ).toBeVisible();
+    await page.keyboard.press("c");
+    await expect(dialog).toHaveCSS("width", "280px");
+    await expect(editor).toBeFocused();
+    await editor.fill(longTitle);
+    await editor.press("End");
+    await expectTitleBesideType(type, editor);
     await expectNoHorizontalOverflow(page);
     await expect(
-      drawer.getByRole("button", { name: "关闭", exact: true }),
+      dialog.getByRole("button", { name: "关闭", exact: true }),
     ).toBeInViewport({ ratio: 1 });
+    const expected = {
+      fullyVisible: true,
+      caretAtEnd: true,
+      scrollLeft: 0,
+      scrollTop: 0,
+      widthOverflow: 0,
+      heightOverflow: 0,
+      bodyScrollTop: 0,
+    };
+    const createLayout = await measureWrappedTitle(editor);
+    expect(createLayout.lines).toBeGreaterThanOrEqual(2);
+    expect(createLayout).toMatchObject(expected);
     await page.screenshot({
-      path: testInfo.outputPath("detail-narrow.png"),
+      path: testInfo.outputPath("create-narrow.png"),
       scale: "css",
+      caret: "initial",
     });
+    await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await page.getByRole("button", { name: "放弃", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(createRequests).toBe(1);
+
+    await page.setViewportSize({ width: 658, height: 800 });
+    await page
+      .getByRole("button", {
+        name: new RegExp("^" + task.display_id + " ", "i"),
+      })
+      .press("Enter");
+    for (const focus of ["mouse", "tab"] as const) {
+      await expect(drawer).toHaveCSS("width", "280px");
+      await expect(detailTitle).toHaveValue(longTitle);
+      if (focus === "mouse") {
+        const box = (await detailTitle.boundingBox())!;
+        await detailTitle.click({
+          position: { x: box.width - 6, y: box.height - 10 },
+        });
+      } else {
+        await chip.press("Tab");
+      }
+      await expect(detailTitle).toBeFocused();
+      await page.keyboard.press("End");
+      await expectTitleBesideType(chip, detailTitle);
+      await expectNoHorizontalOverflow(page);
+      await expect(
+        drawer.getByRole("button", { name: "关闭", exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+      const detailLayout = await measureWrappedTitle(detailTitle);
+      expect(detailLayout.lines).toBeGreaterThanOrEqual(2);
+      expect(detailLayout).toMatchObject(expected);
+      await page.screenshot({
+        path: testInfo.outputPath(`detail-narrow-${focus}.png`),
+        scale: "css",
+        caret: "initial",
+      });
+      if (focus === "mouse") await page.reload();
+    }
   });
 }

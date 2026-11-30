@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { cn, dismissOnBackdrop } from "@openfox/ui";
+import { TaskTextArea } from "../TaskTextArea";
 
 /**
  * 「撰写式」弹窗外壳（Figma 新建任务 / 新建专项）：遮罩 + 圆角卡片 + 顶部一行（面包屑与右侧操作）。
@@ -87,20 +88,23 @@ export function ComposeFields({
   children?: ReactNode;
 }) {
   const submitOnEnter = (event: React.KeyboardEvent) => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) onSubmit();
+    if (
+      !event.nativeEvent.isComposing &&
+      event.key === "Enter" &&
+      (event.metaKey || event.ctrlKey)
+    ) {
+      event.preventDefault();
+      onSubmit();
+    }
   };
-  const titleInput = (
-    <input
-      data-autofocus
-      aria-label={titlePlaceholder}
-      placeholder={titlePlaceholder}
-      value={title}
-      maxLength={titleMax}
-      onChange={(event) => onTitle(event.target.value)}
-      onKeyDown={submitOnEnter}
-      className="min-w-0 w-full bg-transparent text-title font-medium outline-none placeholder:text-fg-subtle focus-visible:shadow-none"
-    />
-  );
+  const titleProps = {
+    "data-autofocus": true,
+    "aria-label": titlePlaceholder,
+    placeholder: titlePlaceholder,
+    value: title,
+    maxLength: titleMax,
+    onKeyDown: submitOnEnter,
+  };
   return (
     <div
       className={cn(
@@ -110,12 +114,21 @@ export function ComposeFields({
     >
       {children}
       {titleLead ? (
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-start gap-2">
           {titleLead}
-          {titleInput}
+          <TaskTextArea
+            {...titleProps}
+            singleLine
+            onValueChange={onTitle}
+            className="flex-1 text-title font-medium"
+          />
         </div>
       ) : (
-        titleInput
+        <input
+          {...titleProps}
+          onChange={(event) => onTitle(event.target.value)}
+          className="min-w-0 w-full bg-transparent text-title font-medium outline-none placeholder:text-fg-subtle focus-visible:shadow-none"
+        />
       )}
       <textarea
         aria-label={descPlaceholder}
