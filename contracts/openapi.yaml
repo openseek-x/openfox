@@ -15899,6 +15899,24 @@ paths:
         '204': { description: 已删除 }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /v1/organizations/{organizationID}/attachments/{attachmentID}/office-preview:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationID'
+      - { name: attachmentID, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAttachmentOfficePreview
+      summary: 将 Office 附件（.doc / .xls / .docx / .xlsx / .pptx）经隔离渲染服务转为 PDF 预览
+      description: |
+        复用与下载附件一致的权限校验。未配置隔离渲染服务或转换失败时返回 503 OFFICE_PREVIEW_UNAVAILABLE。
+      responses:
+        '200':
+          description: PDF 预览
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /v1/device/organizations/{organizationID}/runs/{runID}/attachments/{attachmentID}:
     parameters:
       - $ref: "#/components/parameters/OrganizationID"

@@ -130,7 +130,7 @@ test("canvas keeps layout, flushes exact edited Markdown before annotating and o
     ),
   );
   const geometry = await body.boundingBox();
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   expect(await body.boundingBox()).toEqual(geometry);
   await pick(page);
   await page
@@ -200,7 +200,7 @@ test("canvas does not interrupt composition or submit a selection whose text cha
   await page.goto("/o/o1/chat/c1?artifact=doc:s1:n1");
   const body = page.locator(".doc-body");
   await expect(body).toContainText("中文画布");
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   await body.focus();
   await body.dispatchEvent("compositionstart", { data: "中" });
   await pick(page);

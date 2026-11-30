@@ -64,6 +64,8 @@ const capabilities: Record<ArtifactPreviewKind, PreviewCapabilities> = {
     sourceToggle: false,
     editable: false,
   },
+  xls: { selection: [], sourceToggle: false, editable: false },
+  doc: { selection: [], sourceToggle: false, editable: false },
   binary: { selection: [], sourceToggle: false, editable: false },
 };
 export const previewCapabilities = (

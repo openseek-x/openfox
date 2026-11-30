@@ -1,0 +1,424 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { utils, write } from "xlsx";
+
+import type { Attachment, RunArtifact } from "@openfox/api";
+import { json, renderSettings, type Call } from "../../settings/testing";
+import { ORG, chatBase, message, run, summary } from "../fixtures";
+import { resetLocalFileRegistry } from "./localFiles";
+import { artifactPreviewKind, localFilePreviewKind } from "./model";
+import {
+  buildWorkbookFromBinary,
+  buildWorkbookFromDelimitedText,
+  extractSpreadsheetThumbnailRows,
+} from "./sheet/workbookAdapter";
+
+vi.mock("docx-preview", () => ({
+  renderAsync: vi.fn(async (_buf: ArrayBuffer, container: HTMLElement) => {
+    const wrapper = document.createElement("div");
+    wrapper.className = "openfox-docx-wrapper";
+    const section = document.createElement("section");
+    section.className = "openfox-docx";
+    section.textContent = "合同条款正文示例";
+    wrapper.appendChild(section);
+    container.appendChild(wrapper);
+  }),
+}));
+
+function makeXlsxBytes(): ArrayBuffer {
+  const wb = utils.book_new();
+  const ws1 = utils.aoa_to_sheet([
+    ["项目", "金额", "合计"],
+    ["研发", 100, { f: "B2*2", v: 200 }],
+  ]);
+  const ws2 = utils.aoa_to_sheet([["说明"], ["第二张工作表"]]);
+  utils.book_append_sheet(wb, ws1, "预算表");
+  utils.book_append_sheet(wb, ws2, "备注");
+  const out = write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  return out;
+}
+
+const makeArtifact = (
+  id: string,
+  name: string,
+  mime: string,
+  extra: Partial<RunArtifact> = {},
+): RunArtifact => ({
+  content_id: `content-${id}`,
+  content_revision: 1,
+  head_artifact_id: id,
+  organization_id: "o1",
+  id,
+  run_id: "r1",
+  name,
+  size_bytes: 128,
+  sha256: "b".repeat(64),
+  mime_type: mime,
+  state: "AVAILABLE",
+  retention_until: "2099-01-01T00:00:00Z",
+  pinned: false,
+  version: 1,
+  created_at: "2026-11-30T08:00:00Z",
+  ...extra,
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  resetLocalFileRegistry();
+  URL.createObjectURL = vi.fn(() => "blob:preview");
+  URL.revokeObjectURL = vi.fn();
+});
+
+afterEach(() => {
+  localStorage.clear();
+  resetLocalFileRegistry();
+});
+
+describe("OPE-29 · 工作簿适配器与类型识别", () => {
+  it("识别 .xlsx / .xls / .csv / .tsv / .docx / .doc 预览类型", () => {
+    expect(artifactPreviewKind({ name: "a.csv", mime_type: "text/csv" })).toBe(
+      "table",
+    );
+    expect(
+      artifactPreviewKind({
+        name: "a.tsv",
+        mime_type: "text/tab-separated-values",
+      }),
+    ).toBe("table");
+    expect(
+      artifactPreviewKind({
+        name: "legacy.xls",
+        mime_type: "application/vnd.ms-excel",
+      }),
+    ).toBe("xls");
+    expect(
+      artifactPreviewKind({
+        name: "legacy.doc",
+        mime_type: "application/msword",
+      }),
+    ).toBe("doc");
+    expect(localFilePreviewKind("AccessKey (1).csv", "text/plain")).toBe(
+      "table",
+    );
+    expect(localFilePreviewKind("budget.xlsx", "application/zip")).toBe("xlsx");
+    expect(localFilePreviewKind("old.xls", "application/octet-stream")).toBe(
+      "xls",
+    );
+    expect(localFilePreviewKind("spec.docx", "application/zip")).toBe("docx");
+    expect(localFilePreviewKind("old.doc", "application/octet-stream")).toBe(
+      "doc",
+    );
+  });
+
+  it("将 CSV 转为默认工作表名为 CSV import 的工作簿并保留精确字节锚点", () => {
+    const model = buildWorkbookFromDelimitedText(
+      "KeyId,Secret\nAK001,yfsiCFI4I0ikrNVvS9YodUMfwQqxEQ\n",
+      "AccessKey (1).csv",
+    );
+    expect(model.sheets).toHaveLength(1);
+    expect(model.sheets[0]!.name).toBe("CSV import");
+    expect(model.sheets[0]!.cells.get("1:1")?.display).toBe(
+      "yfsiCFI4I0ikrNVvS9YodUMfwQqxEQ",
+    );
+    expect(model.csvRows?.[1]?.[1]?.anchor).toMatchObject({
+      kind: "cell",
+      row: 1,
+      column: 1,
+    });
+    expect(extractSpreadsheetThumbnailRows(model, 2, 2)).toEqual([
+      ["KeyId", "Secret"],
+      ["AK001", "yfsiCFI4I0ikrNVvS9YodUMfwQqxEQ"],
+    ]);
+  });
+
+  it("解析多工作表 .xlsx 二进制文件并保留公式与工作表名称", () => {
+    const model = buildWorkbookFromBinary(makeXlsxBytes(), "预算.xlsx");
+    expect(model.sheets.map((s) => s.name)).toEqual(["预算表", "备注"]);
+    expect(model.sheets[0]!.cells.get("1:2")?.formula).toBe("=B2*2");
+  });
+
+  it("拒绝损坏或伪装为 .xlsx 的纯文本内容以触发兜底回退", () => {
+    const badBytes = new TextEncoder().encode("not a real xlsx").buffer;
+    expect(() => buildWorkbookFromBinary(badBytes, "broken.xlsx")).toThrow();
+  });
+});
+
+describe("OPE-29 · 侧边栏电子表格、Word 与对话卡片全链路", () => {
+  it("CSV 在侧边栏展示坐标框、fx 内容栏、行列高亮、缩放下拉、提出修改要求与 CSV import 标签", async () => {
+    const csvArtifact = makeArtifact("a-csv", "AccessKey (1).csv", "text/csv");
+    renderSettings(
+      "/o/o1/chat/c1?artifact=a-csv",
+      chatBase((call: Call) => {
+        if (call.path === `${ORG}/conversations/c1`)
+          return json(200, summary("c1"));
+        if (call.path === `${ORG}/conversations`)
+          return json(200, {
+            conversations: [summary("c1")],
+            next_cursor: null,
+          });
+        if (call.path === `${ORG}/conversations/c1/messages`)
+          return json(200, { messages: [], next_cursor: 0 });
+        if (call.path === `${ORG}/conversations/c1/artifacts`)
+          return json(200, { artifacts: [csvArtifact] });
+        if (call.path === `${ORG}/runs/r1/artifacts/a-csv`)
+          return new Response(
+            "AccessKeyId,AccessKeySecret\nLTAI5t,yfsiCFI4I0ikrNVvS9YodUMfwQqxEQ\n",
+          );
+        return undefined;
+      }),
+    );
+
+    const aside = await screen.findByRole("complementary", {
+      name: "会话产物",
+    });
+    expect(
+      await within(aside).findByRole("tab", { name: "CSV import" }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(
+      within(aside).getByRole("button", { name: "提出修改要求" }),
+    ).toBeInTheDocument();
+    expect(within(aside).getByRole("combobox", { name: "缩放" })).toHaveValue(
+      "1",
+    );
+
+    // 浏览态即可点选 B2 单元格并在 fx 栏查看完整值
+    const cellB2 = within(aside).getByRole("button", {
+      name: "第 2 行，第 2 列",
+    });
+    await userEvent.click(cellB2);
+    expect(
+      within(aside).getByTestId("spreadsheet-cell-coordinate"),
+    ).toHaveTextContent("B2");
+    expect(
+      within(aside).getByRole("textbox", { name: "单元格内容与公式栏" }),
+    ).toHaveValue("yfsiCFI4I0ikrNVvS9YodUMfwQqxEQ");
+
+    // 缩放比例切换
+    fireEvent.change(within(aside).getByRole("combobox", { name: "缩放" }), {
+      target: { value: "1.25" },
+    });
+    expect(within(aside).getByRole("combobox", { name: "缩放" })).toHaveValue(
+      "1.25",
+    );
+  });
+
+  it("新对话输入框添加本地 CSV 文件后，点击缩略图卡片可在右侧侧边栏直接预览", async () => {
+    renderSettings(
+      "/o/o1/chat?agent=a1",
+      chatBase((call: Call) => {
+        if (call.path === `${ORG}/conversations`)
+          return json(200, { conversations: [], next_cursor: null });
+        return undefined;
+      }),
+    );
+
+    const fileInput = await screen.findByTestId("composer-file-input");
+    const csvFile = new File(
+      ["ColA,ColB\nval1,secret_val_2\n"],
+      "AccessKey (1).csv",
+      { type: "text/csv" },
+    );
+    await userEvent.upload(fileInput, csvFile);
+
+    const cardButton = await screen.findByRole("button", {
+      name: "在侧边栏预览 AccessKey (1).csv",
+    });
+    await userEvent.click(cardButton);
+
+    const aside = await screen.findByRole("complementary", {
+      name: "会话产物",
+    });
+    expect(
+      await within(aside).findByRole("tab", { name: "AccessKey (1).csv" }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(
+      await within(aside).findByRole("tab", { name: "CSV import" }),
+    ).toBeInTheDocument();
+  });
+
+  it("消息附件中的 .docx 与 .doc 点击后在右侧侧边栏打开（.docx 走 docx-preview，.doc 未配转换服务时降级提示下载）", async () => {
+    const docxAttachment: Attachment = {
+      id: "att-docx",
+      owner_kind: "CONVERSATION",
+      conversation_id: "c1",
+      message_id: "m1",
+      name: "合作方案.docx",
+      content_type: "application/zip",
+      size_bytes: 1024,
+      uploaded_by: "u1",
+      uploader_name: "林",
+      created_at: "2026-11-30T08:00:00Z",
+      previewable: false,
+      can_delete: false,
+    };
+    const docAttachment: Attachment = {
+      id: "att-doc",
+      owner_kind: "CONVERSATION",
+      conversation_id: "c1",
+      message_id: "m1",
+      name: "旧版合同.doc",
+      content_type: "application/octet-stream",
+      size_bytes: 2048,
+      uploaded_by: "u1",
+      uploader_name: "林",
+      created_at: "2026-11-30T08:00:00Z",
+      previewable: false,
+      can_delete: false,
+    };
+
+    renderSettings(
+      "/o/o1/chat/c1",
+      chatBase((call: Call) => {
+        if (call.path === `${ORG}/conversations/c1`)
+          return json(200, summary("c1"));
+        if (call.path === `${ORG}/conversations`)
+          return json(200, {
+            conversations: [summary("c1")],
+            next_cursor: null,
+          });
+        if (call.path === `${ORG}/conversations/c1/artifacts`)
+          return json(200, { artifacts: [] });
+        if (call.path === `${ORG}/conversations/c1/messages`)
+          return json(200, {
+            messages: [
+              message(1, {
+                body: "请查看两份 Word 文件",
+                attachments: [docxAttachment, docAttachment],
+              }),
+            ],
+            next_cursor: 0,
+          });
+        if (call.path === `${ORG}/attachments/att-docx`)
+          return new Response(new Uint8Array([80, 75, 3, 4]));
+        if (call.path === `${ORG}/attachments/att-doc/office-preview`)
+          return json(503, {
+            error: {
+              code: "OFFICE_PREVIEW_UNAVAILABLE",
+              message: "unavailable",
+            },
+          });
+        return undefined;
+      }),
+    );
+
+    // 打开 .docx 附件
+    await userEvent.click(
+      await screen.findByRole("button", { name: "打开 合作方案.docx" }),
+    );
+    const aside = await screen.findByRole("complementary", {
+      name: "会话产物",
+    });
+    expect(
+      await within(aside).findByText("合同条款正文示例"),
+    ).toBeInTheDocument();
+
+    // 打开旧版 .doc 附件 -> 503 降级提示与下载
+    await userEvent.click(
+      screen.getByRole("button", { name: "打开 旧版合同.doc" }),
+    );
+    await waitFor(() =>
+      expect(
+        within(aside).getByTestId("legacy-doc-fallback"),
+      ).toBeInTheDocument(),
+    );
+    expect(
+      within(aside).getByText(/当前服务未启用旧版 Word/),
+    ).toBeInTheDocument();
+  });
+
+  it("Run 产物中的 .xlsx 多工作表可在侧边栏切换工作表并在 fx 栏查看公式", async () => {
+    const xlsxArtifact = makeArtifact(
+      "a-xlsx",
+      "Q4预算.xlsx",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    const bytes = makeXlsxBytes();
+    renderSettings(
+      "/o/o1/chat/c1?artifact=a-xlsx",
+      chatBase((call: Call) => {
+        if (call.path === `${ORG}/conversations/c1`)
+          return json(200, summary("c1"));
+        if (call.path === `${ORG}/conversations`)
+          return json(200, {
+            conversations: [summary("c1")],
+            next_cursor: null,
+          });
+        if (call.path === `${ORG}/conversations/c1/messages`)
+          return json(200, { messages: [], next_cursor: 0 });
+        if (call.path === `${ORG}/conversations/c1/artifacts`)
+          return json(200, { artifacts: [xlsxArtifact] });
+        if (call.path === `${ORG}/runs/r1/artifacts/a-xlsx/office`)
+          return json(200, {
+            kind: "xlsx",
+            sha256: xlsxArtifact.sha256,
+            units: [
+              {
+                id: "s1.n1",
+                section: "预算表",
+                label: "C2",
+                text: "=B2*2",
+                type: "formula",
+                editable: false,
+                cell_source: {
+                  part: "xl/worksheets/sheet1.xml",
+                  sheet: 0,
+                  row: 1,
+                  column: 2,
+                },
+              },
+            ],
+            spreadsheet: {
+              sha256: xlsxArtifact.sha256,
+              sheets: [
+                {
+                  part: "xl/worksheets/sheet1.xml",
+                  name: "预算表",
+                  index: 0,
+                  hidden: false,
+                  frozen_rows: 0,
+                  frozen_columns: 0,
+                  drawings: [],
+                },
+                {
+                  part: "xl/worksheets/sheet2.xml",
+                  name: "备注",
+                  index: 1,
+                  hidden: false,
+                  frozen_rows: 0,
+                  frozen_columns: 0,
+                  drawings: [],
+                },
+              ],
+            },
+          });
+        if (call.path === `${ORG}/runs/r1/artifacts/a-xlsx`)
+          return new Response(bytes);
+        if (call.path === `${ORG}/runs/r1`)
+          return json(200, run("r1", { state: "SUCCEEDED" }));
+        return undefined;
+      }),
+    );
+
+    const aside = await screen.findByRole("complementary", {
+      name: "会话产物",
+    });
+    expect(
+      await within(aside).findByRole("tab", { name: "预算表" }),
+    ).toHaveAttribute("aria-selected", "true");
+    // 点击 C2 单元格，查看公式栏
+    await userEvent.click(
+      within(aside).getByRole("button", { name: "第 2 行，第 3 列" }),
+    );
+    expect(
+      within(aside).getByTestId("spreadsheet-cell-coordinate"),
+    ).toHaveTextContent("C2");
+    expect(
+      within(aside).getByRole("textbox", { name: "单元格内容与公式栏" }),
+    ).toHaveValue("=B2*2");
+
+    // 切换到「备注」工作表
+    await userEvent.click(within(aside).getByRole("tab", { name: "备注" }));
+    expect(await within(aside).findByText("第二张工作表")).toBeInTheDocument();
+  });
+});

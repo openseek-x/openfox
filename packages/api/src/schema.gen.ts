@@ -11601,6 +11601,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationID}/attachments/{attachmentID}/office-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                attachmentID: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * 将 Office 附件（.doc / .xls / .docx / .xlsx / .pptx）经隔离渲染服务转为 PDF 预览
+         * @description 复用与下载附件一致的权限校验。未配置隔离渲染服务或转换失败时返回 503 OFFICE_PREVIEW_UNAVAILABLE。
+         */
+        get: operations["getAttachmentOfficePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/device/organizations/{organizationID}/runs/{runID}/attachments/{attachmentID}": {
         parameters: {
             query: {
@@ -45024,6 +45047,32 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getAttachmentOfficePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                attachmentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF 预览 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getDeviceRunAttachment: {

@@ -17,6 +17,16 @@ export const isBrowserTab = (id: string | null) =>
   Boolean(id?.startsWith("browser:"));
 export const proposalTabKey = (id: string) => `proposal:${id}`;
 export const isProposalTab = (id: string) => id.startsWith("proposal:");
+export const attachmentTabKey = (id: string) => `att:${id}`;
+export const isAttachmentTab = (id: string | null) =>
+  Boolean(id?.startsWith("att:"));
+export const attachmentTabId = (id: string) =>
+  id.startsWith("att:") ? id.slice(4) : null;
+export const draftFileTabKey = (id: string) => `draft:${id}`;
+export const isDraftFileTab = (id: string | null) =>
+  Boolean(id?.startsWith("draft:"));
+export const draftFileTabId = (id: string) =>
+  id.startsWith("draft:") ? id.slice(6) : null;
 export const documentTabKey = (space: string, node: string) =>
   `doc:${space}:${node}`;
 export const documentTab = (id: string) => {
@@ -27,6 +37,8 @@ export const isArtifactTab = (id: string) =>
   ![ARTIFACT_LIST, NEW_PANEL, BROWSER_PANEL].includes(id) &&
   !isBrowserTab(id) &&
   !isProposalTab(id) &&
+  !isAttachmentTab(id) &&
+  !isDraftFileTab(id) &&
   !documentTab(id);
 
 export interface ArtifactPanelState {
@@ -107,8 +119,15 @@ export function useArtifactPanel(
       );
   }, [key, urlSelected]);
   useEffect(() => {
-    if (conversationId && session.key === key)
-      store.write(key, { tabs, selected });
+    if (conversationId && session.key === key) {
+      const persistentTabs = tabs.filter((id) => !isDraftFileTab(id));
+      const persistentSelected =
+        selected && isDraftFileTab(selected) ? null : selected;
+      store.write(key, {
+        tabs: persistentTabs,
+        selected: persistentSelected,
+      });
+    }
   }, [store, key, conversationId, session, tabs, selected]);
 
   // 地址里选中的产物总在标签里（刷新恢复、外部链接打开）

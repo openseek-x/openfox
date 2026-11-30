@@ -113,12 +113,12 @@ func sensitivePath(rel string) bool {
 
 // textExts 是按文本预览的扩展名 → MIME。SVG、HTML 等可执行内容只按纯文本（源码）处理，不渲染、不执行。
 var textExts = map[string]string{
-	".md": "text/markdown", ".markdown": "text/markdown", ".csv": "text/csv",
+	".md": "text/markdown", ".markdown": "text/markdown", ".csv": "text/csv", ".tsv": office.TSV,
 }
 
 // codeExts 是按纯文本（text/plain）预览的常见文本与代码扩展名。
 var codeExts = map[string]struct{}{
-	".txt": {}, ".log": {}, ".text": {}, ".tsv": {}, ".json": {}, ".jsonl": {}, ".yaml": {}, ".yml": {}, ".toml": {},
+	".txt": {}, ".log": {}, ".text": {}, ".json": {}, ".jsonl": {}, ".yaml": {}, ".yml": {}, ".toml": {},
 	".ini": {}, ".cfg": {}, ".conf": {}, ".xml": {}, ".html": {}, ".htm": {}, ".svg": {}, ".css": {}, ".scss": {},
 	".less": {}, ".js": {}, ".mjs": {}, ".cjs": {}, ".jsx": {}, ".ts": {}, ".tsx": {}, ".vue": {}, ".svelte": {},
 	".go": {}, ".py": {}, ".rb": {}, ".rs": {}, ".java": {}, ".kt": {}, ".kts": {}, ".scala": {}, ".groovy": {},
@@ -143,6 +143,12 @@ var imageExts = map[string]string{
 func classifyArtifact(name string, content []byte) string {
 	if mime := office.MIMEForName(name); mime != "" {
 		if _, err := office.Read(content, mime); err == nil {
+			return mime
+		}
+		return octetStream
+	}
+	if mime := office.LegacyMIMEForName(name); mime != "" {
+		if office.OLE2Envelope(content) {
 			return mime
 		}
 		return octetStream

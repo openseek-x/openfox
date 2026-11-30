@@ -18,7 +18,7 @@ import {
   removeFileComment,
   useDraftFileContexts,
 } from "../drafts";
-import { reviewCSV, utf8Length } from "./anchors";
+import { utf8Length } from "./anchors";
 import { artifactPreviewKind, ARTIFACT_LARGE_TEXT_BYTES } from "./model";
 import { useArtifactContent } from "./queries";
 import { OfficeReview } from "./OfficeReview";
@@ -27,6 +27,10 @@ import { HtmlPreview } from "./HtmlPreview";
 import { ChatMarkdown } from "../ChatMarkdown";
 import { SelectionComment, type CommentSelection } from "./SelectionComment";
 import { domTextAnchor, type SelectionRect } from "./selection";
+import { UniverSheetViewer } from "./sheet/UniverSheetViewer";
+import { SpreadsheetReview } from "./sheet/SpreadsheetReview";
+import { buildWorkbookFromDelimitedText } from "./sheet/workbookAdapter";
+import { LegacyDocViewer } from "./word/LegacyDocViewer";
 const button =
   "rounded-md border border-line-default px-2 py-1 text-body-sm hover:bg-surface-hover disabled:opacity-50";
 export type NativeCommentSource = {
@@ -160,14 +164,17 @@ export function ArtifactReview({
       setLocated(null);
     }
   }, [located, text, source, page, data]);
-  const csv = useMemo(() => {
+  const delimitedWorkbook = useMemo(() => {
     if (artifactPreviewKind(artifact) !== "table" || !data) return null;
-    try {
-      return reviewCSV(text);
-    } catch {
-      return null;
-    }
-  }, [artifact.mime_type, text, data]);
+    const isTsv =
+      artifact.mime_type.toLowerCase().includes("tab-separated-values") ||
+      artifact.name.toLowerCase().endsWith(".tsv");
+    return buildWorkbookFromDelimitedText(
+      text,
+      artifact.name,
+      isTsv ? "\t" : ",",
+    );
+  }, [artifact.mime_type, artifact.name, text, data]);
   const choose = (anchor: ArtifactReviewAnchor, rect: SelectionRect) => {
     if (!annotate || !capabilities.selection.includes(anchor.kind)) return;
     if (utf8Length(anchor.quote) > 8192) {
@@ -234,6 +241,29 @@ export function ArtifactReview({
             )
           }
         />
+      ) : kind === "doc" ? (
+        <LegacyDocViewer
+          name={artifact.name}
+          sizeBytes={artifact.size_bytes}
+          downloadUrl={downloadUrl}
+          loadPdfPreview={
+            artifact.run_id
+              ? (signal) =>
+                  api.artifactReviews.officePreview(
+                    orgId,
+                    artifact.run_id!,
+                    artifact.id,
+                    signal,
+                  )
+              : undefined
+          }
+        />
+      ) : kind === "xls" && data.blob ? (
+        <SpreadsheetReview
+          key={artifact.id}
+          blob={data.blob}
+          name={artifact.name}
+        />
       ) : data.blob ? (
         <VisualReview
           key={artifact.id}
@@ -246,71 +276,21 @@ export function ArtifactReview({
           onSelect={choose}
         />
       ) : kind === "table" && !source && !large ? (
-        <>
-          {csv ? (
-            <>
-              <div
-                ref={cellsRef}
-                className="max-h-80 overflow-auto rounded-md border border-line-default"
-              >
-                <table className="w-full text-body-sm">
-                  <tbody>
-                    {csv.slice(page * 50, page * 50 + 50).map((row, r) => (
-                      <tr key={page * 50 + r}>
-                        <th className="px-2 text-fg-muted" scope="row">
-                          {page * 50 + r + 1}
-                        </th>
-                        {row.map((cell, c) => (
-                          <td key={c} className="border border-line-default">
-                            <button
-                              className="min-h-8 min-w-12 whitespace-pre-wrap px-2 py-1 text-left focus-visible:ring-2"
-                              aria-disabled={!annotate}
-                              tabIndex={annotate ? 0 : -1}
-                              data-cell={`${page * 50 + r}:${c}`}
-                              aria-label={t("artifacts.review.cell", {
-                                row: page * 50 + r + 1,
-                                column: c + 1,
-                              })}
-                              onClick={(e) =>
-                                choose(
-                                  cell.anchor,
-                                  e.currentTarget.getBoundingClientRect(),
-                                )
-                              }
-                            >
-                              {cell.value || "\u00a0"}
-                            </button>
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  className={button}
-                  disabled={page === 0}
-                  onClick={() => setPage((p) => p - 1)}
-                >
-                  {t("artifacts.review.previous")}
-                </button>
-                <span>
-                  {page + 1} / {Math.max(1, Math.ceil(csv.length / 50))}
-                </span>
-                <button
-                  className={button}
-                  disabled={(page + 1) * 50 >= csv.length}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  {t("artifacts.review.next")}
-                </button>
-              </div>
-            </>
-          ) : (
-            <p role="alert">{t("artifacts.review.csvInvalid")}</p>
-          )}
-        </>
+        delimitedWorkbook ? (
+          <UniverSheetViewer
+            key={artifact.id}
+            model={delimitedWorkbook}
+            name={artifact.name}
+            editable={annotate}
+            onSelect={choose}
+            located={located}
+            annotations={annotations}
+          />
+        ) : (
+          <p role="alert" className="p-4 text-body-sm text-danger">
+            {t("artifacts.review.csvInvalid")}
+          </p>
+        )
       ) : (
         <>
           {!embedded && (kind === "markdown" || kind === "html") && (

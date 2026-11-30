@@ -224,24 +224,20 @@ describe("对话 · 附件", () => {
         .getByRole("link", { name: "下载 notes.txt" })
         .getAttribute("href"),
     ).toContain("/v1/organizations/o1/attachments/att-1");
-    // 非图片的「打开」直接指向下载地址
+    // 在会话内，点击「打开」会在右侧侧边栏直接打开预览，并保留下载链接
     expect(
-      within(text!)
-        .getByRole("link", { name: "打开 notes.txt" })
-        .getAttribute("href"),
-    ).not.toContain("disposition=inline");
-    // 图片：缩略图与新标签页预览
+      within(text!).getByRole("button", { name: "打开 notes.txt" }),
+    ).toBeInTheDocument();
+    // 图片：缩略图与侧边栏预览按钮
     expect(image!.querySelector("img")?.getAttribute("src")).toContain(
       "disposition=inline",
     );
     expect(
-      within(image!)
-        .getByRole("link", { name: "打开 截图.png" })
-        .getAttribute("href"),
-    ).toContain("disposition=inline");
+      within(image!).getByRole("button", { name: "打开 截图.png" }),
+    ).toBeInTheDocument();
     expect(within(image!).getByText(/图片 • 2 KB/)).toBeInTheDocument();
     // PDF：红色 PDF 徽标
-    expect(within(pdf!).getByText("PDF")).toBeInTheDocument();
+    expect(within(pdf!).getAllByText("PDF").length).toBeGreaterThan(0);
     expect(within(pdf!).getByText(/PDF 文档 • 1.2 MB/)).toBeInTheDocument();
   });
 });

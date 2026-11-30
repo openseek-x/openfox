@@ -205,7 +205,10 @@ test("Word: native source selection preserves canvas and sends distinct duplicat
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { view, state, conversions } = await setup(page);
-  const toggle = page.getByRole("button", { name: "批注", exact: true });
+  const toggle = page.getByRole("button", {
+    name: "提出修改要求",
+    exact: true,
+  });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("[data-office-target]")).toHaveCount(0);
   const canvas = page.locator("canvas");
@@ -273,7 +276,7 @@ test("Word: source mismatch falls back to PDF and cannot offer exact text anchor
 }) => {
   const { conversions } = await setup(page, true);
   await expect.poll(conversions).toBe(1);
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "选择整页", exact: true }),
   ).toBeEnabled();
@@ -289,7 +292,7 @@ test("Word: page two, keyboard selection, zoom, region feedback and worker clean
     worker.on("close", () => active.delete(worker));
   });
   const { view, state } = await setup(page);
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   await page.getByRole("button", { name: "下一页", exact: true }).click();
   const target = view.units.filter((u) => u.text === "重复文本")[2]!;
   await expect(page.locator(`[data-office-target="${target.id}"]`)).toHaveCount(
@@ -352,7 +355,10 @@ test("PPT: native slide keeps layout while selecting source text and chart objec
 }) => {
   const { view, state, conversions } = await setup(page, false, "pptx");
   const canvas = page.locator("canvas");
-  const toggle = page.getByRole("button", { name: "批注", exact: true });
+  const toggle = page.getByRole("button", {
+    name: "提出修改要求",
+    exact: true,
+  });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("[data-office-target]")).toHaveCount(0);
   const before = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
@@ -415,7 +421,10 @@ if (process.env.OPENFOX_TEST_PPT_FIXTURE)
       process.env.OPENFOX_TEST_PPT_FIXTURE,
     );
     const canvas = page.locator("canvas");
-    const toggle = page.getByRole("button", { name: "批注", exact: true });
+    const toggle = page.getByRole("button", {
+      name: "提出修改要求",
+      exact: true,
+    });
     for (let index = 0; index < 11; index++) {
       await expect(
         page.getByText(`${index + 1} / 11`, { exact: true }),
@@ -487,7 +496,10 @@ test("Excel: source grid renders merge, image and chart with stable annotation m
   await page.screenshot({ path: test.info().outputPath("excel-native.png") });
   const before = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL()),
     box = await canvas.boundingBox();
-  const toggle = page.getByRole("button", { name: "批注", exact: true });
+  const toggle = page.getByRole("button", {
+    name: "提出修改要求",
+    exact: true,
+  });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await toggle.click();
   expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(
@@ -643,7 +655,7 @@ test("Excel: frozen panes, source ranges, hidden rows, keyboard and object feedb
     .toBe(30);
   expect(await fixedPixels()).toEqual(frozen);
   await page.getByRole("combobox", { name: "缩放" }).selectOption("0.5");
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   let a = await sheetCell(page, 2, 1),
     b = await sheetCell(page, 3, 3);
   await page.mouse.move(a.x, a.y);
@@ -724,7 +736,7 @@ test("Excel: frozen panes, source ranges, hidden rows, keyboard and object feedb
   });
   await page.mouse.click(chart.x, chart.y);
   await addSheetComment(page, "调整柱状图");
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   await page.screenshot({
     path: test.info().outputPath("excel-frozen-scroll.png"),
   });
@@ -775,7 +787,7 @@ test("Excel: render copy mismatch falls back to region-only PDF", async ({
   const { conversions } = await setup(page, true, "xlsx");
   await expect.poll(conversions).toBe(1);
   await expect(page.getByRole("grid")).toHaveCount(0);
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "选择整页", exact: true }),
   ).toBeEnabled();
@@ -798,7 +810,9 @@ for (const kind of ["docx", "xlsx", "pptx"] as const) {
       c.toDataURL(),
     );
     const geometry = await canvas.boundingBox();
-    await page.getByRole("button", { name: "批注", exact: true }).click();
+    await page
+      .getByRole("button", { name: "提出修改要求", exact: true })
+      .click();
     expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(
       before,
     );

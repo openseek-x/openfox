@@ -52,7 +52,9 @@ for (const newline of ["\n", "\r\n"]) {
       source,
     );
     await page.goto("/o/o1/chat/c1?artifact=a1");
-    await page.getByRole("button", { name: "批注", exact: true }).click();
+    await page
+      .getByRole("button", { name: "提出修改要求", exact: true })
+      .click();
     const part = page.locator("strong [data-comment-start]");
     await expect(part).toHaveText("原文");
     await expect(
@@ -140,7 +142,7 @@ test("HTML partial text selection works under the deployed CSP, including entiti
     });
   });
   await page.goto("https://openfox.test/o/o1/chat/c1?artifact=a1");
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   const iframe = page.locator("iframe");
   const part = iframe.contentFrame().locator("strong");
   await expect(part).toHaveText("原文 & 中文");

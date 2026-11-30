@@ -242,7 +242,8 @@ export const artifactsEn: Messages["artifacts"] = {
     officeSelectObject: "Select object",
     officeSelectionHint:
       "Choose text by its source location for edits. Page selections provide region feedback without directly modifying the file.",
-    annotate: "Annotate",
+    annotate: "Request changes",
+    formulaBar: "Cell value and formula bar",
     officePreviewFailed:
       "Office layout preview could not load. Retry or download the original file.",
     cancel: "Cancel comment",
@@ -356,5 +357,11 @@ export const artifactsEn: Messages["artifacts"] = {
     tooLarge: "This file is too large to preview here. Download it to view.",
     download: "Download",
     meta: "{type} · {size} · {time}",
+    legacyDocHint:
+      "Legacy Word (.doc) conversion is not configured on this server. Download the file to view it locally, or convert it to .docx.",
+    sourceArtifact: "Artifacts",
+    sourceAttachment: "Attachments",
+    sourceDraft: "Local file",
+    openInSidebar: "Preview {name} in sidebar",
   },
 };

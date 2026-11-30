@@ -1,10 +1,8 @@
 import { useApi, keys } from "../../context";
 import { NativeCanvas } from "../canvas/NativeCanvas";
 import { DocumentPicker } from "../canvas/DocumentPicker";
-import { documentTab } from "./params";
 import { proposalKey } from "../proposals/WorkspaceProposals";
 import { ProposalPreview } from "../proposals/ProposalPreview";
-import { isProposalTab } from "./params";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { PreviewStateKey, useViewState } from "./viewState";
 import { AppErrorBoundary } from "../../ErrorBoundary";
@@ -19,11 +17,26 @@ import {
 
 import type { RunArtifact } from "@openfox/api";
 import { useI18n, useT } from "@openfox/i18n";
-import { Button, Icon, IconButton, Skeleton, cn } from "@openfox/ui";
+import {
+  Button,
+  Icon,
+  IconButton,
+  Skeleton,
+  cn,
+  type IconName,
+} from "@openfox/ui";
 
 import { formatBytes } from "../steps/cards";
 import { ArtifactPreview } from "./ArtifactPreview";
-import { artifactExpired, artifactPreviewKind } from "./model";
+import { LocalFilePreview } from "./LocalFilePreview";
+import {
+  fileTypeVisual,
+  getDraftLocalFile,
+  getRegisteredAttachment,
+  useDraftLocalFile,
+  useRegisteredAttachment,
+} from "./localFiles";
+import { artifactExpired } from "./model";
 import {
   currentTabKey,
   isCurrentTab,
@@ -33,6 +46,12 @@ import {
   browserTabKey,
   isBrowserTab,
   isArtifactTab,
+  isProposalTab,
+  documentTab,
+  attachmentTabId,
+  isAttachmentTab,
+  draftFileTabId,
+  isDraftFileTab,
   type ArtifactPanelState,
 } from "./params";
 import { desktopBridge } from "../../desktop";
@@ -47,7 +66,7 @@ import { PanelResizeHandle } from "../../shell/PanelResizeHandle";
 import { usePanelWidth } from "../../shell/panelWidth";
 import { localKeys } from "../../storage";
 
-// 会话右侧工作区：按需打开的文件、网页和产物列表共用动态标签栏。
+// 会话右侧工作区：按需打开的文件（产物 / 对话附件 / 待发送草稿文件）、网页和产物列表共用动态标签栏。
 // 宽容器里与消息流并排；窄容器（任务全页的侧边会话、小窗口）里覆盖在消息流上。
 
 /** 中心返回的会话产物上限（listConversationArtifacts maxItems）。 */
@@ -59,7 +78,7 @@ function ArtifactPanelContent({
   panel,
 }: {
   orgId: string;
-  conversationId: string;
+  conversationId: string | null;
   panel: ArtifactPanelState;
 }) {
   const t = useT();
@@ -94,12 +113,12 @@ function ArtifactPanelContent({
   const docNames = new Map(
     docs.map((ref, i) => [ref.id, docQueries[i]?.data?.title]),
   );
-  const proposalIds = panel.tabs.filter(isProposalTab);
+  const proposalIds = conversationId ? panel.tabs.filter(isProposalTab) : [];
   const proposalQueries = useQueries({
     queries: proposalIds.map((id) => ({
-      queryKey: proposalKey(orgId, conversationId, id.slice(9)),
+      queryKey: proposalKey(orgId, conversationId!, id.slice(9)),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        api.workspaceProposals.get(orgId, conversationId, id.slice(9), signal),
+        api.workspaceProposals.get(orgId, conversationId!, id.slice(9), signal),
       retry: false,
     })),
   });
@@ -114,7 +133,13 @@ function ArtifactPanelContent({
   const byId = new Map((artifacts ?? []).map((item) => [item.id, item]));
   const selected = panel.selected ?? NEW_PANEL;
   const selectedDoc = documentTab(selected);
+  const selectedAttachmentId = attachmentTabId(selected);
+  const selectedDraftId = draftFileTabId(selected);
+  const selectedAttachment = useRegisteredAttachment(selectedAttachmentId);
+  const selectedDraftFile = useDraftLocalFile(selectedDraftId);
+
   const browserAvailable =
+    Boolean(conversationId) &&
     desktopBridge()?.platform === "darwin" &&
     Boolean(desktopBridge()?.browserMount);
   const browserSelected = selected === BROWSER_PANEL || isBrowserTab(selected);
@@ -124,7 +149,7 @@ function ArtifactPanelContent({
   }, [browserSelected]);
   const browser = useBrowserSession(
     orgId,
-    conversationId,
+    conversationId ?? "",
     browserAvailable && (browserStarted || browserSelected),
   );
   const lastBrowserActive = useRef<string | null>(null);
@@ -168,9 +193,12 @@ function ArtifactPanelContent({
   const listed = lookup(selected);
   const resolved = useResolvedArtifact(
     orgId,
-    conversationId,
+    conversationId ?? "",
     selected,
-    isArtifactTab(selected) && Boolean(artifacts) && !listed,
+    Boolean(conversationId) &&
+      isArtifactTab(selected) &&
+      Boolean(artifacts) &&
+      !listed,
   );
   const current =
     listed ?? (isArtifactTab(selected) ? resolved.data : undefined);
@@ -211,12 +239,18 @@ function ArtifactPanelContent({
               lookup(id) ??
               (id === selected
                 ? current
-                : queryClient.getQueryData<RunArtifact>(
-                    resolvedArtifactKey(orgId, conversationId, id),
-                  ));
+                : conversationId
+                  ? queryClient.getQueryData<RunArtifact>(
+                      resolvedArtifactKey(orgId, conversationId, id),
+                    )
+                  : undefined);
             const webTab = browser.state?.tabs.find(
               (tab) => browserTabKey(tab.id) === id,
             );
+            const attId = attachmentTabId(id);
+            const att = attId ? getRegisteredAttachment(attId) : undefined;
+            const draftId = draftFileTabId(id);
+            const draft = draftId ? getDraftLocalFile(draftId) : undefined;
             const title =
               id === ARTIFACT_LIST
                 ? t("artifacts.panel.list", { count: visible.length })
@@ -227,15 +261,30 @@ function ArtifactPanelContent({
                       (webTab.url === "about:blank"
                         ? t("artifacts.browser.newTab")
                         : webTab.url)
-                    : documentTab(id)
-                      ? (docNames.get(id) ?? t("docs.untitled"))
-                      : isProposalTab(id)
-                        ? `${proposalNames.get(id) ?? t("artifacts.version.file")} · ${t("artifacts.proposals.review")}`
-                        : (artifact?.name ??
-                          (isArtifactTab(id)
-                            ? t("artifacts.version.file")
-                            : undefined));
+                    : att
+                      ? att.name
+                      : draft
+                        ? draft.file.name
+                        : documentTab(id)
+                          ? (docNames.get(id) ?? t("docs.untitled"))
+                          : isProposalTab(id)
+                            ? `${proposalNames.get(id) ?? t("artifacts.version.file")} · ${t("artifacts.proposals.review")}`
+                            : (artifact?.name ??
+                              (isArtifactTab(id) ||
+                              isAttachmentTab(id) ||
+                              isDraftFileTab(id)
+                                ? t("artifacts.version.file")
+                                : undefined));
             if (!title) return null;
+            const fileVisual =
+              artifact || att || draft ? fileTypeVisual(title) : null;
+            const tabIcon: IconName = webTab
+              ? "globe"
+              : id === ARTIFACT_LIST
+                ? "folder"
+                : id === NEW_PANEL
+                  ? "plus"
+                  : (fileVisual?.icon ?? "file-text");
             return (
               <Tab
                 key={id}
@@ -270,15 +319,8 @@ function ArtifactPanelContent({
                   else panel.closeTab(id);
                 }}
                 onReorder={panel.reorder}
-                icon={
-                  webTab
-                    ? "globe"
-                    : id === ARTIFACT_LIST
-                      ? "folder"
-                      : id === NEW_PANEL
-                        ? "plus"
-                        : "file-text"
-                }
+                icon={tabIcon}
+                iconClassName={fileVisual?.iconClassName}
                 closeLabel={t("artifacts.panel.closeTab", {
                   name: title,
                 })}
@@ -317,48 +359,90 @@ function ArtifactPanelContent({
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        {browserSelected ? (
+        {browserSelected && conversationId ? (
           <BrowserPanel session={browser} />
-        ) : selectedDoc ? (
+        ) : selectedDoc && conversationId ? (
           <NativeCanvas
             key={selected}
             orgId={orgId}
             conversationId={conversationId}
             {...selectedDoc}
           />
-        ) : isProposalTab(selected) ? (
+        ) : isProposalTab(selected) && conversationId ? (
           <ProposalPreview
             key={selected}
             orgId={orgId}
             conversationId={conversationId}
             id={selected.slice(9)}
           />
+        ) : selectedAttachmentId ? (
+          selectedAttachment ? (
+            <PreviewStateKey.Provider
+              key={selected}
+              value={`${conversationId ?? "new"}:${selected}`}
+            >
+              <LocalFilePreview
+                key={selected}
+                orgId={orgId}
+                attachment={selectedAttachment}
+              />
+            </PreviewStateKey.Provider>
+          ) : (
+            <p role="status" className="p-6 text-body-sm text-fg-muted">
+              {t("artifacts.version.unavailable")}
+            </p>
+          )
+        ) : selectedDraftId ? (
+          selectedDraftFile ? (
+            <PreviewStateKey.Provider
+              key={selected}
+              value={`${conversationId ?? "new"}:${selected}`}
+            >
+              <LocalFilePreview
+                key={selected}
+                orgId={orgId}
+                draftFile={selectedDraftFile}
+              />
+            </PreviewStateKey.Provider>
+          ) : (
+            <p role="status" className="p-6 text-body-sm text-fg-muted">
+              {t("artifacts.version.unavailable")}
+            </p>
+          )
         ) : selected === NEW_PANEL ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6">
             <p className="mb-2 text-body text-fg-muted">
               {t("artifacts.workspace.choose")}
             </p>
-            <DocumentPicker
-              orgId={orgId}
-              conversationId={conversationId}
-              onOpen={panel.select}
-            />
+            {conversationId && (
+              <DocumentPicker
+                orgId={orgId}
+                conversationId={conversationId}
+                onOpen={panel.select}
+              />
+            )}
             {browserAvailable && (
               <Button variant="outline" onClick={openBrowser}>
                 <Icon name="globe" size={16} />
                 {t("artifacts.workspace.openBrowser")}
               </Button>
             )}
-            <Button
-              variant="outline"
-              onClick={() => panel.select(ARTIFACT_LIST)}
-            >
-              <Icon name="folder" size={16} />
-              {t("artifacts.workspace.openArtifacts", {
-                count: visible.length,
-              })}
-            </Button>
+            {conversationId && (
+              <Button
+                variant="outline"
+                onClick={() => panel.select(ARTIFACT_LIST)}
+              >
+                <Icon name="folder" size={16} />
+                {t("artifacts.workspace.openArtifacts", {
+                  count: visible.length,
+                })}
+              </Button>
+            )}
           </div>
+        ) : !conversationId ? (
+          <p className="p-6 text-body-sm text-fg-muted">
+            {t("artifacts.list.empty")}
+          </p>
         ) : query.isError && !artifacts ? (
           <div role="alert" className="flex flex-col items-start gap-2 p-4">
             <p className="text-body text-danger">
@@ -450,6 +534,7 @@ function Tab({
   closeLabel,
   children,
   icon,
+  iconClassName,
   onReorder,
 }: {
   id: string;
@@ -461,7 +546,8 @@ function Tab({
   onClose?: () => void;
   closeLabel?: string;
   children: React.ReactNode;
-  icon: "globe" | "folder" | "plus" | "file-text";
+  icon: IconName;
+  iconClassName?: string;
   onReorder: (id: string, before: string) => void;
 }) {
   const tabRef = useRef<HTMLDivElement>(null);
@@ -471,7 +557,6 @@ function Tab({
     const reveal = () =>
       tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     reveal();
-    // Restoring the workspace can resize the strip after the tabs first mount.
     if (!tab.parentElement || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(reveal);
     observer.observe(tab.parentElement);
@@ -521,7 +606,9 @@ function Tab({
         onClick={onSelect}
         className="flex h-full min-w-0 flex-1 items-center gap-2 px-2.5"
       >
-        <Icon name={icon} size={14} className="shrink-0" />
+        <span className={cn("inline-flex shrink-0", iconClassName)}>
+          <Icon name={icon} size={14} />
+        </span>
         <span className="truncate">{children}</span>
         {badge && (
           <span aria-hidden className="shrink-0 text-[10px] text-fg-muted">
@@ -563,6 +650,7 @@ function ArtifactList({
     <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
       {artifacts.map((artifact) => {
         const expired = artifactExpired(artifact);
+        const visual = fileTypeVisual(artifact.name);
         return (
           <li key={artifact.id}>
             <button
@@ -572,12 +660,8 @@ function ArtifactList({
               className="flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-surface-hover"
             >
               <Icon
-                name={
-                  artifactPreviewKind(artifact) === "image"
-                    ? "image"
-                    : "file-text"
-                }
-                className="shrink-0 text-fg-muted"
+                name={visual.icon}
+                className={cn("shrink-0", visual.iconClassName)}
               />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span
@@ -605,10 +689,11 @@ function ArtifactList({
 export function ArtifactPanel(
   props: Parameters<typeof ArtifactPanelContent>[0],
 ) {
+  const scopeKey = props.conversationId ?? "new";
   return (
-    <AppErrorBoundary key={props.conversationId}>
-      <PreviewStateKey.Provider value={`panel:${props.conversationId}`}>
-        <ArtifactPanelContent key={props.conversationId} {...props} />
+    <AppErrorBoundary key={scopeKey}>
+      <PreviewStateKey.Provider value={`panel:${scopeKey}`}>
+        <ArtifactPanelContent key={scopeKey} {...props} />
       </PreviewStateKey.Provider>
     </AppErrorBoundary>
   );

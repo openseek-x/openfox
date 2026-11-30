@@ -1,7 +1,11 @@
 import { dispatchRejection } from "./model";
 import { ReferenceCard } from "./ReferenceCard";
 import { assistantActions } from "./assistantActions";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useArtifactOpener } from "./artifacts/context";
+import { FileThumbnailSurface } from "./artifacts/FilePreviewCard";
+import { registerConversationAttachments } from "./artifacts/localFiles";
+import { attachmentTabKey } from "./artifacts/params";
 
 import type { ConversationMessage } from "@openfox/api";
 import { useI18n, useT } from "@openfox/i18n";
@@ -70,7 +74,11 @@ export function MessageAttachments({
 }) {
   const t = useT();
   const api = useApi();
+  const openArtifact = useArtifactOpener();
   const items = message.attachments ?? [];
+  useEffect(() => {
+    if (items.length > 0) registerConversationAttachments(items);
+  }, [items]);
   if (items.length === 0) return null;
   const orgId = message.organization_id;
   return (
@@ -82,52 +90,84 @@ export function MessageAttachments({
         const kind = attachmentKind(attachment.name);
         const badge = KIND_BADGE[kind];
         const url = api.attachments.url(orgId, attachment.id);
-        // 图片在新标签页里预览（inline），其余直接下载
-        const openUrl = attachment.previewable
+        const previewImage = attachment.previewable
           ? api.attachments.previewUrl(orgId, attachment.id)
-          : url;
+          : null;
+        const openUrl = previewImage ?? url;
+        const openInSidebar = openArtifact
+          ? () => {
+              registerConversationAttachments([attachment]);
+              openArtifact(attachmentTabKey(attachment.id));
+            }
+          : undefined;
         return (
           <li
             key={attachment.id}
-            className="flex w-full max-w-[420px] flex-wrap items-center gap-3 rounded-xl border border-line-default bg-surface-card p-3"
+            className="flex w-full max-w-[420px] flex-wrap items-center gap-3 rounded-xl border border-line-default bg-surface-card p-2.5 transition-colors hover:border-line-strong"
           >
-            {attachment.previewable ? (
-              <img
-                src={api.attachments.previewUrl(orgId, attachment.id)}
-                alt=""
-                className="size-8 shrink-0 rounded-md object-cover"
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-md text-caption font-semibold",
-                  badge.className,
-                )}
-              >
-                {badge.badge || <Icon name="file-text" size={16} />}
-              </span>
-            )}
-            <span className="flex min-w-16 flex-1 flex-col">
-              <span className="truncate text-body-sm font-medium">
-                {attachment.name}
-              </span>
-              <span className="text-caption text-fg-muted">
-                {t(`attachments.kinds.${kind}`)} •{" "}
-                {formatBytes(attachment.size_bytes)}
-              </span>
-            </span>
-            <a
-              href={openUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t("attachments.openFile", { name: attachment.name })}
-              className="flex h-7 shrink-0 items-center rounded-md border border-line-default px-2 text-body-sm hover:bg-surface-hover"
+            <button
+              type="button"
+              onClick={openInSidebar}
+              disabled={!openInSidebar}
+              aria-label={t("artifacts.preview.openInSidebar", {
+                name: attachment.name,
+              })}
+              className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default"
             >
-              {t("attachments.open")}
-            </a>
+              <FileThumbnailSurface
+                name={attachment.name}
+                imageSrc={previewImage}
+                className="h-11 w-14 shrink-0"
+              />
+              <span className="flex min-w-16 flex-1 flex-col">
+                <span className="flex items-center gap-1.5">
+                  {badge.badge && (
+                    <span
+                      className={cn(
+                        "inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded px-1 text-[10px] font-semibold",
+                        badge.className,
+                      )}
+                    >
+                      {badge.badge}
+                    </span>
+                  )}
+                  <span className="truncate text-body-sm font-medium text-fg-default">
+                    {attachment.name}
+                  </span>
+                </span>
+                <span className="text-caption text-fg-muted">
+                  {t(`attachments.kinds.${kind}`)} •{" "}
+                  {formatBytes(attachment.size_bytes)}
+                </span>
+              </span>
+            </button>
+            {openInSidebar ? (
+              <button
+                type="button"
+                onClick={openInSidebar}
+                aria-label={t("attachments.openFile", {
+                  name: attachment.name,
+                })}
+                className="flex h-7 shrink-0 items-center rounded-md border border-line-default px-2 text-body-sm hover:bg-surface-hover"
+              >
+                {t("attachments.open")}
+              </button>
+            ) : (
+              <a
+                href={openUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t("attachments.openFile", {
+                  name: attachment.name,
+                })}
+                className="flex h-7 shrink-0 items-center rounded-md border border-line-default px-2 text-body-sm hover:bg-surface-hover"
+              >
+                {t("attachments.open")}
+              </a>
+            )}
             <a
               href={url}
+              download={attachment.name}
               aria-label={t("attachments.download", { name: attachment.name })}
               className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-muted"
             >

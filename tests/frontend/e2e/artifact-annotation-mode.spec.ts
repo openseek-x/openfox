@@ -3,7 +3,7 @@ import type { RunArtifact } from "../../../packages/api/src";
 import { mockArtifactReview } from "./artifactReviewFixture";
 
 for (const [name, mime, text, selector] of [
-  ["data.csv", "text/csv", "name,value\nA,中文", "table"],
+  ["data.csv", "text/csv", "name,value\nA,中文", "[data-univer-sheet]"],
   ["notes.txt", "text/plain", "普通文本 中文", "pre[data-language]"],
   ["notes.md", "text/markdown", "# 标题\n\n**中文** 内容", ".chat-markdown"],
   [
@@ -41,7 +41,10 @@ for (const [name, mime, text, selector] of [
         ? panel.getByRole("heading")
         : panel.locator(selector!);
     await expect(content).toBeVisible();
-    const toggle = page.getByRole("button", { name: "批注", exact: true });
+    const toggle = page.getByRole("button", {
+      name: "提出修改要求",
+      exact: true,
+    });
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await content.evaluate((el) =>
       el.setAttribute("data-test-instance", "same"),
@@ -50,11 +53,10 @@ for (const [name, mime, text, selector] of [
       await content.contentFrame().locator("h1").waitFor();
     const before = await content.screenshot();
     const bounds = await content.boundingBox();
-    if (selector === "table")
-      await panel
-        .getByRole("button", { name: "第 2 行，第 2 列" })
-        .click({ force: true });
-    else if (selector !== "iframe")
+    if (selector === "[data-univer-sheet]") {
+      const box = (await content.boundingBox())!;
+      await page.mouse.click(box.x + 120, box.y + 80);
+    } else if (selector !== "iframe")
       await content.evaluate((el) => {
         const range = document.createRange();
         range.selectNodeContents(el);

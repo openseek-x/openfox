@@ -1,14 +1,61 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Icon } from "@openfox/ui";
 
-// 文件预览将分页控件放进共同顶栏；独立文档窗口仍可就地显示。
+// 文件预览将分页与缩放控件放进共同顶栏；独立文档窗口仍可就地显示。
 export const PreviewNavigationTarget = createContext<HTMLElement | null>(null);
+export const PreviewZoomTarget = createContext<HTMLElement | null>(null);
+
 export function PreviewNavigation({ children }: { children: ReactNode }) {
   const target = useContext(PreviewNavigationTarget);
   const controls = (
-    <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-line-default bg-surface-muted p-0.5 text-caption text-fg-secondary">
+    <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-line-default bg-surface-muted px-1 py-0.5 text-caption text-fg-secondary">
       {children}
     </div>
   );
   return target ? createPortal(controls, target) : controls;
+}
+
+export const ZOOM_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+
+export function PreviewZoom({
+  value,
+  onChange,
+  label,
+  fitLabel,
+  allowFit = true,
+}: {
+  value: number | "fit";
+  onChange: (next: number | "fit") => void;
+  label: string;
+  fitLabel?: string;
+  allowFit?: boolean;
+}) {
+  const target = useContext(PreviewZoomTarget);
+  const control = (
+    <label className="relative inline-flex h-8 shrink-0 items-center rounded-lg border border-line-default bg-surface-card text-body-sm text-fg-default hover:bg-surface-hover">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => {
+          const raw = event.target.value;
+          onChange(raw === "fit" ? "fit" : Number(raw));
+        }}
+        className="h-full cursor-pointer appearance-none bg-transparent pr-7 pl-2.5 text-body-sm font-medium text-fg-default outline-none"
+      >
+        {allowFit && fitLabel && <option value="fit">{fitLabel}</option>}
+        {ZOOM_PRESETS.map((preset) => (
+          <option key={preset} value={preset}>
+            {Math.round(preset * 100)}%
+          </option>
+        ))}
+      </select>
+      <Icon
+        name="chevron-down"
+        size={14}
+        className="pointer-events-none absolute right-2 text-fg-muted"
+      />
+    </label>
+  );
+  return target ? createPortal(control, target) : control;
 }

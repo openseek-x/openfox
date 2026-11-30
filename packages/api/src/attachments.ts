@@ -59,6 +59,27 @@ export function createAttachmentsApi(http: HttpClient) {
         http.url(
           `${org(orgId)}/attachments/${encodeURIComponent(attachmentId)}`,
         ),
+      /** 读取附件原始字节，供侧边栏只读预览使用（限制单文件上限）。 */
+      blob: (
+        orgId: string,
+        attachmentId: string,
+        maxBytes: number,
+        signal?: AbortSignal,
+      ) =>
+        http.requestBlob(
+          `${org(orgId)}/attachments/${encodeURIComponent(attachmentId)}`,
+          { maxBytes, signal, timeoutMs: 30_000 },
+        ),
+      /** 通过服务端隔离渲染器将 Office 附件（含 .doc/.xls）转为 PDF 预览。 */
+      officePreview: (
+        orgId: string,
+        attachmentId: string,
+        signal?: AbortSignal,
+      ) =>
+        http.requestBlob(
+          `${org(orgId)}/attachments/${encodeURIComponent(attachmentId)}/office-preview`,
+          { maxBytes: 32 * 1024 * 1024, signal, timeoutMs: 75_000 },
+        ),
       /** 图片预览地址（inline），只对 previewable 的附件有效。 */
       previewUrl: (orgId: string, attachmentId: string) =>
         http.url(

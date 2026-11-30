@@ -48,7 +48,10 @@ for (const [kind, mime] of Object.entries({
       } else await route.fallback();
     });
     await page.goto("/o/o1/chat/c1?artifact=a1");
-    const toggle = page.getByRole("button", { name: "批注", exact: true });
+    const toggle = page.getByRole("button", {
+      name: "提出修改要求",
+      exact: true,
+    });
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     const canvas = page.locator("[data-pdf-page] canvas");
     await expect(canvas).toHaveCount(1);

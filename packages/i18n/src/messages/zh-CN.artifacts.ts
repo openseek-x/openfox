@@ -220,7 +220,8 @@ export const artifactsZh = {
     officeSelectObject: "选择对象",
     officeSelectionHint:
       "按原文件中的位置选择要修改的文字。页面框选用于区域反馈，不会直接改写文件。",
-    annotate: "批注",
+    annotate: "提出修改要求",
+    formulaBar: "单元格内容与公式栏",
     officePreviewFailed: "无法加载 Office 版式预览，请重试或下载原文件。",
     cancel: "取消批注",
     selectionUnmapped:
@@ -321,5 +322,11 @@ export const artifactsZh = {
     tooLarge: "文件较大，无法在这里预览，请下载后查看。",
     download: "下载",
     meta: "{type} · {size} · {time}",
+    legacyDocHint:
+      "当前服务未启用旧版 Word (.doc) 在线转换，请下载后本地查看，或转换为 .docx 后上传预览。",
+    sourceArtifact: "会话产物",
+    sourceAttachment: "对话附件",
+    sourceDraft: "本地文件",
+    openInSidebar: "在侧边栏预览 {name}",
   },
 };

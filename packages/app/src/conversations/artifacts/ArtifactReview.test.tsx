@@ -66,7 +66,9 @@ function fixture(csv = false, fail = false, held?: Response) {
 }
 it("adds exact selections to the chat draft and sends through normal messages only", async () => {
   const { calls, text } = fixture();
-  await userEvent.click(await screen.findByRole("button", { name: "批注" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "提出修改要求" }),
+  );
   const part = await screen.findByText(/前🙂原文/);
   const node = part.firstChild!;
   const range = document.createRange();
@@ -124,7 +126,9 @@ it("adds exact selections to the chat draft and sends through normal messages on
 });
 it("keeps CSV feedback on send failure and permits removal from the composer", async () => {
   const { calls } = fixture(true, true);
-  await userEvent.click(await screen.findByRole("button", { name: "批注" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "提出修改要求" }),
+  );
   await userEvent.click(
     await screen.findByRole("button", { name: "第 2 行，第 2 列" }),
   );
@@ -182,7 +186,9 @@ it("retains comments added during sending with a fresh context ID for the next m
     { status: 201, headers: { "Content-Type": "application/json" } },
   );
   fixture(true, false, held);
-  await userEvent.click(await screen.findByRole("button", { name: "批注" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "提出修改要求" }),
+  );
   const add = async (body: string) => {
     await userEvent.click(
       await screen.findByRole("button", { name: "第 2 行，第 2 列" }),
@@ -217,7 +223,7 @@ it("retains comments added during sending with a fresh context ID for the next m
 it("defaults to preview, requires explicit annotation mode, and closes selection when disabled", async () => {
   fixture(true);
   const cell = await screen.findByRole("button", { name: "第 2 行，第 2 列" });
-  const toggle = screen.getByRole("button", { name: "批注" });
+  const toggle = screen.getByRole("button", { name: "提出修改要求" });
   expect(toggle).toHaveAttribute("aria-pressed", "false");
   await userEvent.click(cell);
   expect(
@@ -237,7 +243,9 @@ it("defaults to preview, requires explicit annotation mode, and closes selection
 
 it("keeps a closed selection draft and only adds it to chat after explicit submission", async () => {
   const { calls } = fixture(true);
-  await userEvent.click(await screen.findByRole("button", { name: "批注" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "提出修改要求" }),
+  );
   const cell = await screen.findByRole("button", { name: "第 2 行，第 2 列" });
   await userEvent.click(cell);
   const input = screen.getByRole("textbox", { name: "针对选区的修改意见" });

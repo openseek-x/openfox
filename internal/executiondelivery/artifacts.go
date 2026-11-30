@@ -265,8 +265,10 @@ var previewMIMETypes = map[string]struct{}{
 	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":   {},
 	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         {},
 	"application/vnd.openxmlformats-officedocument.presentationml.presentation": {},
-	"application/pdf": {},
-	"text/plain":      {}, "text/markdown": {}, "text/csv": {},
+	"application/msword":       {},
+	"application/vnd.ms-excel": {},
+	"application/pdf":          {},
+	"text/plain":               {}, "text/markdown": {}, "text/csv": {}, "text/tab-separated-values": {},
 	"image/png": {}, "image/jpeg": {}, "image/gif": {}, "image/webp": {},
 }
 
