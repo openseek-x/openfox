@@ -310,7 +310,7 @@ export function TaskDetailView({
  * - 最小保障 720px 以维持右侧属性信息栏常驻，小屏通过 100vw - 18px 兜底避免溢出。
  */
 export const TASK_DETAIL_DRAWER_WIDTH =
-  "min(calc(100vw - 18px), clamp(720px, calc(50vw + 220px), 1200px))";
+  "min(calc(100vw - 18px), clamp(max(720px, min(860px, 100vw - 378px)), calc(50vw + 220px), 1200px))";
 
 /**
  * 任务详情抽屉（Figma 页 05 区 4）：地址栏 ?task=<DISPLAY_ID> 打开，刷新后保持。

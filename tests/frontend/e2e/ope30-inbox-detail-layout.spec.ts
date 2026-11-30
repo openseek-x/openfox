@@ -491,6 +491,12 @@ test("OPE-30 浅色桌面（1728px 与 1440px）：收件箱任务详情抽屉�
   expect(drawerBox1440!.width).toBeLessThanOrEqual(950);
   await expectNoRootOverflow(page);
   await snap(page, "light-1440-inbox-detail");
+  for (const width of [1196, 1200, 1238, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await waitForDrawerSettled(page, width);
+    await expect(drawer).toHaveCSS("width", `${Math.min(860, width - 378)}px`);
+    await snap(page, `light-${width}-inbox-detail`);
+  }
   expect(pageErrors).toEqual([]);
 });
 
@@ -540,6 +546,7 @@ test("OPE-30 窄屏与临界宽度：1024px 保持右侧栏常驻，640px 自动
   await expect(
     drawer.getByRole("button", { name: "状态: Done" }),
   ).toBeVisible();
+  await expect(drawer.getByText("Token 用量", { exact: true })).toBeHidden();
   const box640 = await drawer.boundingBox();
   expect(box640).not.toBeNull();
   expect(box640!.width).toBeLessThanOrEqual(624);
