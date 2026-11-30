@@ -65,7 +65,7 @@ test("HTML element comments map original bytes and update directly through ordin
     else await route.fallback();
   });
   await page.goto("/o/o1/chat/c1?artifact=current:content-a1");
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   const first = page.locator("iframe").first();
   await expect(
     first.contentFrame().getByRole("heading", { name: "原文 & 🙂" }),

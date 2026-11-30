@@ -48,6 +48,10 @@ import {
   type DraftReply,
 } from "./drafts";
 import { DraftAnnotations } from "./artifacts/DraftAnnotations";
+import { useArtifactOpener } from "./artifacts/context";
+import { CompactThumbnailFileCard } from "./artifacts/FilePreviewCard";
+import { draftLocalFileId, syncDraftLocalFiles } from "./artifacts/localFiles";
+import { draftFileTabKey } from "./artifacts/params";
 import { DraftStorageStatus } from "./WorkspacePersistence";
 import { ReplyPreview } from "./ReplyPreview";
 import { assistantActions, type AssistantAction } from "./assistantActions";
@@ -261,6 +265,10 @@ export function Composer({
   const [quickOpen, setQuickOpen] = useState(false);
   const [manage, setManage] = useState<"create" | "manage" | null>(null);
   const toast = useToast();
+  const openArtifact = useArtifactOpener();
+  useEffect(() => {
+    syncDraftLocalFiles(loadedKey, files);
+  }, [loadedKey, files]);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const area = useRef<HTMLTextAreaElement | null>(null);
   const quickAnchor = useRef<HTMLButtonElement | null>(null);
@@ -767,35 +775,36 @@ export function Composer({
         {files.length > 0 && (
           <ul
             aria-label={t("attachments.pending")}
-            className="flex flex-wrap gap-1.5"
+            className="flex flex-wrap gap-2"
           >
-            {files.map((file, index) => (
-              <li
-                key={`${file.name}-${index}`}
-                className="flex h-8 min-w-0 max-w-[min(100%,15rem)] items-center gap-1.5 rounded-full border border-line-soft bg-surface-muted pr-1 pl-2.5 text-body-sm"
-              >
-                <Icon
-                  name={file.type.startsWith("image/") ? "image" : "file-text"}
-                  size={14}
-                  className="shrink-0 text-fg-muted"
-                />
-                <span className="truncate">{file.name}</span>
-                <span className="shrink-0 text-caption text-fg-muted">
-                  {formatBytes(file.size)}
-                </span>
-                <IconButton
-                  label={t("attachments.remove", { name: file.name })}
-                  icon={<Icon name="x" size={12} />}
-                  size="28"
-                  variant="ghost"
-                  className="size-5"
-                  disabled={sending}
-                  onClick={() =>
-                    setFiles((prev) => prev.filter((_, i) => i !== index))
-                  }
-                />
-              </li>
-            ))}
+            {files.map((file, index) => {
+              const localId = draftLocalFileId(file);
+              return (
+                <li key={`${localId}-${index}`} className="list-none">
+                  <CompactThumbnailFileCard
+                    name={file.name}
+                    subtitle={formatBytes(file.size)}
+                    ariaLabel={t("artifacts.preview.openInSidebar", {
+                      name: file.name,
+                    })}
+                    file={file}
+                    onOpen={
+                      openArtifact
+                        ? () => {
+                            syncDraftLocalFiles(loadedKey, files);
+                            openArtifact(draftFileTabKey(localId));
+                          }
+                        : undefined
+                    }
+                    onRemove={() =>
+                      setFiles((prev) => prev.filter((_, i) => i !== index))
+                    }
+                    removeLabel={t("attachments.remove", { name: file.name })}
+                    removeDisabled={sending}
+                  />
+                </li>
+              );
+            })}
           </ul>
         )}
         <PromptInputActions className="mt-1">

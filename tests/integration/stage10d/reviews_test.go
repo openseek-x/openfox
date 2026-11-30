@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -154,4 +155,38 @@ func TestFileCommentsBindToMessages(t *testing.T) {
 		}
 		return nil
 	}))
+	t.Run("TSV单元格意见随消息保存", func(t *testing.T) {
+		const artifactID = "00000000-0000-0000-0000-00000000a165"
+		const messageID = "00000000-0000-0000-0000-00000000f291"
+		const threadID = "00000000-0000-0000-0000-00000000e165"
+		const content = "name\tdata\nA\t1\n"
+		const mime = "text/tab-separated-values"
+		hash := artifactreview.Digest(content)
+		exec(`INSERT INTO openfox.artifacts(organization_id,id,run_id,name,storage_key,size_bytes,sha256,mime_type,retention_until) VALUES($1::uuid,$2::uuid,$3::uuid,'cells.tsv',$2::text,$4,$5,$6,clock_timestamp()+interval '1 day')`, orgA, artifactID, sourceRun, len(content), hash, mime)
+		exec(`INSERT INTO openfox.messages(organization_id,id,conversation_id,seq,author_kind,author_user_id,body) VALUES($1,$2,$3,3,'USER',$4,'TSV')`, orgA, messageID, conv, ownerA)
+		anchor := artifactreview.Anchor{Kind: "cell", Row: 1, Column: 0, Start: 10, End: 11, Quote: "A"}
+		in := artifactreview.Input{ID: "00000000-0000-0000-0000-00000000e166", ArtifactID: artifactID, SHA256: hash, Comments: []artifactreview.Snapshot{{ThreadID: threadID, Anchor: anchor, Body: "核对 A2"}}}
+		if err := user(func(ctx context.Context, tx pgx.Tx) error {
+			files, err := svc.Sources(ctx, tx, orgA, conv, ownerA, "", []artifactreview.Input{in})
+			if err != nil {
+				return err
+			}
+			in, err = artifactreview.ValidateFileInput(in, files[0], content)
+			if err != nil {
+				return err
+			}
+			return svc.Bind(ctx, tx, orgA, conv, messageID, ownerA, []artifactreview.Input{in})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		var saved artifactreview.Input
+		if err := conn.QueryRow(ctx, `SELECT input_snapshot FROM openfox.message_file_contexts WHERE message_id=$1 AND source_artifact_id=$2`, messageID, artifactID).Scan(&saved); err != nil {
+			t.Fatal(err)
+		}
+		if len(saved.Comments) != 1 || !reflect.DeepEqual(saved.Comments[0].Anchor, anchor) || saved.Comments[0].Body != "核对 A2" {
+			t.Fatalf("TSV 消息批注回读不符：%+v", saved.Comments)
+		}
+
+	})
+
 }

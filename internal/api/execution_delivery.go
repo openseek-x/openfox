@@ -499,6 +499,14 @@ func (h *Handler) uploadArtifact(w http.ResponseWriter, r *http.Request) {
 		}
 		uploadReader = bytes.NewReader(data)
 	}
+	if office.LegacyMIME(mimeType) {
+		data, readErr := io.ReadAll(io.LimitReader(r.Body, min(uploadLimit, office.MaxBytes)+1))
+		if readErr != nil || int64(len(data)) > uploadLimit || !office.OLE2Envelope(data) || office.LegacyMIMEForName(name) != mimeType {
+			writeDeliveryError(w, r, executiondelivery.ErrInvalidRequest)
+			return
+		}
+		uploadReader = bytes.NewReader(data)
+	}
 	var retentionUntil *time.Time
 	if raw := strings.TrimSpace(r.Header.Get("X-Artifact-Retention-Until")); raw != "" {
 		value, err := time.Parse(time.RFC3339, raw)

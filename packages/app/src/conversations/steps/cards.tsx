@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, ConfirmDialog, Icon, cn, useToast } from "@openfox/ui";
 
 import { copyText } from "../../tasks/parts";
-import { failureMessageKeys } from "./format";
+import { failureMessageKeys, formatErrorCopyText } from "./format";
 
 // 运行结果卡片：Card/ModelError（页 01 244:328）与 Card/FileAttachment（页 09 253:28476）。
 
@@ -20,7 +20,7 @@ export function ModelErrorCard({
 }: {
   /** RunResponse.failure_code；空串或未知码显示通用文案 */
   failureCode?: string | null;
-  /** 原始错误信息（失败事件的 detail / text 或结果摘要） */
+  /** 原始错误信息（失败事件的 detail / text、结果摘要或 run.reason） */
   detail?: string | null;
   /** 不传则不显示「重试」 */
   onRetry?: () => void;
@@ -36,12 +36,15 @@ export function ModelErrorCard({
   const t = useT();
   const toast = useToast();
   const [confirmDirect, setConfirmDirect] = useState(false);
-  const showDirect = failureCode === "WORKTREE_PREP_FAILED" && !!onRetryDirect;
-  const keys = failureMessageKeys(failureCode, detail);
+  const code = failureCode?.trim() ?? "";
   const message = detail?.trim() ?? "";
+  const showDirect = code === "WORKTREE_PREP_FAILED" && !!onRetryDirect;
+  const keys = failureMessageKeys(code, message);
+  // 有具体详情时优先展示详情；仅有错误码时兜底展示错误码，避免诊断区展开后空白。
+  const diagnostic = message || code;
   const copy = async () => {
-    const text = [failureCode, message].filter(Boolean).join(": ");
-    if (await copyText(text || t(keys.title))) toast(t("steps.error.copied"));
+    const text = formatErrorCopyText(code, message, t(keys.title));
+    if (await copyText(text)) toast(t("steps.error.copied"));
     else toast(t("steps.error.copyFailed"), { tone: "error" });
   };
   return (
@@ -79,9 +82,9 @@ export function ModelErrorCard({
           <summary className="w-fit cursor-pointer rounded py-1 focus-visible:outline-2 focus-visible:outline-accent">
             {t("steps.error.details")}
           </summary>
-          {message && (
+          {diagnostic && (
             <pre className="my-2 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-muted p-3 font-mono text-code">
-              {message}
+              {diagnostic}
             </pre>
           )}
           <button

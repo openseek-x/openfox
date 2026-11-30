@@ -127,7 +127,7 @@ it("requires an explicit decision and offers original/candidate/diff without a m
   f.mount();
   await screen.findByRole("heading", { name: "修改方案" });
   expect(f.requests).toHaveLength(0);
-  expect(screen.queryByRole("button", { name: "批注" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "提出修改要求" })).toBeNull();
   expect(document.querySelector("aside")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "原件" }));
   await screen.findByRole("heading", { name: "原始方案" });

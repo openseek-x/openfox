@@ -50,8 +50,8 @@ export interface ReviewCell {
   value: string;
   anchor: ArtifactReviewAnchor;
 }
-/** Strict comma CSV, with raw source spans. Display indices never become source offsets. */
-export function reviewCSV(text: string): ReviewCell[][] {
+/** 严格解析分隔符表格（默认逗号 CSV，也支持制表符 TSV），保留原始 UTF-8 字节偏移用于批注锚点。 */
+export function reviewCSV(text: string, separator = ","): ReviewCell[][] {
   const rows: ReviewCell[][] = [];
   let at = text.startsWith("\ufeff") ? 1 : 0,
     bytes = at ? 3 : 0,
@@ -97,7 +97,7 @@ export function reviewCSV(text: string): ReviewCell[][] {
       } else {
         while (
           at < text.length &&
-          text[at] !== "," &&
+          text[at] !== separator &&
           text[at] !== "\n" &&
           !(
             text[at] === "\r" &&
@@ -122,9 +122,9 @@ export function reviewCSV(text: string): ReviewCell[][] {
           column: row.length,
         },
       });
-      if (text[at] === ",") {
+      if (text[at] === separator) {
         at++;
-        bytes++;
+        bytes += utf8Length(separator);
         continue;
       }
       if (

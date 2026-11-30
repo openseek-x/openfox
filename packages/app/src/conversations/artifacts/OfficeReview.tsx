@@ -8,8 +8,14 @@ import { useT } from "@openfox/i18n";
 import { Popover } from "@openfox/ui";
 import type { SelectionRect } from "./selection";
 import { VisualReview } from "./VisualReview";
+
 const OfficePages = lazy(() =>
   import("./OfficePages").then((m) => ({ default: m.OfficePages })),
+);
+const DocxPreviewViewer = lazy(() =>
+  import("./word/DocxPreviewViewer").then((m) => ({
+    default: m.DocxPreviewViewer,
+  })),
 );
 const SpreadsheetReview = lazy(() =>
   import("./sheet/SpreadsheetReview").then((m) => ({
@@ -25,10 +31,15 @@ type OfficeReviewProps = {
   onSelect?: (anchor: ArtifactReviewAnchor, rect: SelectionRect) => void;
   located?: ArtifactReviewAnchor | null;
   annotations?: ArtifactAnnotation[];
+  loadWorkbook?: (signal: AbortSignal) => Promise<Blob>;
   loadFallback: (signal: AbortSignal) => Promise<Blob>;
 };
 
-export function OfficeReview({ loadFallback, ...props }: OfficeReviewProps) {
+export function OfficeReview({
+  loadFallback,
+  loadWorkbook,
+  ...props
+}: OfficeReviewProps) {
   const t = useT();
   const [fallback, setFallback] = useState<Blob>();
   const [failed, setFailed] = useState(false);
@@ -42,8 +53,6 @@ export function OfficeReview({ loadFallback, ...props }: OfficeReviewProps) {
       fallbackRequest.current?.abort();
     };
   }, []);
-  if (props.view.kind === "xlsx" && !props.view.spreadsheet)
-    return <OfficePDFReview {...props} />;
   if (fallback)
     return (
       <VisualReview {...props} blob={fallback} pdf allowTextSelection={false} />
@@ -51,34 +60,54 @@ export function OfficeReview({ loadFallback, ...props }: OfficeReviewProps) {
   if (failed) return <p role="alert">{t("artifacts.review.unavailable")}</p>;
   if (loadingFallback)
     return <p role="status">{t("artifacts.review.loading")}</p>;
-  const NativeReview =
-    props.view.kind === "xlsx" ? SpreadsheetReview : OfficePages;
+
+  const triggerFallback = () => {
+    if (fallbackRequest.current) return;
+    const request = new AbortController();
+    fallbackRequest.current = request;
+    setLoadingFallback(true);
+    void loadFallback(request.signal).then(
+      (value) => {
+        if (live.current) setFallback(value);
+      },
+      () => {
+        if (live.current) setFailed(true);
+      },
+    );
+  };
+
+  // Excel 使用 Univer Sheets；Word 使用 docx-preview；PPTX 保留既有 OfficePages 渲染。
+  if (props.view.kind === "xlsx") {
+    return (
+      <Suspense
+        fallback={<p className="p-4">{t("artifacts.review.loading")}</p>}
+      >
+        <SpreadsheetReview
+          {...props}
+          loadWorkbook={loadWorkbook}
+          onFailure={triggerFallback}
+        />
+      </Suspense>
+    );
+  }
+  if (props.view.kind === "docx") {
+    return (
+      <Suspense
+        fallback={<p className="p-4">{t("artifacts.review.loading")}</p>}
+      >
+        <DocxPreviewViewer {...props} onFailure={triggerFallback} />
+      </Suspense>
+    );
+  }
   return (
-    <Suspense fallback={<p>{t("artifacts.review.loading")}</p>}>
-      <NativeReview
-        {...props}
-        onFailure={() => {
-          if (fallbackRequest.current) return;
-          const request = new AbortController();
-          fallbackRequest.current = request;
-          setLoadingFallback(true);
-          void loadFallback(request.signal).then(
-            (value) => {
-              if (live.current) setFallback(value);
-            },
-            () => {
-              if (live.current) setFailed(true);
-            },
-          );
-        }}
-      />
+    <Suspense fallback={<p className="p-4">{t("artifacts.review.loading")}</p>}>
+      <OfficePages {...props} onFailure={triggerFallback} />
     </Suspense>
   );
 }
 
-// 原文件锚点由用户明确选择；不能用渲染后的同名文字推测其 OOXML 位置。
-// 浮层独立于 PDF，开启批注和选择文字都不会替换底层版式。
-function OfficePDFReview({
+// 保留导出供回退场景使用（当 Office 仅以 PDF 预览呈现时按源单元选择文本）。
+export function OfficePDFReview({
   view,
   editable = false,
   onSelect,

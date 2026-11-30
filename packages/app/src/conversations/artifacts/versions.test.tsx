@@ -94,7 +94,7 @@ function fixture(path = "current:content1", list = [first], resolve = first) {
 it("current tabs follow head while fixed tabs retain bytes, independent view state and annotation off", async () => {
   const { client, unmount } = fixture();
   await screen.findByRole("heading", { name: "第一版正文" });
-  expect(screen.getByRole("button", { name: "批注" })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: "提出修改要求" })).toHaveAttribute(
     "aria-pressed",
     "false",
   );
@@ -114,7 +114,7 @@ it("current tabs follow head while fixed tabs retain bytes, independent view sta
   );
   expect(screen.getByText("# 第一版正文")).toBeInTheDocument();
   await waitFor(() =>
-    expect(screen.queryByRole("button", { name: "批注" })).toBeNull(),
+    expect(screen.queryByRole("button", { name: "提出修改要求" })).toBeNull(),
   );
   const tabs = screen.getAllByRole("tab", { name: "报告.md" });
   await userEvent.click(
@@ -123,7 +123,7 @@ it("current tabs follow head while fixed tabs retain bytes, independent view sta
     )!,
   );
   await screen.findByRole("heading", { name: "第二版正文" });
-  expect(screen.getByRole("button", { name: "批注" })).toHaveAttribute(
+  expect(screen.getByRole("button", { name: "提出修改要求" })).toHaveAttribute(
     "aria-pressed",
     "false",
   );
@@ -156,7 +156,7 @@ it("resolves a fixed revision outside the recent list instead of deleting its ta
     ),
   ).toBe(true);
   await waitFor(() =>
-    expect(screen.queryByRole("button", { name: "批注" })).toBeNull(),
+    expect(screen.queryByRole("button", { name: "提出修改要求" })).toBeNull(),
   );
 });
 

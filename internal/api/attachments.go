@@ -16,6 +16,7 @@ import (
 	"openfox/internal/conversations"
 	"openfox/internal/dispatch"
 	"openfox/internal/docs"
+	"openfox/internal/office"
 	"openfox/internal/policy"
 )
 
@@ -28,6 +29,7 @@ func (h *Handler) registerAttachmentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+org+"/spaces/{spaceID}/tasks/{taskID}/attachments", h.uploadTaskAttachment)
 	mux.HandleFunc("POST "+org+"/conversations/{conversationID}/attachments", h.uploadConversationAttachment)
 	mux.HandleFunc("GET "+org+"/attachments/{attachmentID}", h.getAttachment)
+	mux.HandleFunc("GET "+org+"/attachments/{attachmentID}/office-preview", h.getAttachmentOfficePreview)
 	mux.HandleFunc("DELETE "+org+"/attachments/{attachmentID}", h.deleteAttachment)
 	mux.HandleFunc("GET /v1/device/organizations/{organizationID}/runs/{runID}/attachments/{attachmentID}", h.getDeviceRunAttachment)
 }
@@ -320,6 +322,47 @@ func (h *Handler) getAttachment(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
 	}
 	h.streamStoredFile(w, r, item.FileKey, item.ContentType, item.SizeBytes)
+}
+
+// getAttachmentOfficePreview 将受控鉴权后的 Office 附件（含旧版 .doc/.xls 与 OOXML）发往管理员配置的隔离转换服务生成 PDF 预览。
+func (h *Handler) getAttachmentOfficePreview(w http.ResponseWriter, r *http.Request) {
+	call, ok := h.beginTaskCall(w, r, false)
+	if !ok {
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	var item attachments.Attachment
+	err := call.run(h, r, func(ctx context.Context, tx pgx.Tx, service collaboration.Service) error {
+		var err error
+		if item, err = attachments.Load(ctx, tx, r.PathValue("attachmentID")); err != nil {
+			return err
+		}
+		return authorizeAttachment(ctx, tx, call, service, item, false)
+	})
+	if err != nil {
+		writeAttachmentError(w, r, err)
+		return
+	}
+	kind := office.PreviewKindForName(item.Name)
+	if kind == "" {
+		writeReviewError(w, r, artifactreview.ErrUnavailable)
+		return
+	}
+	raw, err := h.readStoredOfficeBytes(r.Context(), item.FileKey, item.SizeBytes)
+	if err != nil {
+		writeReviewError(w, r, err)
+		return
+	}
+	if mime := office.MIMEForName(item.Name); mime != "" {
+		if _, err := office.Read(raw, mime); err != nil {
+			writeReviewError(w, r, artifactreview.ErrUnavailable)
+			return
+		}
+	} else if !office.OLE2Envelope(raw) {
+		writeReviewError(w, r, artifactreview.ErrUnavailable)
+		return
+	}
+	h.writeOfficePDFPreview(w, r, raw, kind)
 }
 
 func (h *Handler) deleteAttachment(w http.ResponseWriter, r *http.Request) {

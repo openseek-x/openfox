@@ -62,7 +62,9 @@ for (const pdf of [true, false])
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/o/o1/chat/c1?artifact=a1");
-    await page.getByRole("button", { name: "批注", exact: true }).click();
+    await page
+      .getByRole("button", { name: "提出修改要求", exact: true })
+      .click();
     await page.evaluate(() => document.fonts.ready);
     const whole = page.getByRole("button", { name: "选择整页", exact: true });
     await expect(whole).toBeEnabled();
@@ -87,7 +89,10 @@ for (const pdf of [true, false])
       ? await visual.evaluate((c: HTMLCanvasElement) => c.toDataURL())
       : await visual.screenshot();
     const box = (await visual.boundingBox())!;
-    const toggle = page.getByRole("button", { name: "批注", exact: true });
+    const toggle = page.getByRole("button", {
+      name: "提出修改要求",
+      exact: true,
+    });
     await toggle.click();
     expect(await visual.boundingBox()).toEqual(box);
     if (pdf)

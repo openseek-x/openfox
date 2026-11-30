@@ -4,12 +4,14 @@ import { previewCapabilities } from "./previewProtocol";
 import { useViewState, usePreviewScroll } from "./viewState";
 import { ArtifactReview } from "./ArtifactReview";
 import {
+  FileBreadcrumb,
   PreviewNavigationTarget,
+  PreviewZoomTarget,
   useWorkspaceToolbarTarget,
 } from "./PreviewNavigation";
 import { OfficeReview } from "./OfficeReview";
 import { VisualReview } from "./VisualReview";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { isApiError, type RunArtifact } from "@openfox/api";
@@ -36,6 +38,10 @@ import {
   artifactPreviewable,
 } from "./model";
 import { useArtifactContent } from "./queries";
+import { UniverSheetViewer } from "./sheet/UniverSheetViewer";
+import { SpreadsheetReview } from "./sheet/SpreadsheetReview";
+import { buildWorkbookFromDelimitedText } from "./sheet/workbookAdapter";
+import { LegacyDocViewer } from "./word/LegacyDocViewer";
 import { useDraftFileContexts } from "../drafts";
 
 // Reuse the authenticated attachment download. HTML is static and sandboxed;
@@ -78,12 +84,13 @@ export function ArtifactPreview({
   const text = content.data?.text ?? "";
   const hasText =
     previewable &&
-    !["image", "pdf", "office", "video"].includes(kind) &&
+    !["image", "pdf", "office", "xls", "doc", "video"].includes(kind) &&
     Boolean(content.data);
   const [source, setSource] = useViewState("source", false);
   const [annotate, setAnnotate] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [navigation, setNavigation] = useState<HTMLDivElement | null>(null);
+  const [zoomSlot, setZoomSlot] = useState<HTMLDivElement | null>(null);
   const draftFiles = useDraftFileContexts(conversationId ?? "");
   const pendingCount = draftFiles
     .filter(
@@ -113,6 +120,36 @@ export function ArtifactPreview({
       : t(
           `steps.attachment.types.${fileKindOf(artifact.name, artifact.mime_type)}`,
         );
+
+  const standaloneTableWorkbook = useMemo(() => {
+    if (conversationId || kind !== "table" || !content.data) return null;
+    const isTsv =
+      artifact.mime_type.toLowerCase().includes("tab-separated-values") ||
+      artifact.name.toLowerCase().endsWith(".tsv");
+    return buildWorkbookFromDelimitedText(
+      text,
+      artifact.name,
+      isTsv ? "\t" : ",",
+    );
+  }, [
+    conversationId,
+    kind,
+    content.data,
+    artifact.mime_type,
+    artifact.name,
+    text,
+  ]);
+
+  const breadcrumbSegments = useMemo(() => {
+    const parts = artifact.name
+      .split(/[\\/]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return [
+      t("artifacts.preview.sourceArtifact"),
+      ...(parts.length > 0 ? parts : [artifact.name]),
+    ];
+  }, [artifact.name, t]);
 
   const toolbarTarget = useWorkspaceToolbarTarget();
   const toolbarControls = (
@@ -153,29 +190,31 @@ export function ArtifactPreview({
         !gone &&
         content.data && (
           <div className="relative shrink-0">
-            <IconButton
-              label={t("artifacts.review.annotate")}
-              icon={<Icon name="hifox-scan-eye" size={16} />}
-              size="28"
-              variant="ghost"
-              active={annotate}
+            <button
+              type="button"
               aria-pressed={annotate}
               onClick={() => setAnnotate((value) => !value)}
               className={cn(
-                "rounded-lg!",
-                annotate && "bg-accent-soft! text-accent!",
+                "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-caption font-medium transition-colors",
+                annotate
+                  ? "border-accent bg-accent-soft text-accent"
+                  : "border-line-default bg-surface-card text-fg-default hover:bg-surface-hover",
               )}
-            />
+            >
+              <Icon name="hifox-scan-eye" size={14} />
+              <span>{t("artifacts.review.annotate")}</span>
+            </button>
             {pendingCount > 0 && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-medium leading-none text-fg-inverse"
+                className="pointer-events-none absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-medium leading-none text-fg-inverse"
               >
                 {pendingCount > 99 ? "99+" : pendingCount}
               </span>
             )}
           </div>
         )}
+      <div ref={setZoomSlot} className="shrink-0 empty:hidden" />
       {!toolbarTarget && (
         <div
           className="flex min-w-0 flex-1 items-center gap-1.5 px-1 text-caption text-fg-muted"
@@ -184,7 +223,7 @@ export function ArtifactPreview({
           {kind === "video" && (
             <Icon name="play" size={15} className="shrink-0" />
           )}
-          <span className="truncate">{artifact.name}</span>
+          <FileBreadcrumb segments={breadcrumbSegments} />
         </div>
       )}
       {!gone && (
@@ -285,127 +324,175 @@ export function ArtifactPreview({
 
   return (
     <PreviewNavigationTarget.Provider value={navigation}>
-      <section
-        aria-label={artifact.name}
-        className="flex min-h-0 min-w-0 flex-1 flex-col"
-      >
-        {toolbarTarget ? (
-          createPortal(
+      <PreviewZoomTarget.Provider value={zoomSlot}>
+        <section
+          aria-label={artifact.name}
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
+        >
+          {toolbarTarget ? (
+            createPortal(
+              <div
+                aria-label={t("artifacts.preview.toolbar")}
+                className="flex min-w-0 items-center gap-1"
+              >
+                {toolbarControls}
+              </div>,
+              toolbarTarget,
+            )
+          ) : (
             <div
               aria-label={t("artifacts.preview.toolbar")}
-              className="flex shrink-0 items-center gap-1"
+              className="flex h-10 min-w-0 shrink-0 items-center gap-1 border-b border-line-subtle bg-surface-canvas/70 px-2"
             >
               {toolbarControls}
-            </div>,
-            toolbarTarget,
-          )
-        ) : (
-          <div
-            aria-label={t("artifacts.preview.toolbar")}
-            className="flex h-10 min-w-0 shrink-0 items-center gap-1 border-b border-line-subtle bg-surface-canvas/70 px-2"
-          >
-            {toolbarControls}
-          </div>
-        )}
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
-          {gone ? (
-            <div role="status" className="flex flex-col items-start gap-1 p-6">
-              <p className="text-body font-medium text-fg-default">
-                {t("artifacts.preview.expired")}
-              </p>
-              <p className="text-body-sm text-fg-muted">
-                {t("artifacts.preview.expiredHint")}
-              </p>
             </div>
-          ) : !previewable ? (
-            kind === "binary" ? (
-              <BinaryInfo
+          )}
+          <div
+            ref={scrollRef}
+            className="flex min-h-0 flex-1 flex-col overflow-auto"
+          >
+            {gone ? (
+              <div
+                role="status"
+                className="flex flex-col items-start gap-1 p-6"
+              >
+                <p className="text-body font-medium text-fg-default">
+                  {t("artifacts.preview.expired")}
+                </p>
+                <p className="text-body-sm text-fg-muted">
+                  {t("artifacts.preview.expiredHint")}
+                </p>
+              </div>
+            ) : !previewable ? (
+              kind === "binary" ? (
+                <BinaryInfo
+                  name={artifact.name}
+                  mime={artifact.mime_type}
+                  size={artifact.size_bytes}
+                  downloadUrl={downloadUrl}
+                />
+              ) : (
+                <div className="flex flex-col items-start gap-3 p-6">
+                  <p className="text-body-sm text-fg-muted">
+                    {t("artifacts.preview.tooLarge")}
+                  </p>
+                  <a
+                    href={downloadUrl}
+                    download={artifact.name}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-default px-3 text-body font-medium hover:bg-surface-hover"
+                  >
+                    <Icon name="download" />
+                    {t("artifacts.preview.download")}
+                  </a>
+                </div>
+              )
+            ) : kind === "video" ? (
+              <VideoPlayer src={downloadUrl} name={artifact.name} />
+            ) : content.isError ? (
+              <div>
+                {kind === "office" && (
+                  <p role="status" className="p-3 text-body-sm text-fg-muted">
+                    {t("artifacts.review.officePreviewFailed")}
+                  </p>
+                )}
+                <LoadFailed onReload={() => void content.refetch()} />
+              </div>
+            ) : !content.data ? (
+              <div aria-busy="true" className="flex flex-col gap-2 p-4">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+              </div>
+            ) : conversationId ? (
+              <ArtifactReview
+                key={artifact.id}
+                orgId={orgId}
+                conversationId={conversationId}
+                artifact={artifact}
+                embedded
+                sourceMode={source}
+                onSourceChange={setSource}
+                annotate={!historical && annotate}
+              />
+            ) : kind === "office" ? (
+              <OfficeReview
+                key={artifact.id}
+                view={content.data.office!}
+                blob={content.data.blob!}
                 name={artifact.name}
-                mime={artifact.mime_type}
-                size={artifact.size_bytes}
+                loadWorkbook={(signal) =>
+                  api.artifactReviews.officeWorkbook(
+                    orgId,
+                    artifact.run_id!,
+                    artifact.id,
+                    signal,
+                  )
+                }
+                loadFallback={(signal) =>
+                  api.artifactReviews.officePreview(
+                    orgId,
+                    artifact.run_id,
+                    artifact.id,
+                    signal,
+                  )
+                }
+              />
+            ) : kind === "xls" && content.data.blob ? (
+              <SpreadsheetReview
+                key={artifact.id}
+                blob={content.data.blob}
+                name={artifact.name}
+              />
+            ) : kind === "doc" ? (
+              <LegacyDocViewer
+                name={artifact.name}
+                sizeBytes={artifact.size_bytes}
                 downloadUrl={downloadUrl}
+                loadPdfPreview={(signal) =>
+                  api.artifactReviews.officePreview(
+                    orgId,
+                    artifact.run_id,
+                    artifact.id,
+                    signal,
+                  )
+                }
+              />
+            ) : kind === "pdf" ? (
+              <VisualReview
+                blob={content.data.blob!}
+                name={artifact.name}
+                pdf
+              />
+            ) : kind === "image" ? (
+              <ImageBlob blob={content.data.blob!} name={artifact.name} />
+            ) : kind === "table" &&
+              !source &&
+              !large &&
+              standaloneTableWorkbook ? (
+              <UniverSheetViewer
+                model={standaloneTableWorkbook}
+                name={artifact.name}
+              />
+            ) : kind === "html" && !source ? (
+              <HtmlPreview text={text} name={artifact.name} />
+            ) : kind === "markdown" && !source && !large ? (
+              <MarkdownView
+                text={text}
+                renderBody={(body) => <ChatMarkdown source={body} />}
               />
             ) : (
-              <div className="flex flex-col items-start gap-3 p-6">
-                <p className="text-body-sm text-fg-muted">
-                  {t("artifacts.preview.tooLarge")}
-                </p>
-                <a
-                  href={downloadUrl}
-                  download={artifact.name}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-default px-3 text-body font-medium hover:bg-surface-hover"
-                >
-                  <Icon name="download" />
-                  {t("artifacts.preview.download")}
-                </a>
-              </div>
-            )
-          ) : kind === "video" ? (
-            <VideoPlayer src={downloadUrl} name={artifact.name} />
-          ) : content.isError ? (
-            <div>
-              {kind === "office" && (
-                <p role="status" className="p-3 text-body-sm text-fg-muted">
-                  {t("artifacts.review.officePreviewFailed")}
-                </p>
-              )}
-              <LoadFailed onReload={() => void content.refetch()} />
-            </div>
-          ) : !content.data ? (
-            <div aria-busy="true" className="flex flex-col gap-2 p-4">
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-3/4" />
-            </div>
-          ) : conversationId ? (
-            <ArtifactReview
-              key={artifact.id}
-              orgId={orgId}
-              conversationId={conversationId}
-              artifact={artifact}
-              embedded
-              sourceMode={source}
-              onSourceChange={setSource}
-              annotate={!historical && annotate}
-            />
-          ) : kind === "office" ? (
-            <OfficeReview
-              key={artifact.id}
-              view={content.data.office!}
-              blob={content.data.blob!}
-              name={artifact.name}
-              loadFallback={(signal) =>
-                api.artifactReviews.officePreview(
-                  orgId,
-                  artifact.run_id,
-                  artifact.id,
-                  signal,
-                )
-              }
-            />
-          ) : kind === "pdf" ? (
-            <VisualReview blob={content.data.blob!} name={artifact.name} pdf />
-          ) : kind === "image" ? (
-            <ImageBlob blob={content.data.blob!} name={artifact.name} />
-          ) : kind === "html" && !source ? (
-            <HtmlPreview text={text} name={artifact.name} />
-          ) : kind === "markdown" && !source && !large ? (
-            <MarkdownView
-              text={text}
-              renderBody={(body) => <ChatMarkdown source={body} />}
-            />
-          ) : (
-            <TextView
-              path={artifact.name}
-              content={text}
-              large={large}
-              kind={kind === "html" ? "code" : kind}
-              source={source || kind === "html"}
-              downloadUrl={downloadUrl}
-            />
-          )}
-        </div>
-      </section>
+              <TextView
+                path={artifact.name}
+                content={text}
+                large={large}
+                kind={kind === "markdown" ? "markdown" : "code"}
+                source={source || kind === "html" || kind === "table"}
+                downloadUrl={downloadUrl}
+              />
+            )}
+          </div>
+        </section>
+      </PreviewZoomTarget.Provider>
     </PreviewNavigationTarget.Provider>
   );
 }
@@ -417,22 +504,15 @@ function ImageBlob({ blob, name }: { blob: Blob; name: string }) {
     setUrl(objectUrl);
     return () => {
       URL.revokeObjectURL(objectUrl);
-      setUrl(null);
     };
   }, [blob]);
-  if (!url)
-    return (
-      <div aria-busy="true" className="p-4">
-        <Skeleton className="h-40 w-full" />
-      </div>
-    );
+  if (!url) return null;
   return (
-    <div className="p-4">
+    <div className="flex flex-1 items-center justify-center p-4">
       <img
         src={url}
         alt={name}
-        referrerPolicy="no-referrer"
-        className="max-w-full rounded-md border border-line-default bg-surface-muted object-contain"
+        className="max-h-full max-w-full rounded-md object-contain"
       />
     </div>
   );

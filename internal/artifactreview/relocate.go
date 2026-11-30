@@ -94,7 +94,7 @@ func ResolveAnchor(old, next, mime string, a Anchor) (Resolution, error) {
 		}
 		return choose(matches), nil
 	case "cell":
-		fields, err := CSVFields(next)
+		fields, err := delimitedFields(next, fieldSeparator(mime))
 		if err != nil {
 			return Resolution{}, err
 		}

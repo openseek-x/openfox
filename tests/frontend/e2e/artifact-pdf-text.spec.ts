@@ -85,7 +85,9 @@ for (const rotation of [0, 90])
       "Original note - read only",
     );
     await page.getByRole("note").getByRole("button").click();
-    await page.getByRole("button", { name: "批注", exact: true }).click();
+    await page
+      .getByRole("button", { name: "提出修改要求", exact: true })
+      .click();
     expect(await canvas.boundingBox()).toEqual(box);
     expect(
       await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL()),

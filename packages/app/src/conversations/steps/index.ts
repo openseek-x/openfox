@@ -35,8 +35,11 @@ export {
   FAILURE_CODES,
   elapsedMs,
   failureMessageKeys,
+  formatErrorCopyText,
   directRetryDirectory,
   formatDuration,
+  isFailedRun,
+  resolveRunErrorDetail,
 } from "./format";
 export {
   foldRunEvents,

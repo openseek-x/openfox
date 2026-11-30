@@ -528,7 +528,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(dialog).toHaveCount(0);
     expect(createRequests).toBe(1);
 
-    await page.setViewportSize({ width: 658, height: 800 });
+    // 详情抽屉在窄视口两侧各留 9px，298px 视口对应 280px 抽屉。
+    await page.setViewportSize({ width: 298, height: 800 });
     await page
       .getByRole("button", {
         name: new RegExp("^" + task.display_id + " ", "i"),

@@ -14,11 +14,13 @@ export type CommentSelection = {
 
 export function SelectionComment({
   selection,
+  focusOnOpen,
   draftKey,
   onClose,
   onAdd,
 }: {
   selection: CommentSelection;
+  focusOnOpen: boolean;
   draftKey: string;
   onClose: () => void;
   onAdd: (body: string) => boolean;
@@ -61,6 +63,7 @@ export function SelectionComment({
         className="of-input-frame w-75 max-w-[calc(100vw-16px)] rounded-[22px] border-line-floating p-[7px] text-body-sm shadow-popover focus-within:border-line-strong"
       >
         <AnnotationInput
+          focusOnOpen={focusOnOpen}
           value={body}
           onChange={(value) => {
             setBody(value);
