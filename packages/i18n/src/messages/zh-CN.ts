@@ -685,8 +685,6 @@ export const zhCN = {
       createRelated: "创建关联任务",
       linkExisting: "添加关联任务",
       markDuplicate: "标记为重复任务",
-      collapseProperties: "收起属性侧栏",
-      expandProperties: "展开属性侧栏",
       copyBranch: "复制 git 分支名",
       copyPrompt: "复制为 Prompt",
       copyPromptPlain: "纯 Markdown（不含评论）",

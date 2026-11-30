@@ -84,7 +84,6 @@ import {
   useTaskConversations,
 } from "./TaskConversations";
 import { useIsNarrow } from "./useIsNarrow";
-import { localKeys, readLocal, writeLocal } from "../../storage";
 import { GitLinksSection } from "./GitLinksSection";
 import { WideProperties } from "./WideProperties";
 import { Followers } from "./Followers";
@@ -306,6 +305,14 @@ export function TaskDetailView({
 }
 
 /**
+ * 任务详情抽屉响应式宽度：
+ * - 1728px 桌面视口约 1084px（占主内容区 ~76%），1440px 约 940px，1280px 约 860px；
+ * - 最小保障 720px 以维持右侧属性信息栏常驻，小屏通过 100vw - 18px 兜底避免溢出。
+ */
+export const TASK_DETAIL_DRAWER_WIDTH =
+  "min(calc(100vw - 18px), clamp(720px, calc(50vw + 220px), 1200px))";
+
+/**
  * 任务详情抽屉（Figma 页 05 区 4）：地址栏 ?task=<DISPLAY_ID> 打开，刷新后保持。
  * 非模态：没有遮罩，主导航、侧栏和列表仍可操作；展开按钮跳到任务全页。
  */
@@ -342,6 +349,7 @@ export function TaskDetailDrawer({
         <Drawer
           open
           modal={false}
+          width={TASK_DETAIL_DRAWER_WIDTH}
           itemKey={displayId}
           onClose={onClose}
           title={title}
@@ -727,18 +735,6 @@ function useDetailBus(): DetailUi {
   return value;
 }
 
-/** 属性侧栏收起偏好：只属于本机，读写失败时按展开处理。 */
-function usePropertiesCollapsed() {
-  const [collapsed, setCollapsed] = useState(
-    () => readLocal(localKeys.taskPropertiesCollapsed) === "1",
-  );
-  const update = (next: boolean) => {
-    setCollapsed(next);
-    writeLocal(localKeys.taskPropertiesCollapsed, next ? "1" : null);
-  };
-  return [collapsed, update] as const;
-}
-
 function workflowOf(
   task: Task,
   types: ReturnType<typeof useSpaceTypes>["data"],
@@ -838,22 +834,14 @@ function DetailBody({
     (conversations.data && !conversations.hasNextPage
       ? conversations.list.length
       : undefined);
-  // 阶段 9g · 量到容器窄于 720px 时走窄布局（不渲染右栏）；量不到时按宽，宽布局保持原样
+  // 阶段 9g · 量到容器窄于 720px 时走窄布局（不渲染右栏）；宽布局下右侧信息栏常驻展开
   const container = useRef<HTMLDivElement | null>(null);
   const narrow = useIsNarrow(container, 720);
-  // OPE-17 · 宽布局可收起属性侧栏，收起后与窄布局一样把属性放到标题下方（胶囊）
-  const [collapsed, setCollapsed] = usePropertiesCollapsed();
-  const compact = narrow || collapsed;
 
   return (
     // 容器查询保留：ResizeObserver 首次回调前（或环境不支持时）窄容器仍把属性栏移到正文下方，避免正文挤出左栏
     <div ref={container} className="@container h-full">
-      <div
-        className={cn(
-          "grid h-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto]",
-          !collapsed && "@[720px]:grid-cols-[minmax(0,1fr)_300px]",
-        )}
-      >
+      <div className="grid h-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto] @[720px]:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-5 overflow-y-auto px-6 py-5 *:shrink-0">
           {readOnly && (
             <RetiredBanner
@@ -867,31 +855,16 @@ function DetailBody({
           {task.triage && !triageInHeader && (
             <TaskTriageActions orgId={orgId} task={task} />
           )}
-          {compact &&
-            (!readOnly || conversations.list.length > 0 || !narrow) && (
-              <div className="sticky top-0 z-10 -my-1 flex min-w-0 items-center gap-2 bg-surface-card py-1">
-                {(!readOnly || conversations.list.length > 0) && (
-                  <>
-                    <InvokeAgentButton
-                      orgId={orgId}
-                      task={task}
-                      className="shrink-0"
-                    />
-                    <ConversationTabs orgId={orgId} task={task} />
-                  </>
-                )}
-                {!narrow && (
-                  <IconButton
-                    label={t("tasks.detail.expandProperties")}
-                    icon={<Icon name="panel-left" className="-scale-x-100" />}
-                    size="28"
-                    aria-expanded={false}
-                    className="ml-auto shrink-0"
-                    onClick={() => setCollapsed(false)}
-                  />
-                )}
-              </div>
-            )}
+          {narrow && (!readOnly || conversations.list.length > 0) && (
+            <div className="sticky top-0 z-10 -my-1 flex min-w-0 items-center gap-2 bg-surface-card py-1">
+              <InvokeAgentButton
+                orgId={orgId}
+                task={task}
+                className="shrink-0"
+              />
+              <ConversationTabs orgId={orgId} task={task} />
+            </div>
+          )}
           <div className="flex min-w-0 flex-col items-start gap-2">
             <ReadOnlyTip>
               <Menu
@@ -966,7 +939,7 @@ function DetailBody({
               </ReadOnlyTip>
             </div>
           </div>
-          {compact && (
+          {narrow && (
             <PropertyBar
               orgId={orgId}
               task={task}
@@ -1057,21 +1030,11 @@ function DetailBody({
             <CommentBox orgId={orgId} task={task} people={people} />
           </div>
         )}
-        {!compact && (
+        {!narrow && (
           <aside
             aria-label={t("tasks.detail.properties")}
             className="min-h-0 overflow-y-auto border-t border-line-default px-3 py-5 @[720px]:col-start-2 @[720px]:row-span-2 @[720px]:row-start-1 @[720px]:border-t-0 @[720px]:border-l"
           >
-            {/* 只放收起按钮：下方属性卡片已有「属性」标题，这里不再重复 */}
-            <div className="-mt-2 mb-1 flex h-7 items-center justify-end">
-              <IconButton
-                label={t("tasks.detail.collapseProperties")}
-                icon={<Icon name="panel-left-close" className="-scale-x-100" />}
-                size="28"
-                aria-expanded
-                onClick={() => setCollapsed(true)}
-              />
-            </div>
             <ExecutionSection orgId={orgId} task={task} people={people} />
             <WideProperties
               stats={taskStats}
