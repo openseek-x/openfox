@@ -1,3 +1,4 @@
+import { AgentInfoTrigger } from "../agents/AgentInfoTrigger";
 import { runtimeSelectable } from "../computers/model";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useWorkDirectoryCopy } from "./useWorkDirectoryCopy";
@@ -43,6 +44,11 @@ import { AssistantStorageDialog } from "./AssistantStorageDialog";
 import { RuntimeSessionExportDialog } from "./RuntimeSessionExportDialog";
 import { ConversationFrame } from "./ConversationFrame";
 import { ConversationView } from "./ConversationView";
+import { WorkspaceHeaderButtons } from "./WorkspaceHeaderButtons";
+import { useWorkspaceReviewMenu } from "./WorkspaceReviewMenu";
+import { BROWSER_PANEL, useOpenArtifactList } from "./artifacts/params";
+import { useConversationArtifacts } from "./artifacts/queries";
+import { desktopBridge } from "../desktop";
 import { newDefaultsOf } from "./useOverrides";
 import {
   chatErrorMessage,
@@ -239,6 +245,7 @@ function AssistantWorkspace({
 }) {
   const t = useT();
   const api = useApi();
+  const me = useMe();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const sessions = useAssistantSessions(orgId, true);
@@ -318,6 +325,7 @@ function AssistantWorkspace({
 
   const header = (
     <AssistantHeader
+      assistant={assistant}
       orgId={orgId}
       deviceId={assistant.config?.computer_id}
       sessions={sessions.data ?? []}
@@ -329,10 +337,17 @@ function AssistantWorkspace({
     />
   );
 
+  const reviewDisabled =
+    !conversation.data ||
+    conversation.data.owner_user_id !== me.data?.id ||
+    conversation.data.lifecycle !== "OPEN" ||
+    Boolean(conversation.data.archived_at);
+
   return (
     <ConversationFrame
       orgId={orgId}
       conversationId={conversation.data?.id ?? null}
+      reviewDisabled={reviewDisabled}
       header={header}
     >
       {loadingSession ? (
@@ -367,11 +382,17 @@ function AssistantWorkspace({
                 sessionId ? "gap-3" : "gap-5",
               )}
             >
-              <Icon
-                name="hifox-bot"
-                size={sessionId ? 32 : 56}
-                className="opacity-30"
-              />
+              <AgentInfoTrigger
+                agentId={assistant.id}
+                spaceId={assistant.space_id}
+                name={assistant.name}
+              >
+                <Icon
+                  name="hifox-bot"
+                  size={sessionId ? 32 : 56}
+                  className="opacity-30"
+                />
+              </AgentInfoTrigger>
               <p className="text-body">
                 {sessionId
                   ? t("chat.page.readyEmpty", {
@@ -396,6 +417,7 @@ function AssistantWorkspace({
 
 /** Header/Assistant：头像 + 「小助手」 / 会话下拉 / 状态徽标 / 更多菜单 */
 function AssistantHeader({
+  assistant,
   orgId,
   deviceId,
   sessions,
@@ -406,6 +428,7 @@ function AssistantHeader({
   onNew,
 }: {
   orgId: string;
+  assistant: { id: string; name: string; space_id: string };
   deviceId?: string;
   sessions: AssistantSession[];
   sessionsLoading: boolean;
@@ -432,6 +455,18 @@ function AssistantHeader({
   const hasTask = Boolean(conversation?.task_id);
   const running =
     conversation?.status === "WORKING" || conversation?.status === "QUEUED";
+  const owner = conversation?.owner_user_id === me.data?.id;
+  const artifacts = useConversationArtifacts(orgId, conversation?.id);
+  const openArtifacts = useOpenArtifactList();
+  const openBrowser = useOpenArtifactList(BROWSER_PANEL);
+  const artifactCount = artifacts.data?.length ?? 0;
+  const workspaceReview = useWorkspaceReviewMenu(
+    orgId,
+    conversation?.id,
+    !owner ||
+      conversation?.lifecycle !== "OPEN" ||
+      Boolean(conversation?.archived_at),
+  );
 
   const copyLink = async () => {
     if (!currentId) return;
@@ -440,11 +475,19 @@ function AssistantHeader({
   };
 
   return (
-    <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line-soft px-4">
+    <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle px-4">
       <span className="flex size-5 items-center justify-center rounded-full bg-surface-muted">
-        <Icon name="bot-face" size={12} />
+        <AgentInfoTrigger
+          agentId={assistant.id}
+          spaceId={assistant.space_id}
+          name={assistant.name}
+        >
+          <Icon name="bot-face" size={12} />
+        </AgentInfoTrigger>
       </span>
-      <span className="text-body font-medium">{t("chat.assistant.title")}</span>
+      <span className="text-body font-semibold text-fg-default">
+        {t("chat.assistant.title")}
+      </span>
       <span className="text-fg-subtle">/</span>
       {renaming && currentId ? (
         <div className="w-56">
@@ -535,6 +578,24 @@ function AssistantHeader({
         >
           {t("chat.assistant.more.rename")}
         </MenuItem>
+        {artifactCount > 0 && (
+          <MenuItem icon={<Icon name="layers" />} onSelect={openArtifacts}>
+            {t("artifacts.menu")}
+          </MenuItem>
+        )}
+        {conversation &&
+          desktopBridge()?.platform === "darwin" &&
+          desktopBridge()?.browserMount && (
+            <MenuItem icon={<Icon name="globe" />} onSelect={openBrowser}>
+              {t("artifacts.browser.label")}
+            </MenuItem>
+          )}
+        {workspaceReview.items && (
+          <>
+            <MenuSeparator />
+            {workspaceReview.items}
+          </>
+        )}
         <MenuSeparator />
         <MenuItem
           icon={<Icon name="copy" />}
@@ -560,6 +621,8 @@ function AssistantHeader({
           {t("chat.assistant.more.exportRuntimeSession")}
         </MenuItem>
       </Menu>
+      <WorkspaceHeaderButtons conversationId={conversation?.id} />
+      {workspaceReview.dialog}
       {runtimeExportOpen && currentId && conversation && (
         <RuntimeSessionExportDialog
           orgId={orgId}

@@ -19,7 +19,6 @@ import { useFavoriteEntry } from "../agents/actions";
 import { useAgentSettingsParam } from "../agents/params";
 import { useDirectory, useMe } from "../agents/queries";
 import { localKeys, readLocal, writeLocal } from "../storage";
-import { SidebarCollapseButton } from "../shell/SidebarCollapseButton";
 import { LoadMore } from "../tasks/parts";
 import { formatRelativeTime } from "../tasks/primitives/dates";
 import {
@@ -88,13 +87,7 @@ export function useOpenRunHistory() {
  * 「对话」页签的侧栏面板（Figma 页 12）：顶部「对话」+ 新建；
  * 三种导航模式（微信 / Slack / 多会话），底部 ModeFooter 切换，选择存本机。
  */
-export function ChatPanel({
-  orgId,
-  onCollapse,
-}: {
-  orgId: string;
-  onCollapse: () => void;
-}) {
+export function ChatPanel({ orgId }: { orgId: string }) {
   const t = useT();
   const [mode, setMode] = useState<ChatMode>(readChatMode);
   const change = (next: ChatMode) => {
@@ -105,13 +98,12 @@ export function ChatPanel({
     <nav
       id="chat-sidebar"
       aria-label={t("chat.title")}
-      className="group/panel flex min-w-0 flex-1 flex-col px-1.5 pt-1.5"
+      className="flex min-w-0 flex-1 flex-col px-1.5 pt-1.5"
     >
       <div className="flex h-11 shrink-0 items-center gap-1 pr-1 pl-2.5">
-        <h2 className="min-w-0 flex-1 truncate text-title font-bold">
+        <h2 className="min-w-0 flex-1 truncate text-body font-semibold tracking-[-0.01em] text-fg-default">
           {t("chat.title")}
         </h2>
-        <SidebarCollapseButton onClick={onCollapse} />
         <NewChatButton orgId={orgId} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
@@ -123,7 +115,7 @@ export function ChatPanel({
       <div
         role="radiogroup"
         aria-label={t("chat.modes.label")}
-        className="flex h-11 shrink-0 items-center justify-center gap-2 border-t border-line-default"
+        className="flex h-11 shrink-0 items-center justify-center gap-2 border-t border-line-subtle"
       >
         {CHAT_MODES.map((item) => (
           <button
@@ -135,10 +127,10 @@ export function ChatPanel({
             title={t(`chat.modes.${item}` as MessageKey)}
             onClick={() => change(item)}
             className={cn(
-              "flex size-7 items-center justify-center rounded-md",
+              "flex size-7 items-center justify-center rounded-md transition-colors duration-100 motion-reduce:transition-none",
               mode === item
-                ? "bg-surface-active text-fg-default"
-                : "text-fg-subtle hover:bg-control-hover hover:text-fg-secondary",
+                ? "bg-surface-sidebar-active text-fg-default"
+                : "text-fg-subtle hover:bg-surface-sidebar-hover hover:text-fg-secondary",
             )}
           >
             <Icon name={MODE_ICONS[item]} size={16} />
@@ -168,7 +160,7 @@ function GroupLabel({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex flex-1 items-center gap-1 px-2 text-body-sm text-fg-muted hover:text-fg-default"
+        className="flex flex-1 items-center gap-1 px-2 text-caption font-medium text-fg-muted transition-colors duration-100 hover:text-fg-default motion-reduce:transition-none"
       >
         <span>{label}</span>
         <Icon
@@ -546,6 +538,7 @@ function AgentNavRow({
       <button
         type="button"
         onClick={onOpen}
+        aria-label={entry.name}
         aria-current={selected ? "page" : undefined}
         className="flex min-w-0 flex-1 items-center gap-2 pl-2 text-left text-body"
       >
@@ -553,6 +546,7 @@ function AgentNavRow({
           <SmallCrewIcon />
         ) : (
           <AgentAvatar
+            agentId={entry.id}
             name={entry.name}
             avatar={entry.avatar}
             size={16}
@@ -621,6 +615,7 @@ function SessionsMode({ orgId }: { orgId: string }) {
                 className="flex min-w-0 flex-1 items-center gap-2 pl-2 text-left text-body"
               >
                 <AgentAvatar
+                  agentId={group.agent.id}
                   name={group.agent.name}
                   avatar={group.agent.avatar}
                   size={16}

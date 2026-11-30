@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 
 import type {
   InfiniteData,
@@ -59,6 +60,7 @@ export function MarketBrowser({
 }) {
   const t = useT();
   const { locale } = useI18n();
+  const navigate = useNavigate();
   const catalog = useMarketCatalog(orgId);
   const [kind, setKind] = useState<Kind>("skills");
   // 退出中的面板沿用点击时的内容，避免新分类或加载状态出现在旧画面里。
@@ -136,10 +138,27 @@ export function MarketBrowser({
   if (catalog.data.counts.skills === 0 && catalog.data.counts.templates === 0)
     return (
       <div className="flex flex-1 items-center justify-center p-6">
-        <div className="flex w-[420px] max-w-full flex-col items-start gap-3">
+        <div className="flex w-[420px] max-w-full flex-col items-start gap-2.5">
           <Icon name="store" size={48} className="text-fg-muted" />
           <h2 className="text-body font-medium">{t("market.emptyTitle")}</h2>
           <p className="text-body-sm text-fg-muted">{t("market.emptyDesc")}</p>
+          <p className="text-body-sm text-fg-secondary">
+            {t(
+              skillsOnly
+                ? "market.emptyPickerNextStep"
+                : "market.emptyNextStep",
+            )}
+          </p>
+          {!skillsOnly && (
+            <Button
+              variant="outline"
+              size="28"
+              className="mt-1"
+              onClick={() => navigate(`/o/${orgId}/agents`)}
+            >
+              {t("market.emptyActionAgents")}
+            </Button>
+          )}
         </div>
       </div>
     );
@@ -358,10 +377,10 @@ function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "h-7 rounded-full border px-3 text-body-sm whitespace-nowrap",
+        "h-7 rounded-full border px-3 text-body-sm whitespace-nowrap transition-colors duration-100 motion-reduce:transition-none",
         active
           ? "border-primary bg-primary text-fg-inverse"
-          : "border-line-default text-fg-secondary hover:bg-surface-hover",
+          : "border-line-soft text-fg-secondary hover:border-line-default hover:bg-surface-hover hover:text-fg-default",
       )}
     >
       {children}
@@ -420,7 +439,7 @@ function PackRail({
             key={pack.id}
             aria-label={pickText(pack.name, locale)}
             style={{ backgroundColor: packBackground(pack.tint) }}
-            className="flex flex-col gap-2 rounded-xl border border-line-default p-3.5 transition-colors hover:brightness-95"
+            className="flex flex-col gap-2 rounded-xl border border-line-soft p-3.5 shadow-card transition-[border-color,filter] duration-150 hover:border-line-strong hover:brightness-[0.98] motion-reduce:transition-none"
           >
             <div className="flex items-center gap-2">
               <span
@@ -497,7 +516,7 @@ function SkillCard({
       type="button"
       aria-label={t("market.card.openSkill", { name })}
       onClick={onOpen}
-      className="flex flex-col gap-2.5 rounded-xl border border-line-default bg-surface-card p-3.5 text-left hover:bg-surface-hover"
+      className="flex flex-col gap-2.5 rounded-xl border border-line-soft bg-surface-card p-4 text-left shadow-card transition-[border-color,background-color,box-shadow] duration-150 hover:border-line-strong hover:bg-surface-hover/50 motion-reduce:transition-none"
     >
       <span className="flex items-center gap-2.5">
         <MarketIcon src={skill.icon} name={name} size={36} />
@@ -545,7 +564,7 @@ function TemplateCard({
       type="button"
       aria-label={t("market.card.openTemplate", { name })}
       onClick={onOpen}
-      className="flex flex-col gap-2.5 rounded-xl border border-line-default bg-surface-card p-3.5 text-left hover:bg-surface-hover"
+      className="flex flex-col gap-2.5 rounded-xl border border-line-soft bg-surface-card p-4 text-left shadow-card transition-[border-color,background-color,box-shadow] duration-150 hover:border-line-strong hover:bg-surface-hover/50 motion-reduce:transition-none"
     >
       <span className="flex items-center gap-2.5">
         <MarketIcon src={template.avatar?.url} name={name} size={36} round />
