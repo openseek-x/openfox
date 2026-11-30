@@ -6,3 +6,4 @@ minimumReleaseAge: 1440
 allowBuilds:
   electron-winstaller: false
   esbuild: true
+  protobufjs: false

@@ -23,9 +23,7 @@ export function ConversationFrame({
 }) {
   const panel = useArtifactPanel(conversationId);
   return (
-    <ArtifactOpenContext.Provider
-      value={conversationId ? panel.openArtifact : null}
-    >
+    <ArtifactOpenContext.Provider value={panel.openArtifact}>
       <WorkspacePanelContext.Provider value={conversationId ? panel : null}>
         <div className="relative flex h-full min-h-0 min-w-0 flex-1 @container">
           {/* 产物分栏依据外层可用宽度，聊天顶栏依据内层聊天列宽度。 */}
@@ -33,7 +31,7 @@ export function ConversationFrame({
             {header}
             {children}
           </div>
-          {conversationId && panel.open && (
+          {panel.open && (
             <ArtifactPanel
               orgId={orgId}
               conversationId={conversationId}

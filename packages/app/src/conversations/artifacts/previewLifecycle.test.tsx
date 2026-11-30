@@ -9,8 +9,8 @@ import { ArtifactReview } from "./ArtifactReview";
 import { PreviewStateKey } from "./viewState";
 import { VisualReview } from "./VisualReview";
 
-vi.mock("./OfficePages", () => ({
-  OfficePages: ({ onFailure }: { onFailure: () => void }) => (
+vi.mock("./word/DocxPreviewViewer", () => ({
+  DocxPreviewViewer: ({ onFailure }: { onFailure: () => void }) => (
     <button onClick={onFailure}>parser failed</button>
   ),
 }));

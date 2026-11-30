@@ -650,7 +650,9 @@ test("W02 & W05: locating a long-document annotation from draft tray and saved c
   ).toBeVisible();
 
   // 开启批注，滚至末段并选「原文」创建待发送草稿，再就地修改意见
-  await panel.getByRole("button", { name: "批注", exact: true }).click();
+  await panel
+    .getByRole("button", { name: "提出修改要求", exact: true })
+    .click();
   const target = panel.getByText("原文", { exact: true }).last();
   await target.scrollIntoViewIfNeeded();
   await target.evaluate((el) => {
@@ -908,7 +910,9 @@ test("test evidence: large HTML report renders and a recorded WebM plays under t
   });
   await expect(frame.locator("h2")).toHaveCount(14);
   await expect(frame.locator("img[src^='data:image/png']")).toHaveCount(42);
-  await expect(page.getByRole("button", { name: "批注" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "提出修改要求", exact: true }),
+  ).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("report.png") });
 
   await page.goto("/o/o1/chat/c1?artifact=video");
