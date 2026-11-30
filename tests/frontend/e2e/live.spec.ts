@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // 阶段 1 端到端：验证码登录 → 新建任务（指派 carol）→ 看板拖动改状态 → 评论 @carol → carol 的收件箱。
 // 只在 tests/frontend/run-live.sh 启动的真实后端上运行（它设置万能验证码与种子账号）。
@@ -288,3 +288,121 @@ test("分拣台从表单提交接受、拒绝、重复，待处理数更新且�
     if (action === "duplicate") expect(result.duplicate_of.id).toBe(target.id);
   }
 });
+
+async function expectTitleBesideType(chip: Locator, title: Locator) {
+  await expect(title).toBeVisible();
+  await expect(chip).toBeVisible();
+  const chipBox = (await chip.boundingBox())!;
+  const titleBox = (await title.boundingBox())!;
+  const lineHeight = await title.evaluate((el) =>
+    parseFloat(getComputedStyle(el).lineHeight),
+  );
+  expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(titleBox.x);
+  expect(
+    Math.abs(chipBox.y + chipBox.height / 2 - titleBox.y - lineHeight / 2),
+  ).toBeLessThanOrEqual(1);
+  expect(titleBox.width).toBeGreaterThan(0);
+}
+
+async function expectNoHorizontalOverflow(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    )
+    .toBe(0);
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`任务标题行支持创建、编辑与窄抽屉 ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(!process.env.OPENFOX_LIVE_OTP_CODE, "需要独立的端到端测试数据库");
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await login(page, "alice@example.test");
+    const board = `/o/${org}/spaces/${space}/tasks`;
+    await page.goto(board);
+    await expect(page.getByRole("heading", { name: "任务" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await page.keyboard.press("c");
+    const dialog = page.getByRole("dialog");
+    const editor = dialog.getByRole("textbox", { name: "标题", exact: true });
+    const type = dialog.getByRole("button", { name: /^任务类型: .+/ });
+    await expect(editor).toBeFocused();
+    await expectTitleBesideType(type, editor);
+    await expect(dialog.getByRole("textbox")).toHaveCount(2);
+    await page.screenshot({
+      path: testInfo.outputPath("create.png"),
+      scale: "css",
+    });
+    await page.setViewportSize({ width: 328, height: 800 });
+    await expect(dialog).toHaveCSS("width", "280px");
+    await expectTitleBesideType(type, editor);
+    await expect(
+      dialog.getByRole("button", { name: "关闭", exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalOverflow(page);
+    const title = "查看英伟达最新动态";
+    await editor.fill(title);
+    await page.screenshot({
+      path: testInfo.outputPath("create-narrow.png"),
+      scale: "css",
+    });
+    const submitted = page.waitForResponse(
+      (r) => r.request().method() === "POST" && r.url().endsWith("/tasks"),
+    );
+    await editor.press("Control+Enter");
+    const created = await submitted;
+    expect(created.status()).toBe(201);
+    expect(created.request().postDataJSON()).not.toHaveProperty("acceptance");
+    const task = await created.json();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(board + "?task=" + task.display_id);
+    const drawer = page.getByRole("dialog");
+    const detailTitle = drawer.getByRole("textbox", { name: "任务标题" });
+    const chip = drawer.getByRole("button", { name: /^修改任务类型:/ });
+    await expect(detailTitle).toHaveValue(title);
+    await expectTitleBesideType(chip, detailTitle);
+    await chip.hover();
+    await expect(chip).toHaveCSS("box-shadow", "none");
+    await page.screenshot({
+      path: testInfo.outputPath("detail.png"),
+      scale: "css",
+    });
+    await chip.press("Enter");
+    await expect(
+      page.getByRole("menuitemradio", { checked: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(chip).toBeFocused();
+    await expect(chip).toHaveCSS("box-shadow", "none");
+    await expect(chip).toHaveCSS("text-decoration-line", "underline");
+    const longTitle = "查看英伟达最新动态并整理本周研发进度";
+    await detailTitle.fill(longTitle);
+    const saved = page.waitForResponse(
+      (r) =>
+        r.request().method() === "PATCH" &&
+        r.url().endsWith("/tasks/" + task.id),
+    );
+    await detailTitle.press("Enter");
+    expect((await saved).status()).toBe(200);
+    await page.reload();
+    await expect(detailTitle).toHaveValue(longTitle);
+    // 默认抽屉宽度为视口减 378px。
+    await page.setViewportSize({ width: 658, height: 800 });
+    await expect(drawer).toHaveCSS("width", "280px");
+    await expectTitleBesideType(chip, detailTitle);
+    expect((await detailTitle.boundingBox())!.height).toBeGreaterThan(32);
+    await expectNoHorizontalOverflow(page);
+    await expect(
+      drawer.getByRole("button", { name: "关闭", exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await page.screenshot({
+      path: testInfo.outputPath("detail-narrow.png"),
+      scale: "css",
+    });
+  });
+}

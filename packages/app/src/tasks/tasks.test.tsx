@@ -322,6 +322,9 @@ describe("新建任务", () => {
     const dialog = await screen.findByRole("dialog", { name: "新建任务" });
     const submit = within(dialog).getByRole("button", { name: "创 建" });
     expect(submit).toBeDisabled();
+    expect(
+      within(dialog).queryByPlaceholderText("添加验收要求（可选）"),
+    ).toBeNull();
     await user.type(
       within(dialog).getByRole("textbox", { name: "标题" }),
       "修复登录",

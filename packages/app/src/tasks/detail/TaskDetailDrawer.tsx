@@ -820,64 +820,70 @@ function DetailBody({
               <ConversationTabs orgId={orgId} task={task} />
             </div>
           )}
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <ReadOnlyTip>
-              <Menu
-                label={t("tasks.detail.changeType")}
-                trigger={({ ref, toggle, open }) => (
-                  <button
-                    ref={ref}
-                    type="button"
-                    aria-expanded={open}
-                    aria-label={`${t("tasks.detail.changeType")}: ${task.type_name}`}
-                    disabled={readOnly}
-                    onClick={toggle}
-                    className="inline-flex h-6 max-w-full shrink-0 items-center gap-2 rounded-md bg-surface-muted px-2 text-body-sm"
-                  >
-                    <TaskTypeIcon icon={task.type_icon} size={14} />
-                    <span className="truncate">{task.type_name}</span>
-                  </button>
-                )}
-              >
-                {typeList.map((type) => (
-                  <MenuItem
-                    key={type.id}
-                    icon={<TaskTypeIcon icon={type.icon} />}
-                    selected={type.id === task.type_id}
-                    onSelect={() => {
-                      if (type.id !== task.type_id)
-                        update.mutate({
-                          task,
-                          patch: { type_id: type.id },
-                          optimistic: {
-                            type_id: type.id,
-                            type_name: type.name,
-                            type_icon: type.icon ?? null,
-                          },
-                        });
-                    }}
-                  >
-                    {type.name}
-                  </MenuItem>
-                ))}
-                {canManageTypes && (
-                  <>
-                    <MenuSeparator />
-                    <MenuItem
-                      icon={<Icon name="settings" />}
-                      onSelect={() =>
-                        navigate(
-                          spaceSettingsPath(orgId, task.space_id, "task-types"),
-                        )
-                      }
+          <div className="flex min-w-0 items-start gap-2">
+            <div className="group/type mt-1 flex min-w-0 max-w-2/5 shrink-0 [--shadow-focus:none]">
+              <ReadOnlyTip block>
+                <Menu
+                  label={t("tasks.detail.changeType")}
+                  trigger={({ ref, toggle, open }) => (
+                    <button
+                      ref={ref}
+                      type="button"
+                      aria-expanded={open}
+                      aria-label={`${t("tasks.detail.changeType")}: ${task.type_name}`}
+                      disabled={readOnly}
+                      onClick={toggle}
+                      className="inline-flex h-6 max-w-full items-center gap-2 rounded-md bg-surface-muted px-2 text-body-sm group-has-focus-visible/type:bg-surface-hover group-has-focus-visible/type:underline"
                     >
-                      {t("tasks.detail.manageTypes")}
+                      <TaskTypeIcon icon={task.type_icon} size={14} />
+                      <span className="truncate">{task.type_name}</span>
+                    </button>
+                  )}
+                >
+                  {typeList.map((type) => (
+                    <MenuItem
+                      key={type.id}
+                      icon={<TaskTypeIcon icon={type.icon} />}
+                      selected={type.id === task.type_id}
+                      onSelect={() => {
+                        if (type.id !== task.type_id)
+                          update.mutate({
+                            task,
+                            patch: { type_id: type.id },
+                            optimistic: {
+                              type_id: type.id,
+                              type_name: type.name,
+                              type_icon: type.icon ?? null,
+                            },
+                          });
+                      }}
+                    >
+                      {type.name}
                     </MenuItem>
-                  </>
-                )}
-              </Menu>
-            </ReadOnlyTip>
-            <div className="w-full min-w-0">
+                  ))}
+                  {canManageTypes && (
+                    <>
+                      <MenuSeparator />
+                      <MenuItem
+                        icon={<Icon name="settings" />}
+                        onSelect={() =>
+                          navigate(
+                            spaceSettingsPath(
+                              orgId,
+                              task.space_id,
+                              "task-types",
+                            ),
+                          )
+                        }
+                      >
+                        {t("tasks.detail.manageTypes")}
+                      </MenuItem>
+                    </>
+                  )}
+                </Menu>
+              </ReadOnlyTip>
+            </div>
+            <div className="min-w-0 flex-1">
               <ReadOnlyTip block>
                 <InlineText
                   key={`title:${task.id}:${task.version}`}

@@ -668,7 +668,6 @@ export const enUS: Messages = {
       collapse: "Collapse",
       titlePlaceholder: "Title",
       descPlaceholder: "Add description...",
-      acceptancePlaceholder: "Acceptance criteria (optional)",
       more: "More properties",
       keepCreating: "Create more",
       createdCount: "{count} created",

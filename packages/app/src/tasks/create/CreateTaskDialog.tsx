@@ -160,8 +160,6 @@ export function CreateTaskDialog({
   const [statusId, setStatusId] = useState(init.statusId ?? "");
   const [title, setTitle] = useState(init.title ?? "");
   const [description, setDescription] = useState(init.description ?? "");
-  // 阶段 12f · 验收要求（B-01），与描述同样限长 10000
-  const [acceptance, setAcceptance] = useState("");
   const [priority, setPriority] = useState<Priority>(init.priority ?? "NONE");
   // 阶段 12f · 处理人值列表（user:/agent:/crew:/invitation:），人员是否多选由空间开关决定
   const [assignees, setAssignees] = useState<string[]>(
@@ -247,8 +245,7 @@ export function CreateTaskDialog({
   const dirty =
     (agentMode && brief.trim() !== "") ||
     title.trim() !== "" ||
-    description.trim() !== "" ||
-    acceptance.trim() !== "";
+    description.trim() !== "";
   const requestClose = () => {
     if (dirty) setConfirmDiscard(true);
     else onClose();
@@ -351,7 +348,6 @@ export function CreateTaskDialog({
       priority,
       ...(effectiveStatus ? { status_id: effectiveStatus.id } : {}),
       ...(description.trim() ? { description } : {}),
-      ...(acceptance.trim() ? { acceptance } : {}),
       ...(assigneeRefs.length ? { assignees: assigneeRefs } : {}),
       ...(labelIds.length ? { label_ids: labelIds } : {}),
       ...(startDate ? { start_date: startDate } : {}),
@@ -637,8 +633,7 @@ export function CreateTaskDialog({
           onDescription={setDescription}
           descPlaceholder={t("tasks.create.descPlaceholder")}
           onSubmit={submit}
-        >
-          <div>
+          titleLead={
             <Menu
               label={t("tasks.create.switchType")}
               trigger={({ ref, toggle, open }) => (
@@ -648,10 +643,10 @@ export function CreateTaskDialog({
                   aria-expanded={open}
                   aria-label={`${t("tasks.fields.type")}: ${type?.name ?? ""}`}
                   onClick={toggle}
-                  className="inline-flex h-6 items-center gap-1.5 rounded-md bg-surface-muted px-2 text-body-sm"
+                  className="inline-flex h-6 max-w-2/5 shrink-0 items-center gap-1.5 rounded-md bg-surface-muted px-2 text-body-sm focus-visible:bg-surface-hover focus-visible:underline focus-visible:[box-shadow:none]"
                 >
                   <TaskTypeIcon icon={type?.icon} size={14} />
-                  {type?.name ?? "—"}
+                  <span className="truncate">{type?.name ?? "—"}</span>
                   <Icon
                     name="chevron-down"
                     size={12}
@@ -674,21 +669,9 @@ export function CreateTaskDialog({
                 </MenuItem>
               ))}
             </Menu>
-          </div>
-        </ComposeFields>
-      )}
-
-      <div hidden={agentMode} className="px-5">
-        <textarea
-          aria-label={t("tasks.create.acceptancePlaceholder")}
-          placeholder={t("tasks.create.acceptancePlaceholder")}
-          value={acceptance}
-          maxLength={10000}
-          rows={2}
-          onChange={(event) => setAcceptance(event.target.value)}
-          className="w-full resize-none bg-transparent text-body-sm outline-none placeholder:text-fg-subtle focus-visible:shadow-none"
+          }
         />
-      </div>
+      )}
 
       <div
         className={
