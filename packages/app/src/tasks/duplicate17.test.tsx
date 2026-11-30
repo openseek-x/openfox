@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { App, createQueryClient } from "../App";
+import { TASK_DETAIL_DRAWER_WIDTH } from "./detail/TaskDetailDrawer";
 import {
   backend,
   json,
@@ -16,7 +17,7 @@ import {
 } from "./test-backend";
 
 // OPE-17 · D1 第一期：普通任务也能「标记为重复任务」（必须选目标）；
-// D2：宽布局的属性侧栏可整栏收起，偏好记在本机。
+// OPE-30 · 增大任务详情抽屉占比，右侧属性信息栏常驻展开并移除手动收起能力。
 
 const o = `/v1/organizations/${ORG}`;
 const sp = `${o}/spaces/${SPACE}`;
@@ -256,38 +257,59 @@ describe("OPE-17 · D1 标记为重复任务", () => {
   });
 });
 
-describe("OPE-17 · D2 属性侧栏收起", () => {
-  it("收起后属性移到标题下方并记到本机；展开后恢复侧栏", async () => {
-    const user = userEvent.setup();
+describe("OPE-30 · 任务详情抽屉宽度与右侧属性栏常驻", () => {
+  it("宽布局下右侧属性栏常驻展开，不渲染展开/收起切换按钮", async () => {
     renderAt(detailPath);
     const aside = await screen.findByRole("complementary", { name: "属性" });
-    await user.click(
-      within(aside).getByRole("button", { name: "收起属性侧栏" }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole("complementary", { name: "属性" })).toBeNull(),
-    );
-    // 窄布局同款属性胶囊行：带「状态: 当前值」按钮
-    expect(
-      screen.getByRole("button", { name: "状态: 待处理" }),
-    ).toBeInTheDocument();
-    expect(localStorage.getItem("openfox:task-properties-collapsed")).toBe("1");
-    await user.click(screen.getByRole("button", { name: "展开属性侧栏" }));
-    expect(
-      await screen.findByRole("complementary", { name: "属性" }),
-    ).toBeInTheDocument();
+    expect(aside).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "收起属性侧栏" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "展开属性侧栏" })).toBeNull();
+    // 宽布局不渲染窄布局专用的标题下方属性胶囊按钮
     expect(screen.queryByRole("button", { name: "状态: 待处理" })).toBeNull();
-    expect(
-      localStorage.getItem("openfox:task-properties-collapsed"),
-    ).toBeNull();
   });
 
-  it("本机已记为收起时，打开详情直接是收起状态", async () => {
+  it("即使本机残留旧的收起偏好，打开详情仍保持右侧属性栏常驻展开", async () => {
     localStorage.setItem("openfox:task-properties-collapsed", "1");
     renderAt(detailPath);
     expect(
-      await screen.findByRole("button", { name: "展开属性侧栏" }),
+      await screen.findByRole("complementary", { name: "属性" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("complementary", { name: "属性" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "收起属性侧栏" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "展开属性侧栏" })).toBeNull();
+  });
+
+  it("收件箱的任务详情抽屉采用加宽后的响应式宽度且右侧属性栏常驻", async () => {
+    const probe = document.createElement("div");
+    probe.style.width = TASK_DETAIL_DRAWER_WIDTH;
+    expect(probe.style.width).not.toBe("");
+
+    renderAt(`/o/${ORG}/inbox?task=OPEN-1`);
+    const inboxDialog = await screen.findByRole("dialog");
+    expect(inboxDialog.style.width).toBe(probe.style.width);
+    expect(
+      await within(inboxDialog).findByRole("complementary", { name: "属性" }),
+    ).toBeInTheDocument();
+    expect(
+      within(inboxDialog).queryByRole("button", { name: "收起属性侧栏" }),
+    ).toBeNull();
+  });
+
+  it("空间任务页的任务详情抽屉同样采用加宽后的响应式宽度", async () => {
+    const probe = document.createElement("div");
+    probe.style.width = TASK_DETAIL_DRAWER_WIDTH;
+    expect(probe.style.width).not.toBe("");
+
+    renderAt(detailPath);
+    const spaceDialog = await screen.findByRole("dialog");
+    expect(spaceDialog.style.width).toBe(probe.style.width);
+  });
+
+  it("任务全页宽布局下右侧属性栏同样常驻且无收起按钮", async () => {
+    renderAt(`/o/${ORG}/tasks/OPEN-1`);
+    expect(
+      await screen.findByRole("complementary", { name: "属性" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "收起属性侧栏" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "展开属性侧栏" })).toBeNull();
   });
 });
