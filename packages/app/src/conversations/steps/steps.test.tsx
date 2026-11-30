@@ -25,8 +25,10 @@ import {
   FAILURE_CODES,
   directRetryDirectory,
   failureMessageKeys,
-  isDuplicateRunError,
   formatDuration,
+  formatErrorCopyText,
+  isDuplicateRunError,
+  resolveRunErrorDetail,
 } from "./format";
 import { foldRunEvents } from "./model";
 import { mergeRunEvents } from "./queries";
@@ -1827,5 +1829,183 @@ describe("output failure presentation", () => {
     expect(screen.getByText("检查页面语法")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: /检查页面语法/ }));
     expect(screen.getByText(/node --check/)).toBeVisible();
+  });
+
+  it("PrepareFailed 仅有 run.reason 时可展开诊断详情并复制错误码与原因", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const prepOnlyEvents = [
+      stepEvent({
+        id: "prep",
+        kind: "prep_env",
+        state: "failed",
+        duration_ms: 600,
+        substeps: [{ kind: "workdir", state: "failed" }],
+      }),
+    ];
+    render(
+      <Providers>
+        <RunTimelineView
+          turn={foldRunEvents(prepOnlyEvents, { terminal: true })}
+          run={run({
+            state: "FAILED",
+            failure_code: "WORKTREE_PREP_FAILED",
+            reason: "working directory could not be prepared",
+            finished_at: TS,
+          })}
+          result={null}
+        />
+      </Providers>,
+    );
+    const card = screen.getByRole("alert");
+    expect(within(card).getByText("准备工作目录失败")).toBeVisible();
+    expect(
+      within(card).getByText("working directory could not be prepared"),
+    ).not.toBeVisible();
+    await user.click(within(card).getByText("诊断详情"));
+    expect(
+      within(card).getByText("working directory could not be prepared"),
+    ).toBeVisible();
+    await user.click(
+      within(card).getByRole("button", { name: "复制错误信息" }),
+    );
+    expect(writeText).toHaveBeenCalledWith(
+      "WORKTREE_PREP_FAILED: working directory could not be prepared",
+    );
+  });
+
+  it("RunTimeline 拉取 PrepareFailed（无 result、有 run.reason）时展示并复制完整错误", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const prepOnlyEvents = [
+      stepEvent({
+        id: "prep",
+        kind: "prep_env",
+        state: "failed",
+        duration_ms: 600,
+        substeps: [{ kind: "workdir", state: "failed" }],
+      }),
+    ];
+    const transport = vi.fn((input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname.replace(
+        /^\/api/,
+        "",
+      );
+      if (path === `${ORG}/runs/r1`)
+        return Promise.resolve(
+          json(
+            200,
+            run({
+              state: "FAILED",
+              failure_code: "WORKTREE_PREP_FAILED",
+              reason: "working directory could not be prepared",
+              finished_at: TS,
+            }),
+          ),
+        );
+      if (path === `${ORG}/runs/r1/events`)
+        return Promise.resolve(
+          json(200, { events: prepOnlyEvents, next_cursor: "0" }),
+        );
+      if (path === `${ORG}/runs/r1/result`)
+        return Promise.resolve(
+          json(404, { error: { code: "NOT_FOUND", message: "no result" } }),
+        );
+      if (path === `${ORG}/runs/r1/artifacts`)
+        return Promise.resolve(json(200, { artifacts: [] }));
+      return Promise.resolve(json(404, { error: { code: "NOT_FOUND" } }));
+    });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <I18nProvider initialLocale="zh-CN">
+            <ToastProvider>
+              <ApiProvider
+                api={createApi(
+                  new HttpClient("/api", transport as unknown as typeof fetch),
+                )}
+              >
+                <RunTimeline orgId="o1" runId="r1" />
+              </ApiProvider>
+            </ToastProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const card = await screen.findByRole("alert");
+    await user.click(within(card).getByText("诊断详情"));
+    expect(
+      within(card).getByText("working directory could not be prepared"),
+    ).toBeVisible();
+    await user.click(
+      within(card).getByRole("button", { name: "复制错误信息" }),
+    );
+    expect(writeText).toHaveBeenCalledWith(
+      "WORKTREE_PREP_FAILED: working directory could not be prepared",
+    );
+  });
+
+  it("错误详情优先级与边界：空白回退 run.reason、CANCELED 不读取 reason、无详情兜底错误码、复制不重复前缀", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    const emptyTurn = foldRunEvents([], { terminal: true });
+    expect(
+      resolveRunErrorDetail(
+        emptyTurn,
+        { summary: "   " },
+        {
+          state: "FAILED",
+          failure_code: "WORKTREE_PREP_FAILED",
+          reason: "  the selected directory is protected  ",
+        },
+      ),
+    ).toBe("the selected directory is protected");
+    expect(
+      resolveRunErrorDetail(emptyTurn, null, {
+        state: "CANCELED",
+        failure_code: "",
+        reason: "canceled before start",
+      }),
+    ).toBeNull();
+    expect(
+      formatErrorCopyText(
+        "WORKTREE_PREP_FAILED",
+        "WORKTREE_PREP_FAILED: working directory could not be prepared",
+      ),
+    ).toBe("WORKTREE_PREP_FAILED: working directory could not be prepared");
+    expect(
+      formatErrorCopyText(
+        "WORKTREE_PREP_FAILED",
+        "WORKTREE_PREP_FAILED_EXTRA: custom",
+      ),
+    ).toBe("WORKTREE_PREP_FAILED: WORKTREE_PREP_FAILED_EXTRA: custom");
+
+    render(
+      <Providers>
+        <ModelErrorCard failureCode="WORKTREE_PREP_FAILED" detail={null} />
+      </Providers>,
+    );
+    const card = screen.getByRole("alert");
+    await user.click(within(card).getByText("诊断详情"));
+    expect(within(card).getByText("WORKTREE_PREP_FAILED")).toBeVisible();
+    await user.click(
+      within(card).getByRole("button", { name: "复制错误信息" }),
+    );
+    expect(writeText).toHaveBeenCalledWith("WORKTREE_PREP_FAILED");
   });
 });

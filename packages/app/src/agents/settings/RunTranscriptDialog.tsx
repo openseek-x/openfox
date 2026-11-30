@@ -16,6 +16,9 @@ import {
   ExpandAllContext,
   RunTimelineView,
   foldRunEvents,
+  formatErrorCopyText,
+  isFailedRun,
+  resolveRunErrorDetail,
   turnTranscript,
   useRun,
   useRunArtifacts,
@@ -194,14 +197,18 @@ export function RunTranscriptDialog({
     !error &&
     (run.isPending || pages.isPending || (terminal && result.isPending));
   const finalText = turn.finalText ?? (result.data?.output || null);
-  const errorDetail =
-    turn.error?.detail || turn.error?.text || result.data?.summary || null;
+  const failed = terminal && isFailedRun(turn, run.data);
+  const errorDetail = resolveRunErrorDetail(turn, result.data, run.data);
+  const copyErrorDetail = failed
+    ? formatErrorCopyText(run.data?.failure_code, errorDetail) || null
+    : null;
   const empty =
     !loading &&
     !error &&
     turn.items.length === 0 &&
     !finalText &&
     !turn.error &&
+    !failed &&
     !pages.hasNextPage;
   const ready = !loading && !error && !empty;
 
@@ -209,7 +216,7 @@ export function RunTranscriptDialog({
     void copy(
       turnTranscript(turn, t, {
         header: [title, meta.join(" · ")].filter(Boolean),
-        errorDetail: terminal ? errorDetail : null,
+        errorDetail: copyErrorDetail,
         finalText: terminal ? finalText : null,
         truncated: pages.hasNextPage,
       }),
