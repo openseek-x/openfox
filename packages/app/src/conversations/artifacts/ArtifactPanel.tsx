@@ -782,7 +782,14 @@ function Tab({
 }) {
   const tabRef = useRef<HTMLDivElement>(null);
   const [dragOver, setDragOver] = useState(false);
-  const LabelContainer = source ? "nav" : "div";
+  const versionBadge = badge && (
+    <span
+      aria-hidden
+      className="shrink-0 rounded bg-surface-muted px-1 font-mono text-[10px] leading-4 text-fg-muted"
+    >
+      {badge}
+    </span>
+  );
   useEffect(() => {
     const tab = tabRef.current;
     if (!selected || !tab) return;
@@ -837,7 +844,8 @@ function Tab({
         dragOver && "border-l-2 border-l-accent",
       )}
     >
-      <LabelContainer
+      <div
+        role={source ? "navigation" : undefined}
         aria-label={source ? "Breadcrumb" : undefined}
         className="flex h-full min-w-0 flex-1"
       >
@@ -866,16 +874,10 @@ function Tab({
             </span>
           )}
           <span className="truncate">{children}</span>
+          {!source && versionBadge}
         </button>
-      </LabelContainer>
-      {badge && (
-        <span
-          aria-hidden
-          className="shrink-0 rounded bg-surface-muted px-1 font-mono text-[10px] leading-4 text-fg-muted"
-        >
-          {badge}
-        </span>
-      )}
+      </div>
+      {source && versionBadge}
       {onClose && (
         <button
           type="button"
