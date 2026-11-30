@@ -347,16 +347,26 @@ test("浏览器拒绝保存创建方式时仍能打开和切换新建任务", as
 async function expectTitleBesideType(chip: Locator, title: Locator) {
   await expect(title).toBeVisible();
   await expect(chip).toBeVisible();
-  const chipBox = (await chip.boundingBox())!;
-  const titleBox = (await title.boundingBox())!;
-  const lineHeight = await title.evaluate((el) =>
-    parseFloat(getComputedStyle(el).lineHeight),
-  );
-  expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(titleBox.x);
-  expect(
-    Math.abs(chipBox.y + chipBox.height / 2 - titleBox.y - lineHeight / 2),
-  ).toBeLessThanOrEqual(1);
-  expect(titleBox.width).toBeGreaterThan(0);
+  // 居中弹窗可能随属性加载而整体移动，在同一次布局中比较两者。
+  const layout = await chip.or(title).evaluateAll(([label, field]) => {
+    if (!(
+      label instanceof HTMLButtonElement && field instanceof HTMLTextAreaElement
+    ))
+      throw new Error("标题行应依次包含类型按钮和标题文本框");
+    const chipBox = label.getBoundingClientRect();
+    const titleBox = field.getBoundingClientRect();
+    const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
+    return {
+      gap: titleBox.left - chipBox.right,
+      centerOffset: Math.abs(
+        chipBox.top + chipBox.height / 2 - titleBox.top - lineHeight / 2,
+      ),
+      titleWidth: titleBox.width,
+    };
+  });
+  expect(layout.gap).toBeGreaterThanOrEqual(0);
+  expect(layout.centerOffset).toBeLessThanOrEqual(1);
+  expect(layout.titleWidth).toBeGreaterThan(0);
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -489,6 +499,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(editor).toBeFocused();
     await editor.fill(longTitle);
     await editor.press("End");
+    // 空间详情返回后，专项属性会撑开窄弹窗的最后一行。
+    await expect(dialog.getByRole("button", { name: /^专项:/ })).toBeVisible();
     await expectTitleBesideType(type, editor);
     await expectNoHorizontalOverflow(page);
     await expect(
