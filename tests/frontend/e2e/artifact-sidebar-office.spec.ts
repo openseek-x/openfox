@@ -125,6 +125,8 @@ test("OPE29-01: CSV and XLSX A2 selection syncs coordinate, fx, clipboard and an
       page.getByRole("textbox", { name: "针对选区的修改意见" }),
     ).toBeVisible();
 
+    expect(await copyCanvasValue(page)).toBe("A");
+    await maybeScreenshot(page, "review-csv-a2.png");
     const fxCopied = await copyFxValue(page);
     expect(fxCopied).toBe("A");
 
@@ -180,6 +182,8 @@ test("OPE29-01: CSV and XLSX A2 selection syncs coordinate, fx, clipboard and an
       page.getByRole("textbox", { name: "针对选区的修改意见" }),
     ).toBeVisible();
 
+    expect(await copyCanvasValue(page)).toBe("阶段");
+    await maybeScreenshot(page, "review-xlsx-a2.png");
     expect(await copyFxValue(page)).toBe("阶段");
 
     await host.click({ position: { x: 100, y: 74 } });

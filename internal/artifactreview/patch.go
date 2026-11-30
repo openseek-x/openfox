@@ -55,8 +55,19 @@ func VisualMIME(mime string) bool {
 	return mime == "application/pdf" || mime == "image/png" || mime == "image/jpeg" || mime == "image/webp" || mime == "image/gif"
 }
 
+func fieldSeparator(mime string) byte {
+	switch mime {
+	case "text/csv":
+		return ','
+	case office.TSV:
+		return '\t'
+	default:
+		return 0
+	}
+}
+
 func TextMIME(mime string) bool {
-	return mime == "text/plain" || mime == "text/markdown" || mime == "text/csv"
+	return mime == "text/plain" || mime == "text/markdown" || fieldSeparator(mime) != 0
 }
 
 func RevisionMIME(mime string) bool { return TextMIME(mime) || office.MIME(mime) }
@@ -238,14 +249,14 @@ func ValidateAnchor(text, mime string, a Anchor) error {
 	}
 	switch a.Kind {
 	case "text":
-		if a.Start == a.End || mime == "text/csv" {
+		if a.Start == a.End || fieldSeparator(mime) != 0 {
 			return ErrInvalid
 		}
 	case "cell":
-		if mime != "text/csv" {
+		if fieldSeparator(mime) == 0 {
 			return ErrInvalid
 		}
-		fields, err := CSVFields(text)
+		fields, err := delimitedFields(text, fieldSeparator(mime))
 		if err != nil {
 			return err
 		}
@@ -262,15 +273,15 @@ func ValidateAnchor(text, mime string, a Anchor) error {
 	return nil
 }
 
-// CSVFields uses encoding/csv for validation and physical positions. Empty lines
-// are skipped, as in encoding/csv. Quoted multiline fields retain raw byte spans.
-func CSVFields(text string) ([][]Anchor, error) {
+// 按实际分隔符解析字段，保留带引号与跨行字段的原始字节区间。
+func delimitedFields(text string, separator byte) ([][]Anchor, error) {
 	offset := 0
 	if strings.HasPrefix(text, "\ufeff") {
 		text = strings.TrimPrefix(text, "\ufeff")
 		offset = 3
 	}
 	r := csv.NewReader(strings.NewReader(text))
+	r.Comma = rune(separator)
 	r.FieldsPerRecord = -1
 	lines := []int{0}
 	for i := range text {
@@ -311,7 +322,7 @@ func CSVFields(text string) ([][]Anchor, error) {
 					end++
 				}
 			} else {
-				for end < len(text) && text[end] != ',' && text[end] != '\n' {
+				for end < len(text) && text[end] != separator && text[end] != '\n' {
 					end++
 				}
 			}

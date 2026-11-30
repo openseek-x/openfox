@@ -261,11 +261,9 @@ it("keeps a closed selection draft and only adds it to chat after explicit submi
   expect(
     screen.getByRole("textbox", { name: "针对选区的修改意见" }),
   ).toHaveValue("简化这段");
-  await waitFor(() =>
-    expect(
-      screen.getByRole("textbox", { name: "针对选区的修改意见" }),
-    ).toHaveFocus(),
-  );
+  const reopened = screen.getByRole("textbox", { name: "针对选区的修改意见" });
+  expect(reopened).not.toHaveFocus();
+  await userEvent.click(reopened);
   await userEvent.keyboard("{Enter}");
   expect(readDraft("c1")?.fileContexts?.[0]?.comments[0]?.body).toBe(
     "简化这段",

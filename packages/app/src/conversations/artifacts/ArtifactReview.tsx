@@ -547,6 +547,7 @@ export function ArtifactReview({
           <SelectionComment
             key={JSON.stringify(selection)}
             selection={selection}
+            focusOnOpen={kind !== "table" && data?.office?.kind !== "xlsx"}
             draftKey={JSON.stringify([
               "file",
               conversationId,

@@ -56,3 +56,10 @@
    - `LocalFilePreview.tsx` 补齐 `kind === "video"` 分支（使用 `ARTIFACT_VIDEO_MAX_BYTES` 上限、跳过整包拉取并直接挂载 `VideoPlayer`）；`ArtifactPanel.tsx` 同步为视频附件/草稿标签展示播放图标。
 6. **自动化回归**：
    - 扩充 `sidebarOfficePreview.test.tsx`，新增真实 Chromium Playwright 套件 `tests/frontend/e2e/artifact-sidebar-office.spec.ts` 覆盖上述 8 项场景并更新 `artifact-annotation-mode.spec.ts`。
+
+## 第二轮复测后的修复
+
+- 审阅 CSV、TSV 和 XLSX 时，选区意见框打开后保留画布焦点。点击意见框后可以输入、编辑并按 Enter 提交。
+- 服务端按已登记的 MIME 选择逗号或制表符。发送校验、修改和跨版本定位共用原始 UTF-8 字节边界。
+- Chromium 实际连接 Go 服务。在意见框打开时，CSV 和 XLSX 的 A2 快捷复制分别得到 A 和“阶段”。TSV A2 意见发送返回 201，PostgreSQL 回读得到原文 A、起止字节 10 和 11。
+- 六个侧边栏浏览器专项用例、前端 lint、测试和构建、artifactreview 包测试与 vet，以及 stage10d、wp12 的 PostgreSQL 集成测试通过。
