@@ -86,22 +86,29 @@ for (const [kind, mime] of Object.entries({
     expect(
       await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL()),
     ).toEqual(before);
-    await page.getByRole("button", { name: "选择文字", exact: true }).click();
-    const targetUnit = view.units.find(
-      (u) => u.text === (kind === "xlsx" ? "12.5" : "Original text"),
-    )!;
-    const target = page.locator(`[data-office-target="${targetUnit.id}"]`);
-    await expect(target).toBeVisible();
-    const readonly = view.units.find((u) => !u.editable);
-    if (readonly)
-      await expect(
-        page.locator(`[data-office-target="${readonly.id}"]`),
-      ).toBeDisabled();
-    await target.focus();
-    await target.press("Enter");
+    await expect(
+      page.getByRole("button", { name: "选择文字", exact: true }),
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "选择整页", exact: true }).click();
     await page
       .getByRole("textbox", { name: "针对选区的修改意见" })
-      .fill("调整这段内容，保留格式");
+      .fill("请复核整页布局");
+    await page.getByRole("button", { name: "添加到聊天", exact: true }).click();
+    const area = (await canvas.boundingBox())!;
+    await page.mouse.move(
+      area.x + area.width * 0.15,
+      area.y + area.height * 0.2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      area.x + area.width * 0.45,
+      area.y + area.height * 0.4,
+      { steps: 7 },
+    );
+    await page.mouse.up();
+    await page
+      .getByRole("textbox", { name: "针对选区的修改意见" })
+      .fill("调整选中区域");
     await page.getByRole("button", { name: "添加到聊天", exact: true }).click();
     await toggle.click();
     await expect(page.locator("[data-office-target]")).toHaveCount(0);
@@ -115,13 +122,24 @@ for (const [kind, mime] of Object.entries({
     });
     await page.getByRole("button", { name: "发送", exact: true }).click();
     await expect.poll(() => state.sent.length).toBe(1);
-    expect(state.sent[0]!.file_contexts![0]!.comments[0]!.anchor).toEqual({
-      kind: "office",
-      target: targetUnit.id,
+    const anchors = state.sent[0]!.file_contexts![0]!.comments.map(
+      (c) => c.anchor,
+    );
+    expect(anchors).toHaveLength(2);
+    expect(anchors[0]).toEqual({
+      kind: "region",
       start: 0,
       end: 0,
-      quote: targetUnit.text,
+      quote: "",
+      page: 1,
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
     });
+    expect(anchors[1]).toMatchObject({ kind: "region", page: 1 });
+    expect(anchors[1]!.width).toBeCloseTo(0.3, 2);
+    expect(anchors[1]!.height).toBeCloseTo(0.2, 2);
     expect(errors).toEqual([]);
   });
 }

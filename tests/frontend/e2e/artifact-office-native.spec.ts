@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { extname, resolve, sep } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 import type { OfficeView, RunArtifact } from "../../../packages/api/src";
 import { mockArtifactReview } from "./artifactReviewFixture";
 
@@ -166,18 +166,24 @@ async function setup(
   const previewCanvas = page
     .getByRole("region", { name: file.name, exact: true })
     .locator("canvas");
-  await expect(previewCanvas).toHaveCount(1);
-  if (kind === "xlsx" && !corrupt) {
+  if (!corrupt && kind === "docx") {
+    await expect(page.locator("section.openfox-docx > article")).toHaveCount(2);
+  } else if (!corrupt && kind === "xlsx") {
     await expect(
-      page.getByRole("button", { name: "选择单元格", exact: true }),
-    ).toBeDisabled();
+      page.getByTestId("univer-sheet-host").locator("canvas:visible").first(),
+    ).toBeVisible();
     await expect(
       page.getByRole("tab", { name: "第二张表", exact: true }),
     ).toBeEnabled();
-  } else
+    await expect(
+      page.getByTestId("spreadsheet-formula-bar").getByRole("textbox"),
+    ).not.toHaveValue("");
+  } else {
+    await expect(previewCanvas).toHaveCount(1);
     await expect
       .poll(() => previewCanvas.evaluate((c: HTMLCanvasElement) => c.width))
       .toBeGreaterThan(800);
+  }
   return { view, state, conversions: () => conversions };
 }
 
@@ -199,7 +205,24 @@ async function drag(page: Page, target: string, start = 0, end?: number) {
   await page.mouse.up();
 }
 
-test("Word: native source selection preserves canvas and sends distinct duplicate-text anchors", async ({
+async function selectWordText(page: Page, text: Locator, characters?: number) {
+  await text.scrollIntoViewIfNeeded();
+  const rect = await text.evaluate((el, length) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const node = walker.nextNode()!;
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, length ?? node.textContent!.length);
+    const r = range.getBoundingClientRect();
+    return { x: r.x, y: r.y + r.height / 2, width: r.width };
+  }, characters);
+  await page.mouse.move(rect.x + 0.3, rect.y);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width - 0.3, rect.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+test("Word: native source selection preserves page layout and sends distinct duplicate-text anchors", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -210,42 +233,43 @@ test("Word: native source selection preserves canvas and sends distinct duplicat
     exact: true,
   });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("[data-office-target]")).toHaveCount(0);
-  const canvas = page.locator("canvas");
-  const before = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
-  const box = await canvas.boundingBox();
+  const paper = page.locator("section.openfox-docx").first();
+  const body = paper.locator("article");
+  const before = await body.innerText(),
+    box = await paper.boundingBox();
   await toggle.click();
   const duplicates = view.units.filter((u) => u.text === "重复文本");
   expect(duplicates).toHaveLength(3);
-  await expect(
-    page.locator(`[data-office-target="${duplicates[0]!.id}"]`),
-  ).toHaveCount(4);
-  expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(
-    before,
+  expect(await body.innerText()).toBe(before);
+  expect(await paper.boundingBox()).toEqual(box);
+  await selectWordText(
+    page,
+    body.getByText("重复文本", { exact: true }).first(),
   );
-  expect(await canvas.boundingBox()).toEqual(box);
-  await drag(page, duplicates[0]!.id);
   await page
     .getByRole("textbox", { name: "针对选区的修改意见" })
     .fill("改第一处，保留斜体");
   await page.getByRole("button", { name: "添加到聊天", exact: true }).click();
-  await drag(page, duplicates[1]!.id);
+  await selectWordText(
+    page,
+    body.locator("table").getByText("重复文本", { exact: true }),
+  );
   await page
     .getByRole("textbox", { name: "针对选区的修改意见" })
     .fill("改表格里的同名文字");
   await page.getByRole("button", { name: "添加到聊天", exact: true }).click();
   const title = view.units.find((u) => u.text === "中文报告 · 协作进展")!;
-  await drag(page, title.id, 0, 2);
+  await selectWordText(page, body.getByText(title.text, { exact: true }), 2);
   await page
     .getByRole("textbox", { name: "针对选区的修改意见" })
     .fill("只改这两个字");
   await page.getByRole("button", { name: "添加到聊天", exact: true }).click();
   await toggle.click();
-  await expect(page.locator("[data-office-target]")).toHaveCount(0);
-  expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(
-    before,
-  );
-  expect(await canvas.boundingBox()).toEqual(box);
+  await expect(
+    page.getByTestId("docx-preview-viewer").locator("[aria-description]"),
+  ).toHaveCount(0);
+  expect(await body.innerText()).toBe(before);
+  expect((await paper.boundingBox())!.width).toBe(box!.width);
   await page.screenshot({ path: test.info().outputPath("word-native.png") });
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect.poll(() => state.sent.length).toBe(1);
@@ -293,21 +317,36 @@ test("Word: page two, keyboard selection, zoom, region feedback and worker clean
   });
   const { view, state } = await setup(page);
   await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
-  await page.getByRole("button", { name: "下一页", exact: true }).click();
+  const paper = page.locator("section.openfox-docx").nth(1);
+  const duplicate = paper.getByText("重复文本", { exact: true }).last();
+  await duplicate.scrollIntoViewIfNeeded();
+  await expect(page.getByText("2 / 2", { exact: true })).toBeVisible();
   const target = view.units.filter((u) => u.text === "重复文本")[2]!;
-  await expect(page.locator(`[data-office-target="${target.id}"]`)).toHaveCount(
-    4,
-  );
-  const canvas = page.locator("canvas");
-  const before = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const fitWidth = (await paper.boundingBox())!.width;
+  const before = await paper.locator("article").innerText();
   await page.getByRole("combobox", { name: "缩放" }).selectOption("1");
-  expect((await canvas.boundingBox())!.width).toBe(816);
-  expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(
-    before,
+  await expect
+    .poll(async () => (await paper.boundingBox())!.width)
+    .toBeGreaterThanOrEqual(fitWidth);
+  expect(await paper.locator("article").innerText()).toBe(before);
+  await expect(page.getByText("2 / 2", { exact: true })).toBeVisible();
+  const readingArea = page
+    .getByTestId("docx-preview-viewer")
+    .locator("[tabindex='0']");
+  await readingArea.evaluate((el: HTMLElement) =>
+    el.focus({ preventScroll: true }),
   );
-  await page
-    .getByRole("button", { name: "批注 重复文本", exact: true })
-    .focus();
+  for (let i = 0; i < view.units.length; i++) {
+    await page.keyboard.press("ArrowDown");
+    if (
+      (await page.evaluate(() => window.getSelection()?.toString())) ===
+      "重复文本"
+    )
+      break;
+  }
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+    "重复文本",
+  );
   await page.keyboard.press("Enter");
   await page
     .getByRole("textbox", { name: "针对选区的修改意见" })
@@ -315,7 +354,8 @@ test("Word: page two, keyboard selection, zoom, region feedback and worker clean
   await page.getByRole("button", { name: "添加到聊天", exact: true }).click();
   await page.getByRole("combobox", { name: "缩放" }).selectOption("fit");
   await page.getByRole("button", { name: "区域", exact: true }).click();
-  const box = (await canvas.boundingBox())!;
+  await paper.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  const box = (await paper.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.15, box.y + box.height * 0.15);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.25, {
@@ -345,7 +385,7 @@ test("Word: page two, keyboard selection, zoom, region feedback and worker clean
   });
   expect(comments[1]!.anchor.width).toBeCloseTo(0.4, 2);
   expect(comments[1]!.anchor.height).toBeCloseTo(0.1, 2);
-  expect(active.size).toBeGreaterThan(0);
+  await expect(paper).toBeVisible();
   await page.goto("about:blank");
   await expect.poll(() => active.size).toBe(0);
 });
@@ -491,34 +531,47 @@ test("Excel: source grid renders merge, image and chart with stable annotation m
   page,
 }) => {
   const { view, state, conversions } = await setup(page, false, "xlsx");
-  const canvas = page.getByRole("grid");
-  await page.getByRole("combobox", { name: "缩放" }).selectOption("fit");
+  const grid = page.getByTestId("univer-sheet-host");
+  const chart = page.getByRole("img", { name: "Chart 1", exact: true });
+  const image = page.getByRole("img", { name: "Image 2", exact: true });
+  for (const drawing of [chart, image]) {
+    const pixels = drawing.locator("canvas");
+    await expect(pixels).toBeAttached();
+    const colors = await pixels.evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas
+        .getContext("2d")!
+        .getImageData(0, 0, canvas.width, canvas.height);
+      const palette = new Set<number>();
+      for (let i = 0; i < data.length; i += 4 * 31) {
+        palette.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+        if (palette.size > 3) break;
+      }
+      return palette.size;
+    });
+    expect(colors).toBeGreaterThan(3);
+  }
   await page.screenshot({ path: test.info().outputPath("excel-native.png") });
-  const before = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL()),
-    box = await canvas.boundingBox();
+  const box = await grid.boundingBox();
   const toggle = page.getByRole("button", {
     name: "提出修改要求",
     exact: true,
   });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await toggle.click();
-  expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(
-    before,
+  expect(await grid.boundingBox()).toEqual(box);
+  await grid.click({ position: { x: 100, y: 38 } });
+  await expect(page.getByTestId("spreadsheet-cell-coordinate")).toHaveText(
+    "A1:D1",
   );
-  expect(await canvas.boundingBox()).toEqual(box);
-  // The source A1:D1 merge is one selectable range, never four guessed cells.
-  await canvas.click({ position: { x: 60, y: 32 } });
-  await expect(page.locator("output")).toHaveText("A1:D1");
   await page
     .getByRole("textbox", { name: "针对选区的修改意见" })
     .fill("改工作表标题");
   await page.getByRole("button", { name: "添加到聊天", exact: true }).click();
   await page.getByRole("tab", { name: "第二张表", exact: true }).click();
-  await expect(canvas).toHaveAttribute("data-sheet-index", "1");
   await expect(
-    page.getByRole("button", { name: "选择单元格", exact: true }),
-  ).toBeEnabled();
-  await canvas.click({ position: { x: 50, y: 30 } });
+    page.getByRole("tab", { name: "第二张表", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await grid.click({ position: { x: 90, y: 32 } });
   await page
     .getByRole("textbox", { name: "针对选区的修改意见" })
     .fill("只改第二张表的同名文字");
@@ -546,76 +599,14 @@ test("Excel: source grid renders merge, image and chart with stable annotation m
   expect(conversions()).toBe(0);
 });
 
-// Measure the real worker grid, then independently resolve visible fragments
-// across the frozen/scrolling bands. Assertions use original OOXML addresses.
+// 根据测试原件的列宽、标题行高和隐藏行，计算 100% 缩放下各可见单元格的中心。
 async function sheetCell(page: Page, row: number, col: number) {
-  return page.getByRole("grid").evaluate(
-    (canvas, { row, col }) => {
-      const f = (
-        window as unknown as {
-          sheetFrame: import("../../../packages/app/src/conversations/artifacts/sheet/protocol").SheetFrame;
-        }
-      ).sheetFrame;
-      const scroller = canvas.parentElement!.parentElement!;
-      const zoom = (
-        document.querySelector('select[aria-label="缩放"]') as HTMLSelectElement
-      ).value;
-      const scale =
-        zoom === "fit"
-          ? Math.max(0.1, Math.min(1, (canvas.clientWidth - 40) / f.width))
-          : Number(zoom);
-      const center = (
-        indices: number[] | undefined,
-        offsets: number[],
-        start: number,
-        index: number,
-        frozen: number,
-        scroll: number,
-        viewport: number,
-      ) => {
-        const i = indices ? indices.indexOf(index) : index - start;
-        if (i < 0) throw Error("Hidden cell");
-        const a = offsets[i]!,
-          b = offsets[i + 1]!;
-        const fixed = a < frozen;
-        const left = Math.max(
-          fixed ? 0 : frozen * scale,
-          a * scale - (fixed ? 0 : scroll),
-        );
-        const right = Math.min(viewport, b * scale - (fixed ? 0 : scroll));
-        if (right <= left) throw Error("Cell outside viewport");
-        return (left + right) / 2;
-      };
-      const rect = canvas.getBoundingClientRect();
-      return {
-        x:
-          rect.x +
-          40 +
-          center(
-            f.grid.colIndices,
-            f.grid.colOffsets,
-            f.grid.startCol,
-            col,
-            f.frozenWidth,
-            scroller.scrollLeft,
-            canvas.clientWidth - 40,
-          ),
-        y:
-          rect.y +
-          24 +
-          center(
-            f.grid.rowIndices,
-            f.grid.rowOffsets,
-            f.grid.startRow,
-            row,
-            f.frozenHeight,
-            scroller.scrollTop,
-            canvas.clientHeight - 24,
-          ),
-      };
-    },
-    { row, col },
-  );
+  const box = (await page.getByTestId("univer-sheet-host").boundingBox())!;
+  return {
+    x: box.x + 46 + 114 * (col + 0.5),
+    y:
+      box.y + 20 + (row === 0 ? 19 : 38 + 26 * (row - 0.5 - (row > 7 ? 1 : 0))),
+  };
 }
 async function addSheetComment(page: Page, text: string) {
   await page.getByRole("textbox", { name: "针对选区的修改意见" }).fill(text);
@@ -635,26 +626,37 @@ test("Excel: frozen panes, source ranges, hidden rows, keyboard and object feedb
     w.on("close", () => workers.delete(w));
   });
   const { view, state } = await setup(page, false, "xlsx");
-  const canvas = page.getByRole("grid");
-  // At 100% the sheet actually overflows; at 50% it fits this workspace.
-  const fixedPixels = () =>
-    canvas.evaluate((c: HTMLCanvasElement) => {
-      const ratio = c.width / c.clientWidth;
-      return [
-        ...c
-          .getContext("2d")!
-          .getImageData(42 * ratio, 26 * ratio, 40 * ratio, 15 * ratio).data,
-      ];
-    });
-  const frozen = await fixedPixels();
-  await canvas.evaluate((c) => c.parentElement!.parentElement!.scrollTo(30, 3));
+  const canvas = page.getByTestId("univer-sheet-host");
+  const coordinate = page.getByTestId("spreadsheet-cell-coordinate");
+  const chartImage = page.getByRole("img", { name: "Chart 1", exact: true });
+  await expect(chartImage).toBeAttached();
+  const origin = (await canvas.boundingBox())!;
+  const clip = {
+    x: Math.ceil(origin.x + 48),
+    y: Math.ceil(origin.y + 24),
+    width: 80,
+    height: 26,
+  };
+  const frozen = await page.screenshot({ clip });
+  const originalChartX = (await chartImage.boundingBox())!.x;
+  await canvas.hover();
+  await page.mouse.wheel(180, 75);
   await expect
-    .poll(() =>
-      canvas.evaluate((c) => c.parentElement!.parentElement!.scrollLeft),
-    )
-    .toBe(30);
-  expect(await fixedPixels()).toEqual(frozen);
+    .poll(async () => (await chartImage.boundingBox())!.x)
+    .toBeLessThan(originalChartX - 10);
+  expect(await page.screenshot({ clip })).toEqual(frozen);
+  await page.mouse.wheel(-1200, -1200);
+  await expect
+    .poll(async () => (await chartImage.boundingBox())!.x)
+    .toBeCloseTo(originalChartX, 0);
   await page.getByRole("combobox", { name: "缩放" }).selectOption("0.5");
+  await expect
+    .poll(async () => (await chartImage.boundingBox())!.width)
+    .toBeLessThan(400);
+  await page.getByRole("combobox", { name: "缩放" }).selectOption("1");
+  await expect
+    .poll(async () => (await chartImage.boundingBox())!.width)
+    .toBeGreaterThan(600);
   await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   let a = await sheetCell(page, 2, 1),
     b = await sheetCell(page, 3, 3);
@@ -662,7 +664,7 @@ test("Excel: frozen panes, source ranges, hidden rows, keyboard and object feedb
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 8 });
   await page.mouse.up();
-  await expect(page.locator("output")).toHaveText("B3:D4");
+  await expect(coordinate).toHaveText("B3:D4");
   await addSheetComment(page, "检查范围里的公式，保留格式");
   // The same source text in separate cells must retain distinct edit IDs.
   a = await sheetCell(page, 6, 0);
@@ -671,70 +673,59 @@ test("Excel: frozen panes, source ranges, hidden rows, keyboard and object feedb
   b = await sheetCell(page, 6, 1);
   await page.mouse.click(b.x, b.y);
   await addSheetComment(page, "第二处重复文本");
-  await canvas.focus();
+  await canvas.click({ position: { x: b.x - origin.x, y: b.y - origin.y } });
   await page.keyboard.press("ArrowDown");
-  await expect(page.locator("output")).toHaveText("B9"); // row 8 is hidden
+  await expect(coordinate).toHaveText("B9"); // row 8 is hidden
   await page.keyboard.press("Shift+ArrowRight");
-  await expect(page.locator("output")).toHaveText("B9:C9");
+  await expect(coordinate).toHaveText("B9:C9");
   await page.keyboard.press("Shift+ArrowLeft");
-  await expect(page.locator("output")).toHaveText("B9");
+  await expect(coordinate).toHaveText("B9");
   await page.keyboard.press("Shift+ArrowLeft");
-  await expect(page.locator("output")).toHaveText("A9:B9");
+  await expect(coordinate).toHaveText("A9:B9");
   await page.keyboard.press("Enter");
   await addSheetComment(page, "空白范围也可以反馈");
   a = await sheetCell(page, 0, 0);
   await page.mouse.click(a.x, a.y);
   await addSheetComment(page, "合并标题");
-  await canvas.focus();
+  await canvas.click({ position: { x: a.x - origin.x, y: a.y - origin.y } });
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator("output")).toHaveText("E1");
+  await expect(coordinate).toHaveText("E1");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("output")).toHaveText("A1:D1");
+  await expect(coordinate).toHaveText("A1:D1");
   // A row header selects the source used columns, including formula cells.
   a = await sheetCell(page, 2, 0);
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + 15, a.y);
-  await expect(page.locator("output")).toHaveText("A3:D3");
+  await expect(coordinate).toHaveText("A3:D3");
   await addSheetComment(page, "第三行");
   // Column selection includes source hidden/blank cells but is not submitted twice.
   a = await sheetCell(page, 2, 2);
   await page.mouse.click(a.x, box.y + 12);
-  await expect(page.locator("output")).toHaveText("A1:D8"); // intersects the merged title
+  await expect(coordinate).toHaveText("A1:D8"); // intersects the merged title
   await page
     .getByRole("button", { name: "收起并保留批注草稿", exact: true })
     .click();
-  await page.getByRole("button", { name: "选择对象", exact: true }).click();
-  await page.getByRole("combobox", { name: "缩放" }).selectOption("1");
-  await canvas.evaluate((c) =>
-    c.parentElement!.parentElement!.scrollTo(190, 20),
-  );
+  const chart = page.getByRole("button", { name: "Chart 1", exact: true });
+  await canvas.hover();
+  await page.mouse.wheel(430, 0);
   await expect
-    .poll(() =>
-      canvas.evaluate((c) => c.parentElement!.parentElement!.scrollLeft),
-    )
-    .toBe(190);
-  // Chart starts at source F3 and occupies its drawing rectangle even scrolled.
-  const chart = await canvas.evaluate((c) => {
+    .poll(async () => (await chart.boundingBox())!.x)
+    .toBeLessThan(origin.x + 350);
+  const expectedChart = await page.evaluate(() => {
     const f = (
       window as unknown as {
         sheetFrame: import("../../../packages/app/src/conversations/artifacts/sheet/protocol").SheetFrame;
       }
     ).sheetFrame;
-    const o = f.objects[0]!,
-      s = c.parentElement!.parentElement!,
-      b = c.getBoundingClientRect();
+    const o = f.objects[0]!;
     return {
-      x: b.x + 40 + o.x - s.scrollLeft + 20,
-      y: b.y + 24 + f.frozenHeight + 20,
-      expected: {
-        x: o.x / f.width,
-        y: o.y / f.height,
-        width: o.w / f.width,
-        height: o.h / f.height,
-      },
+      x: o.x / f.width,
+      y: o.y / f.height,
+      width: o.w / f.width,
+      height: o.h / f.height,
     };
   });
-  await page.mouse.click(chart.x, chart.y);
+  await chart.click({ position: { x: 80, y: 70 } });
   await addSheetComment(page, "调整柱状图");
   await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   await page.screenshot({
@@ -776,7 +767,7 @@ test("Excel: frozen panes, source ranges, hidden rows, keyboard and object feedb
   });
   expect(anchors[6]).toMatchObject({ kind: "region", page: 1 });
   for (const key of ["x", "y", "width", "height"] as const)
-    expect(anchors[6]![key]).toBeCloseTo(chart.expected[key], 5);
+    expect(anchors[6]![key]).toBeCloseTo(expectedChart[key], 5);
   await page.goto("about:blank");
   await expect.poll(() => workers.size).toBe(0);
 });
@@ -805,34 +796,62 @@ for (const kind of ["docx", "xlsx", "pptx"] as const) {
       kind === "pptx" ? "styled.pptx" : `complex.${kind}`,
     );
     const { view, conversions } = await setup(page, false, kind, path);
-    const canvas = page.locator("canvas");
-    const before = await canvas.evaluate((c: HTMLCanvasElement) =>
-      c.toDataURL(),
-    );
-    const geometry = await canvas.boundingBox();
+    const preview =
+      kind === "xlsx"
+        ? page.getByTestId("univer-sheet-host")
+        : kind === "docx"
+          ? page.locator("section.openfox-docx").first()
+          : page.locator("canvas");
+    const region = page.getByRole("region", {
+      name: new RegExp("复杂中文报告"),
+    });
+    const clip = await region.boundingBox();
+    if (kind === "xlsx")
+      await expect(page.getByRole("img", { name: "Chart 1" })).toBeAttached();
+    const geometry = await preview.boundingBox();
     await page
       .getByRole("button", { name: "提出修改要求", exact: true })
       .click();
-    expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(
-      before,
-    );
-    expect(await canvas.boundingBox()).toEqual(geometry);
-    if (kind !== "xlsx") {
+    expect(await preview.boundingBox()).toEqual(geometry);
+    const screen = await preview.boundingBox();
+    const x = Math.max(screen!.x, clip!.x),
+      y = Math.max(screen!.y, clip!.y + 60);
+    const area = {
+      x,
+      y,
+      width: Math.min(screen!.x + screen!.width, clip!.x + clip!.width) - x,
+      height: Math.min(screen!.y + screen!.height, clip!.y + clip!.height) - y,
+    };
+    const annotated = await page.screenshot({ clip: area });
+    await page
+      .getByRole("button", { name: "提出修改要求", exact: true })
+      .click();
+    expect(await page.screenshot({ clip: area })).toEqual(annotated);
+    await page
+      .getByRole("button", { name: "提出修改要求", exact: true })
+      .click();
+    if (kind === "xlsx") {
+      const point = await sheetCell(page, 2, 1);
+      await page.mouse.click(point.x, point.y);
+      await expect(page.getByTestId("spreadsheet-cell-coordinate")).toHaveText(
+        "B3",
+      );
+      await expect(
+        page.getByTestId("spreadsheet-formula-bar").getByRole("textbox"),
+      ).toHaveValue("42");
+      await expect(
+        page.getByRole("textbox", { name: "针对选区的修改意见" }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+    } else if (kind === "docx") {
+      await expect(
+        preview.getByText("中文报告 · 已核验", { exact: true }),
+      ).toBeVisible();
+    } else {
       const unit = view.units.find((u) => u.text === "中文报告 · 已核验")!;
       await expect(
         page.locator(`[data-office-target="${unit.id}"]`),
       ).toHaveCount([...unit.text].length);
-    } else {
-      const point = await sheetCell(page, 2, 1);
-      await page.mouse.click(point.x, point.y);
-      await expect(
-        page.getByRole("textbox", { name: "针对选区的修改意见" }),
-      ).toBeVisible();
-      expect(
-        view.units.find((u) => u.label === "B3" && u.cell_source?.sheet === 0)
-          ?.text,
-      ).toBe("42");
-      await page.keyboard.press("Escape");
     }
     expect(conversions()).toBe(0);
     if (process.env.OPENFOX_STAGE14_EVIDENCE) {

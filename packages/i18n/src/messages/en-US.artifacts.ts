@@ -266,6 +266,9 @@ export const artifactsEn: Messages["artifacts"] = {
     officeSelectionUnmapped:
       "This selection cannot be mapped precisely. Select a smaller text range or annotate a region.",
     officeSelectText: "Select text",
+    wordKeyboardHint:
+      "Use the up and down arrows to select source text, then press Enter to comment.",
+    sheetDrawingsFailed: "Could not load charts and images in this sheet",
     sheetCells: "Select cells",
     sheetTabs: "Worksheets",
     officeSelectObject: "Select object",

@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { DocxPageRegions } from "./DocxPageRegions";
 import type {
   ArtifactAnnotation,
   ArtifactReviewAnchor,
   OfficeView,
 } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Skeleton } from "@openfox/ui";
+import { Icon, IconButton, Skeleton } from "@openfox/ui";
 import { PreviewNavigation, PreviewZoom } from "../PreviewNavigation";
 import type { SelectionRect } from "../selection";
 import { useViewState } from "../viewState";
 import {
+  alignDocxBodyUnits,
   findDocxUnitElement,
   resolveDocxSelectionAnchor,
 } from "./docxSelection";
@@ -44,11 +47,17 @@ export function DocxPreviewViewer({
   const styleHostRef = useRef<HTMLDivElement>(null);
   const bodyHostRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const [pageCount, setPageCount] = useState(0);
+  const [pages, setPages] = useState<HTMLElement[]>([]);
+  const pageCount = pages.length;
+  const [regionMode, setRegionMode] = useState(false);
+  const regionsActive = editable && regionMode;
   const [currentPage, setCurrentPage] = useState(1);
   const [zoom, setZoom] = useViewState<number | "fit">("word.zoom", "fit");
   const [availableWidth, setAvailableWidth] = useState(720);
   const [pageWidth, setPageWidth] = useState(794);
+  const zoomAnchor = useRef<{ section: HTMLElement; fraction: number } | null>(
+    null,
+  );
   const [error, setError] = useState("");
   const failureRef = useRef(onFailure);
   failureRef.current = onFailure;
@@ -75,7 +84,7 @@ export function DocxPreviewViewer({
   useEffect(() => {
     let cancelled = false;
     setReady(false);
-    setPageCount(0);
+    setPages([]);
     setCurrentPage(1);
     setError("");
 
@@ -112,12 +121,12 @@ export function DocxPreviewViewer({
             "section.openfox-docx",
           ),
         ];
-        setPageCount(Math.max(1, sections.length));
+        setPages(sections);
         const firstSection = sections[0];
         if (firstSection) {
           const measured =
-            firstSection.getBoundingClientRect().width ||
             firstSection.offsetWidth ||
+            firstSection.getBoundingClientRect().width ||
             794;
           if (measured > 200) setPageWidth(measured);
         }
@@ -146,16 +155,30 @@ export function DocxPreviewViewer({
       ),
     ];
     if (sections.length <= 1) return;
+    const visible = new Set<HTMLElement>();
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (!visible) return;
-        const idx = sections.indexOf(visible.target as HTMLElement);
-        if (idx >= 0) setCurrentPage(idx + 1);
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target as HTMLElement);
+          else visible.delete(entry.target as HTMLElement);
+        }
+        const viewport = scrollRef.current?.getBoundingClientRect();
+        if (!viewport) return;
+        let largest = 0;
+        let current = 0;
+        for (const section of visible) {
+          const bounds = section.getBoundingClientRect();
+          const height =
+            Math.min(viewport.bottom, bounds.bottom) -
+            Math.max(viewport.top, bounds.top);
+          if (height > largest) {
+            largest = height;
+            current = sections.indexOf(section) + 1;
+          }
+        }
+        if (current) setCurrentPage(current);
       },
-      { root: scrollRef.current, threshold: [0.1, 0.4, 0.7] },
+      { root: scrollRef.current, threshold: [0, 0.25, 0.5, 0.75, 1] },
     );
     for (const sec of sections) observer.observe(sec);
     return () => observer.disconnect();
@@ -199,14 +222,59 @@ export function DocxPreviewViewer({
     }
   }, [located, ready, units, unitsById]);
 
+  // 让阅读区成为一个键盘停靠点，保留正文原生的鼠标划选行为。
+  const keyboardRanges = useMemo(() => {
+    const body = bodyHostRef.current;
+    if (!editable || regionsActive || !ready || !body) return [];
+    const { alignedUnits, segments } = alignDocxBodyUnits(body, units);
+    const ranges: { range: Range; page: Element | null }[] = [];
+    let index = 0;
+    for (const { unit, start, end } of alignedUnits) {
+      if (!unit.editable) continue;
+      while (index < segments.length && segments[index]!.end <= start) index++;
+      const first = segments[index];
+      while (index < segments.length - 1 && segments[index]!.end < end) index++;
+      const last = segments[index];
+      if (!first || !last) continue;
+      const range = document.createRange();
+      range.setStart(first.node, start - first.start);
+      range.setEnd(last.node, end - last.start);
+      ranges.push({
+        range,
+        page: first.node.parentElement?.closest("section.openfox-docx") ?? null,
+      });
+    }
+    return ranges;
+  }, [editable, regionsActive, ready, units]);
+
   const scale =
     zoom === "fit"
       ? Math.min(1, Math.max(0.4, availableWidth / pageWidth))
       : zoom;
 
+  // 改变缩放时保持当前页在阅读窗口中的位置。
+  useLayoutEffect(() => {
+    const anchor = zoomAnchor.current;
+    const scroller = scrollRef.current;
+    if (!anchor || !scroller) return;
+    const bounds = anchor.section.getBoundingClientRect();
+    scroller.scrollTop +=
+      bounds.top +
+      anchor.fraction * bounds.height -
+      (scroller.getBoundingClientRect().top + scroller.clientHeight / 2);
+    zoomAnchor.current = null;
+  }, [scale]);
+
   // 批注模式下捕获文字选区，按正文 DOM 精确位置映射回后端 OfficeView 源单元
   const handleMouseUp = () => {
-    if (!editable || !ready || !onSelect || !bodyHostRef.current) return;
+    if (
+      !editable ||
+      regionsActive ||
+      !ready ||
+      !onSelect ||
+      !bodyHostRef.current
+    )
+      return;
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount !== 1)
       return;
@@ -244,6 +312,16 @@ export function DocxPreviewViewer({
     >
       {pageCount > 0 && (
         <PreviewNavigation>
+          {editable && onSelect && (
+            <IconButton
+              label={t("artifacts.browser.region")}
+              icon={<Icon name="hifox-scan-eye" size={14} />}
+              active={regionsActive}
+              aria-pressed={regionsActive}
+              size="28"
+              onClick={() => setRegionMode((value) => !value)}
+            />
+          )}
           <span className="px-2 tabular-nums">
             {currentPage} / {pageCount}
           </span>
@@ -253,7 +331,21 @@ export function DocxPreviewViewer({
         label={t("artifacts.review.zoom")}
         fitLabel={t("artifacts.review.fitWidth")}
         value={zoom}
-        onChange={setZoom}
+        onChange={(next) => {
+          const section = pages[currentPage - 1];
+          if (section && scrollRef.current && next !== zoom) {
+            const bounds = section.getBoundingClientRect();
+            zoomAnchor.current = {
+              section,
+              fraction:
+                (scrollRef.current.getBoundingClientRect().top +
+                  scrollRef.current.clientHeight / 2 -
+                  bounds.top) /
+                bounds.height,
+            };
+          }
+          setZoom(next);
+        }}
       />
 
       {error && (
@@ -276,6 +368,55 @@ export function DocxPreviewViewer({
         ref={scrollRef}
         aria-label={name}
         onMouseUp={handleMouseUp}
+        tabIndex={editable ? 0 : undefined}
+        aria-description={
+          editable ? t("artifacts.review.wordKeyboardHint") : undefined
+        }
+        onKeyDown={(event) => {
+          if (!editable || regionsActive || !onSelect) return;
+          const selection = window.getSelection();
+          if (!selection) return;
+          if (event.key === "Enter" && !selection.isCollapsed) {
+            event.preventDefault();
+            handleMouseUp();
+            return;
+          }
+          if (
+            event.shiftKey ||
+            (event.key !== "ArrowDown" && event.key !== "ArrowUp")
+          )
+            return;
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          const current = selection.rangeCount ? selection.getRangeAt(0) : null;
+          const previous = keyboardRanges.findIndex(
+            (item) =>
+              current &&
+              item.range.compareBoundaryPoints(
+                Range.START_TO_START,
+                current,
+              ) === 0 &&
+              item.range.compareBoundaryPoints(Range.END_TO_END, current) === 0,
+          );
+          const first = keyboardRanges.findIndex(
+            (item) => item.page === pages[currentPage - 1],
+          );
+          const next =
+            keyboardRanges[
+              previous < 0
+                ? Math.max(0, first)
+                : Math.max(
+                    0,
+                    Math.min(keyboardRanges.length - 1, previous + step),
+                  )
+            ];
+          if (!next) return;
+          event.preventDefault();
+          selection.removeAllRanges();
+          selection.addRange(next.range.cloneRange());
+          next.range.startContainer.parentElement?.scrollIntoView({
+            block: "nearest",
+          });
+        }}
         className="min-h-0 flex-1 overflow-auto p-6"
       >
         <div ref={styleHostRef} />
@@ -293,10 +434,30 @@ export function DocxPreviewViewer({
               transform: scale !== 1 ? `scale(${scale})` : undefined,
               transformOrigin: "top left",
             }}
-            className="openfox-docx-container [&_.openfox-docx-wrapper]:!bg-transparent [&_.openfox-docx-wrapper]:!p-0 [&_.openfox-docx-wrapper>section.openfox-docx]:!mx-auto [&_.openfox-docx-wrapper>section.openfox-docx]:!mb-5 [&_.openfox-docx-wrapper>section.openfox-docx]:!rounded-sm [&_.openfox-docx-wrapper>section.openfox-docx]:!shadow-md"
+            className="openfox-docx-container [&_.openfox-docx-wrapper]:!bg-transparent [&_.openfox-docx-wrapper]:!p-0 [&_.openfox-docx-wrapper>section.openfox-docx]:relative [&_.openfox-docx-wrapper>section.openfox-docx]:!mx-auto [&_.openfox-docx-wrapper>section.openfox-docx]:!mb-5 [&_.openfox-docx-wrapper>section.openfox-docx]:!rounded-sm [&_.openfox-docx-wrapper>section.openfox-docx]:!shadow-md"
           />
         </div>
       </div>
+      {pages.map((section, index) => {
+        const anchors = [
+          ...annotations.map((note) => note.anchor),
+          ...(located ? [located] : []),
+        ].filter(
+          (anchor) => anchor.kind === "region" && anchor.page === index + 1,
+        );
+        return (
+          (regionsActive || anchors.length > 0) &&
+          createPortal(
+            <DocxPageRegions
+              active={regionsActive}
+              page={index + 1}
+              anchors={anchors}
+              onSelect={onSelect}
+            />,
+            section,
+          )
+        );
+      })}
     </div>
   );
 }

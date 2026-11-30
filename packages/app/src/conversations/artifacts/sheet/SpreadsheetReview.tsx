@@ -25,6 +25,7 @@ export function SpreadsheetReview({
   editable = false,
   onSelect,
   onFailure,
+  loadWorkbook,
   located,
   annotations = [],
 }: {
@@ -33,6 +34,7 @@ export function SpreadsheetReview({
   name: string;
   editable?: boolean;
   onSelect?: (a: ArtifactReviewAnchor, r: SelectionRect) => void;
+  loadWorkbook?: (signal: AbortSignal) => Promise<Blob>;
   onFailure?: () => void;
   located?: ArtifactReviewAnchor | null;
   annotations?: ArtifactAnnotation[];
@@ -84,6 +86,8 @@ export function SpreadsheetReview({
   return (
     <UniverSheetViewer
       model={model}
+      blob={blob}
+      loadWorkbook={loadWorkbook}
       name={name}
       officeView={view}
       editable={editable}

@@ -330,37 +330,15 @@ export function ArtifactPreview({
           className="flex min-h-0 min-w-0 flex-1 flex-col"
         >
           {toolbarTarget ? (
-            <>
-              {createPortal(
-                <div
-                  aria-label={t("artifacts.preview.toolbar")}
-                  className="flex shrink-0 items-center gap-1"
-                >
-                  {toolbarControls}
-                </div>,
-                toolbarTarget,
-              )}
+            createPortal(
               <div
-                data-testid="artifact-source-header"
-                className="flex h-9 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-line-subtle bg-surface-card px-3"
+                aria-label={t("artifacts.preview.toolbar")}
+                className="flex min-w-0 items-center gap-1"
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  {kind === "video" && (
-                    <Icon
-                      name="play"
-                      size={14}
-                      className="shrink-0 text-fg-muted"
-                    />
-                  )}
-                  <FileBreadcrumb segments={breadcrumbSegments} />
-                  <span className="shrink-0 rounded-full border border-line-subtle bg-surface-muted px-2 py-0.5 font-mono text-[11px] text-fg-muted">
-                    {versionMode === "current"
-                      ? t("artifacts.version.current")
-                      : `v${artifact.content_revision}`}
-                  </span>
-                </div>
-              </div>
-            </>
+                {toolbarControls}
+              </div>,
+              toolbarTarget,
+            )
           ) : (
             <div
               aria-label={t("artifacts.preview.toolbar")}
@@ -442,6 +420,14 @@ export function ArtifactPreview({
                 view={content.data.office!}
                 blob={content.data.blob!}
                 name={artifact.name}
+                loadWorkbook={(signal) =>
+                  api.artifactReviews.officeWorkbook(
+                    orgId,
+                    artifact.run_id!,
+                    artifact.id,
+                    signal,
+                  )
+                }
                 loadFallback={(signal) =>
                   api.artifactReviews.officePreview(
                     orgId,

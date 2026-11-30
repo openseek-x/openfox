@@ -351,6 +351,11 @@ function ArtifactPanelContent({
                   key={id}
                   id={id}
                   label={title}
+                  source={
+                    artifact && selected === id && wideHeader
+                      ? t("artifacts.preview.sourceArtifact")
+                      : undefined
+                  }
                   badge={
                     artifact
                       ? isCurrentTab(id)
@@ -749,6 +754,7 @@ function WorkspaceLauncher({
 function Tab({
   id,
   label,
+  source,
   badge,
   description,
   selected,
@@ -762,6 +768,7 @@ function Tab({
 }: {
   id: string;
   label: string;
+  source?: string;
   badge?: string;
   description?: string;
   selected: boolean;
@@ -775,6 +782,7 @@ function Tab({
 }) {
   const tabRef = useRef<HTMLDivElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const LabelContainer = source ? "nav" : "div";
   useEffect(() => {
     const tab = tabRef.current;
     if (!selected || !tab) return;
@@ -822,40 +830,52 @@ function Tab({
       }}
       className={cn(
         "group flex h-[30px] min-w-[96px] max-w-[min(184px,calc(100cqw-100px))] shrink-0 items-center rounded-lg border text-body-sm transition-colors",
+        source && "max-w-[min(240px,calc(100cqw-100px))]",
         selected
           ? "border-line-subtle bg-surface-card text-fg-default shadow-card"
           : "border-transparent text-fg-muted hover:bg-surface-hover/70 hover:text-fg-default",
         dragOver && "border-l-2 border-l-accent",
       )}
     >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={selected}
-        aria-label={label}
-        aria-description={description}
-        title={description ? `${label} · ${description}` : label}
-        onClick={onSelect}
-        className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2"
+      <LabelContainer
+        aria-label={source ? "Breadcrumb" : undefined}
+        className="flex h-full min-w-0 flex-1"
       >
-        <span
-          className={cn(
-            "inline-flex shrink-0",
-            iconClassName ?? (selected ? "text-fg-secondary" : "text-fg-muted"),
-          )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={selected}
+          aria-label={label}
+          aria-description={description}
+          title={description ? `${label} · ${description}` : label}
+          onClick={onSelect}
+          className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2"
         >
-          <Icon name={icon} size={13} />
-        </span>
-        <span className="truncate">{children}</span>
-        {badge && (
           <span
-            aria-hidden
-            className="shrink-0 rounded bg-surface-muted px-1 font-mono text-[10px] leading-4 text-fg-muted"
+            className={cn(
+              "inline-flex shrink-0",
+              iconClassName ??
+                (selected ? "text-fg-secondary" : "text-fg-muted"),
+            )}
           >
-            {badge}
+            <Icon name={icon} size={13} />
           </span>
-        )}
-      </button>
+          {source && (
+            <span className="shrink-0 text-caption text-fg-muted">
+              {source} /
+            </span>
+          )}
+          <span className="truncate">{children}</span>
+        </button>
+      </LabelContainer>
+      {badge && (
+        <span
+          aria-hidden
+          className="shrink-0 rounded bg-surface-muted px-1 font-mono text-[10px] leading-4 text-fg-muted"
+        >
+          {badge}
+        </span>
+      )}
       {onClose && (
         <button
           type="button"

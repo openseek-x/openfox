@@ -417,6 +417,14 @@ export function ArtifactReview({
           onSelect={choose}
           located={located?.anchor ?? null}
           annotations={annotations}
+          loadWorkbook={(signal) =>
+            api.artifactReviews.officeWorkbook(
+              orgId,
+              artifact.run_id!,
+              artifact.id,
+              signal,
+            )
+          }
           loadFallback={(signal) =>
             api.artifactReviews.officePreview(
               orgId,

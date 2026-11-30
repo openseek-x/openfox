@@ -243,6 +243,8 @@ export const artifactsZh = {
     officeSelectionUnmapped:
       "这段选区暂不能精确定位，请缩小文字选区或使用区域批注。",
     officeSelectText: "选择文字",
+    wordKeyboardHint: "上下方向键选择原文，Enter 添加批注。",
+    sheetDrawingsFailed: "工作表中的图表和图片未能加载",
     sheetCells: "选择单元格",
     sheetTabs: "工作表",
     officeSelectObject: "选择对象",

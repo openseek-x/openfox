@@ -293,7 +293,7 @@ function sheetToUniverWorksheet(
     rows.push(rowStrings);
   }
 
-  const columnData: Record<number, { w: number }> = {};
+  const columnData: NonNullable<IWorksheetData["columnData"]> = {};
   const sheetCols = ws["!cols"] ?? [];
   for (let c = 0; c < Math.max(usedCols, sheetCols.length); c++) {
     const spec = sheetCols[c];
@@ -306,9 +306,10 @@ function sheetToUniverWorksheet(
     } else if (colWidths.has(c)) {
       columnData[c] = { w: colWidths.get(c)! };
     }
+    if (spec?.hidden) columnData[c] = { ...columnData[c], hd: 1 };
   }
 
-  const rowData: Record<number, { h: number }> = {};
+  const rowData: NonNullable<IWorksheetData["rowData"]> = {};
   const sheetRows = ws["!rows"] ?? [];
   for (let r = 0; r < Math.min(sheetRows.length, MAX_RENDER_ROWS); r++) {
     const spec = sheetRows[r];
@@ -319,6 +320,7 @@ function sheetToUniverWorksheet(
         h: Math.min(240, Math.max(20, Math.round(spec.hpt * 1.33))),
       };
     }
+    if (spec?.hidden) rowData[r] = { ...rowData[r], hd: 1 };
   }
 
   const mergeData = (ws["!merges"] ?? [])
@@ -492,7 +494,14 @@ export function extractSpreadsheetThumbnailRows(
   const firstVisible =
     model.sheets.find((sheet) => !sheet.hidden) ?? model.sheets[0];
   if (!firstVisible) return [];
-  return firstVisible.rows
-    .slice(0, maxRows)
-    .map((row) => row.slice(0, maxCols));
+  const sheet = model.workbookData.sheets?.[firstVisible.id];
+  const result: string[][] = [];
+  for (const [index, row] of firstVisible.rows.entries()) {
+    if (result.length >= maxRows) break;
+    if (sheet?.rowData?.[index]?.hd) continue;
+    result.push(
+      row.filter((_, col) => !sheet?.columnData?.[col]?.hd).slice(0, maxCols),
+    );
+  }
+  return result;
 }

@@ -31,10 +31,15 @@ type OfficeReviewProps = {
   onSelect?: (anchor: ArtifactReviewAnchor, rect: SelectionRect) => void;
   located?: ArtifactReviewAnchor | null;
   annotations?: ArtifactAnnotation[];
+  loadWorkbook?: (signal: AbortSignal) => Promise<Blob>;
   loadFallback: (signal: AbortSignal) => Promise<Blob>;
 };
 
-export function OfficeReview({ loadFallback, ...props }: OfficeReviewProps) {
+export function OfficeReview({
+  loadFallback,
+  loadWorkbook,
+  ...props
+}: OfficeReviewProps) {
   const t = useT();
   const [fallback, setFallback] = useState<Blob>();
   const [failed, setFailed] = useState(false);
@@ -77,7 +82,11 @@ export function OfficeReview({ loadFallback, ...props }: OfficeReviewProps) {
       <Suspense
         fallback={<p className="p-4">{t("artifacts.review.loading")}</p>}
       >
-        <SpreadsheetReview {...props} onFailure={triggerFallback} />
+        <SpreadsheetReview
+          {...props}
+          loadWorkbook={loadWorkbook}
+          onFailure={triggerFallback}
+        />
       </Suspense>
     );
   }

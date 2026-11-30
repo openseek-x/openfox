@@ -144,6 +144,30 @@ describe("OPE-29 · 工作簿适配器与类型识别", () => {
     expect(model.sheets[0]!.cells.get("1:2")?.formula).toBe("=B2*2");
   });
 
+  it("隐藏的行列保留源坐标，预览缩略图只展示可见单元格", () => {
+    const book = utils.book_new();
+    const sheet = utils.aoa_to_sheet([
+      ["A", "隐藏列", "C"],
+      ["隐藏行"],
+      ["D", "隐藏列", "F"],
+    ]);
+    sheet["!rows"] = [{}, { hidden: true }];
+    sheet["!cols"] = [{}, { hidden: true }];
+    utils.book_append_sheet(book, sheet, "工作表");
+    const model = buildWorkbookFromBinary(
+      write(book, { type: "array", bookType: "xlsx" }),
+      "样本.xlsx",
+    );
+    const ws = model.workbookData.sheets![model.sheets[0]!.id]!;
+    expect(ws.rowData?.[1]?.hd).toBe(1);
+    expect(ws.columnData?.[1]?.hd).toBe(1);
+    expect(model.sheets[0]!.cells.get("2:2")?.display).toBe("F");
+    expect(extractSpreadsheetThumbnailRows(model, 2, 2)).toEqual([
+      ["A", "C"],
+      ["D", "F"],
+    ]);
+  });
+
   it("拒绝损坏或伪装为 .xlsx 的纯文本内容以触发兜底回退", () => {
     const badBytes = new TextEncoder().encode("not a real xlsx").buffer;
     expect(() => buildWorkbookFromBinary(badBytes, "broken.xlsx")).toThrow();

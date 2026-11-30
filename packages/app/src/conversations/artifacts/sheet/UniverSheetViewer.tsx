@@ -17,6 +17,8 @@ import {
   type ParsedWorkbookModel,
 } from "./workbookAdapter";
 
+import { SheetDrawings, type DrawingViewport } from "./SheetDrawings";
+
 export interface SelectedGridRange {
   startRow: number;
   startCol: number;
@@ -97,6 +99,8 @@ function canMountUniverCanvas(): boolean {
  */
 export function UniverSheetViewer({
   model,
+  blob,
+  loadWorkbook,
   name,
   officeView,
   editable = false,
@@ -105,6 +109,8 @@ export function UniverSheetViewer({
   annotations = [],
 }: {
   model: ParsedWorkbookModel;
+  blob?: Blob;
+  loadWorkbook?: (signal: AbortSignal) => Promise<Blob>;
   name: string;
   officeView?: OfficeView;
   editable?: boolean;
@@ -142,6 +148,7 @@ export function UniverSheetViewer({
     () => !canMountUniverCanvas(),
   );
 
+  const drawingViewport = useRef<DrawingViewport | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const univerApiRef = useRef<{
     setActiveSheet: (sheetId: string) => SelectedGridRange | null;
@@ -287,6 +294,7 @@ export function UniverSheetViewer({
       try {
         const {
           createUniver,
+          RANGE_TYPE,
           LocaleType,
           mergeLocales,
           UniverSheetsCorePreset,
@@ -394,6 +402,7 @@ export function UniverSheetViewer({
           ({ stage }) => {
             if (stage === univerAPI.Enum.LifecycleStages.Steady) {
               isSteady = true;
+              setUniverReady(true);
               if (scaleRef.current !== 1) {
                 applyZoomSafe(scaleRef.current);
               }
@@ -415,6 +424,7 @@ export function UniverSheetViewer({
                     type?: number;
                     selections?: Array<{
                       range?: {
+                        rangeType?: number;
                         startRow: number;
                         startColumn: number;
                         endRow: number;
@@ -447,6 +457,48 @@ export function UniverSheetViewer({
                 endRow: r.endRow,
                 endCol: r.endColumn,
               };
+              // 行列标头可以选中整张虚拟网格，源批注限定于原表的实际使用范围。
+              if (
+                r.rangeType === RANGE_TYPE.ROW ||
+                r.rangeType === RANGE_TYPE.ALL
+              ) {
+                nextRange.startCol = 0;
+                nextRange.endCol = activeSheetRef.current.columnCount - 1;
+              }
+              if (
+                r.rangeType === RANGE_TYPE.COLUMN ||
+                r.rangeType === RANGE_TYPE.ALL
+              ) {
+                nextRange.startRow = 0;
+                nextRange.endRow = activeSheetRef.current.rowCount - 1;
+              }
+              if (r.rangeType && r.rangeType !== RANGE_TYPE.ALL) {
+                const merges =
+                  model.workbookData.sheets?.[activeSheetRef.current.id]
+                    ?.mergeData ?? [];
+                for (const merge of merges) {
+                  if (
+                    merge.startRow <= nextRange.endRow &&
+                    merge.endRow >= nextRange.startRow &&
+                    merge.startColumn <= nextRange.endCol &&
+                    merge.endColumn >= nextRange.startCol
+                  ) {
+                    nextRange.startRow = Math.min(
+                      nextRange.startRow,
+                      merge.startRow,
+                    );
+                    nextRange.startCol = Math.min(
+                      nextRange.startCol,
+                      merge.startColumn,
+                    );
+                    nextRange.endRow = Math.max(nextRange.endRow, merge.endRow);
+                    nextRange.endCol = Math.max(
+                      nextRange.endCol,
+                      merge.endColumn,
+                    );
+                  }
+                }
+              }
               setSelection(nextRange);
               if (params?.type === 2 && editableRef.current && container) {
                 const box = container.getBoundingClientRect();
@@ -481,6 +533,64 @@ export function UniverSheetViewer({
           },
         );
 
+        drawingViewport.current = {
+          rect: (drawing, sheet, zoom) => {
+            const ws = workbook.getActiveSheet();
+            const cell = (r: number, c: number) =>
+              ws.getRange(r, c).getCellRect();
+            const origin = cell(0, 0),
+              freeze = cell(sheet.frozen_rows, sheet.frozen_columns);
+            const scroll = ws.getScrollState();
+            const start = cell(
+              scroll.sheetViewStartRow ?? 0,
+              scroll.sheetViewStartColumn ?? 0,
+            );
+            const deltaX = start.left - origin.left + (scroll.offsetX ?? 0);
+            const deltaY = start.top - origin.top + (scroll.offsetY ?? 0);
+            const from = cell(drawing.from.row, drawing.from.column);
+            const to = drawing.to && cell(drawing.to.row, drawing.to.column);
+            const frozenX = drawing.from.column < sheet.frozen_columns;
+            const frozenY = drawing.from.row < sheet.frozen_rows;
+            const left =
+              (from.left + drawing.from.x - (frozenX ? 0 : deltaX)) * zoom;
+            const top =
+              (from.top + drawing.from.y - (frozenY ? 0 : deltaY)) * zoom;
+            const width =
+              (to && drawing.to
+                ? to.left + drawing.to.x - from.left - drawing.from.x
+                : drawing.width) * zoom;
+            const height =
+              (to && drawing.to
+                ? to.top + drawing.to.y - from.top - drawing.from.y
+                : drawing.height) * zoom;
+            const clipX = Math.max(
+              0,
+              (frozenX ? origin.left : freeze.left) * zoom - left,
+            );
+            const clipY = Math.max(
+              0,
+              (frozenY ? origin.top : freeze.top) * zoom - top,
+            );
+            return {
+              left,
+              top,
+              width,
+              height,
+              clipPath: `inset(${clipY}px 0 0 ${clipX}px)`,
+            };
+          },
+          subscribe: (update) => {
+            const sub = univerAPI.addEvent(univerAPI.Event.Scroll, update);
+            const zoomSub = univerAPI.addEvent(
+              univerAPI.Event.SheetZoomChanged,
+              update,
+            );
+            return () => {
+              sub.dispose();
+              zoomSub.dispose();
+            };
+          },
+        };
         univerApiRef.current = {
           setActiveSheet: (sheetId: string) => {
             const targetSheet = workbook.getSheetBySheetId(sheetId);
@@ -518,7 +628,6 @@ export function UniverSheetViewer({
           },
         };
         disposeInstance = univerApiRef.current.dispose;
-        setUniverReady(true);
       } catch {
         if (!cancelled) {
           setUseFallbackGrid(true);
@@ -529,6 +638,7 @@ export function UniverSheetViewer({
     return () => {
       cancelled = true;
       univerApiRef.current = null;
+      drawingViewport.current = null;
       setUniverReady(false);
       disposeInstance?.();
     };
@@ -636,6 +746,7 @@ export function UniverSheetViewer({
     return set;
   }, [annotations, officeById, activeSheet.index]);
 
+  const worksheet = model.workbookData.sheets?.[activeSheet.id];
   const fallbackCols = Math.max(10, Math.min(40, activeSheet.columnCount));
   const fallbackRows = Math.max(30, Math.min(200, activeSheet.rowCount));
 
@@ -702,12 +813,46 @@ export function UniverSheetViewer({
       {/* 主电子表格画布区：真实浏览器使用 Univer Sheets Canvas 2D，非 Canvas 环境降级为语义化可交互电子表格 */}
       {!useFallbackGrid ? (
         <div
-          ref={hostRef}
-          data-testid="univer-sheet-host"
-          data-univer-sheet=""
-          aria-label={`${name} · ${activeSheet.name}`}
-          className="openfox-univer-host relative min-h-0 flex-1 overflow-hidden bg-white"
-        />
+          className="relative isolate min-h-0 flex-1 overflow-clip"
+          onKeyDownCapture={(event) => {
+            if (
+              !editable ||
+              event.key !== "Enter" ||
+              !hostRef.current?.contains(event.target as Node)
+            )
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            emitAnnotationForRange(
+              selection,
+              hostRef.current.getBoundingClientRect(),
+            );
+          }}
+        >
+          <div
+            ref={hostRef}
+            data-testid="univer-sheet-host"
+            data-univer-sheet=""
+            aria-label={`${name} · ${activeSheet.name}`}
+            className="openfox-univer-host absolute inset-0 isolate overflow-hidden bg-white"
+          />
+          {univerReady &&
+          blob &&
+          officeView?.spreadsheet?.sheets[activeSheet.index]?.drawings
+            .length ? (
+            <SheetDrawings
+              key={activeSheet.id}
+              blob={blob}
+              view={officeView}
+              index={activeSheet.index}
+              zoom={scale}
+              viewport={drawingViewport}
+              editable={editable}
+              onSelect={onSelect}
+              loadWorkbook={loadWorkbook}
+            />
+          ) : null}
+        </div>
       ) : (
         <div
           className="min-h-0 flex-1 overflow-auto bg-white"
@@ -728,6 +873,7 @@ export function UniverSheetViewer({
                   className="sticky top-0 left-0 z-20 h-7 w-11 border-r border-b border-line-default bg-surface-muted"
                 />
                 {Array.from({ length: fallbackCols }, (_, col) => {
+                  if (worksheet?.columnData?.[col]?.hd) return null;
                   const colActive =
                     col >= Math.min(selection.startCol, selection.endCol) &&
                     col <= Math.max(selection.startCol, selection.endCol);
@@ -751,6 +897,7 @@ export function UniverSheetViewer({
             </thead>
             <tbody>
               {Array.from({ length: fallbackRows }, (_, row) => {
+                if (worksheet?.rowData?.[row]?.hd) return null;
                 const rowActive =
                   row >= Math.min(selection.startRow, selection.endRow) &&
                   row <= Math.max(selection.startRow, selection.endRow);
@@ -769,6 +916,7 @@ export function UniverSheetViewer({
                       {row + 1}
                     </th>
                     {Array.from({ length: fallbackCols }, (_, col) => {
+                      if (worksheet?.columnData?.[col]?.hd) return null;
                       const info = activeSheet.cells.get(`${row}:${col}`);
                       const isSelected =
                         row >= Math.min(selection.startRow, selection.endRow) &&
