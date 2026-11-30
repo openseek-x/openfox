@@ -246,10 +246,12 @@ describe("OPE-29 · 侧边栏电子表格、Word 与对话卡片全链路", () =
       name: "合作方案.docx",
       content_type: "application/zip",
       size_bytes: 1024,
+      uploader_kind: "USER",
       uploaded_by: "u1",
       uploader_name: "林",
       created_at: "2026-11-30T08:00:00Z",
       previewable: false,
+      preview_kind: "none",
       can_delete: false,
     };
     const docAttachment: Attachment = {
@@ -260,10 +262,12 @@ describe("OPE-29 · 侧边栏电子表格、Word 与对话卡片全链路", () =
       name: "旧版合同.doc",
       content_type: "application/octet-stream",
       size_bytes: 2048,
+      uploader_kind: "USER",
       uploaded_by: "u1",
       uploader_name: "林",
       created_at: "2026-11-30T08:00:00Z",
       previewable: false,
+      preview_kind: "none",
       can_delete: false,
     };
 

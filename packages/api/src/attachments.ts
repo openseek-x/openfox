@@ -54,12 +54,7 @@ export function createAttachmentsApi(http: HttpClient) {
           `${org(orgId)}/attachments/${encodeURIComponent(attachmentId)}`,
           { method: "DELETE" },
         ),
-      /** 下载地址（attachment）；浏览器直接访问。 */
-      url: (orgId: string, attachmentId: string) =>
-        http.url(
-          `${org(orgId)}/attachments/${encodeURIComponent(attachmentId)}`,
-        ),
-      /** 读取附件原始字节，供侧边栏只读预览使用（限制单文件上限）。 */
+      /** 取回附件原始字节，供侧边栏只读预览使用（同源鉴权、超时与大小上限由 requestBlob 负责）。 */
       blob: (
         orgId: string,
         attachmentId: string,
@@ -69,6 +64,11 @@ export function createAttachmentsApi(http: HttpClient) {
         http.requestBlob(
           `${org(orgId)}/attachments/${encodeURIComponent(attachmentId)}`,
           { maxBytes, signal, timeoutMs: 30_000 },
+        ),
+      /** 下载地址（attachment）；浏览器直接访问。 */
+      url: (orgId: string, attachmentId: string) =>
+        http.url(
+          `${org(orgId)}/attachments/${encodeURIComponent(attachmentId)}`,
         ),
       /** 通过服务端隔离渲染器将 Office 附件（含 .doc/.xls）转为 PDF 预览。 */
       officePreview: (

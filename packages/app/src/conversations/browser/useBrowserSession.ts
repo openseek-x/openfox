@@ -31,7 +31,12 @@ export function useBrowserSession(
       const current = lease.current;
       if (!current) return;
       if (
-        !["layout", "allow-control", "reveal-download"].includes(input.action)
+        ![
+          "layout",
+          "allow-control",
+          "reveal-download",
+          "open-external",
+        ].includes(input.action)
       )
         disarm();
       try {
@@ -127,7 +132,7 @@ export function useBrowserSession(
           .browserCommand?.({ lease: current, action: "hide" })
           .catch(() => {});
     };
-  }, [orgId, conversationId, attempt, enabled, disarm]);
+  }, [orgId, conversationId, attempt, enabled, disarm, store]);
   useEffect(() => {
     if (!state?.lease) return;
     const locate = () => {

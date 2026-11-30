@@ -7,9 +7,10 @@ import { FileThumbnailSurface } from "./artifacts/FilePreviewCard";
 import { registerConversationAttachments } from "./artifacts/localFiles";
 import { attachmentTabKey } from "./artifacts/params";
 
-import type { ConversationMessage } from "@openfox/api";
+import type { Attachment, ConversationMessage } from "@openfox/api";
 import { useI18n, useT } from "@openfox/i18n";
 import {
+  Dialog,
   Icon,
   IconButton,
   Message,
@@ -21,6 +22,7 @@ import {
 } from "@openfox/ui";
 
 import { KIND_BADGE, attachmentKind, formatBytes } from "../attachments/model";
+import { AttachmentPreview } from "../attachments/AttachmentPreview";
 import { useApi } from "../context";
 import { copyText } from "../tasks/parts";
 import { formatDuration, useRun } from "./steps";
@@ -75,108 +77,139 @@ export function MessageAttachments({
   const t = useT();
   const api = useApi();
   const openArtifact = useArtifactOpener();
-  const items = message.attachments ?? [];
+  const [preview, setPreview] = useState<Attachment | null>(null);
+  const attachments = message.attachments;
   useEffect(() => {
-    if (items.length > 0) registerConversationAttachments(items);
-  }, [items]);
+    if (attachments?.length) registerConversationAttachments(attachments);
+  }, [attachments]);
+  const items = attachments ?? [];
   if (items.length === 0) return null;
   const orgId = message.organization_id;
   return (
-    <ul
-      aria-label={t("attachments.title")}
-      className="flex w-full max-w-[85%] flex-col items-end gap-2"
-    >
-      {items.map((attachment) => {
-        const kind = attachmentKind(attachment.name);
-        const badge = KIND_BADGE[kind];
-        const url = api.attachments.url(orgId, attachment.id);
-        const previewImage = attachment.previewable
-          ? api.attachments.previewUrl(orgId, attachment.id)
-          : null;
-        const openUrl = previewImage ?? url;
-        const openInSidebar = openArtifact
-          ? () => {
-              registerConversationAttachments([attachment]);
-              openArtifact(attachmentTabKey(attachment.id));
-            }
-          : undefined;
-        return (
-          <li
-            key={attachment.id}
-            className="flex w-full max-w-[420px] flex-wrap items-center gap-3 rounded-xl border border-line-default bg-surface-card p-2.5 transition-colors hover:border-line-strong"
-          >
-            <button
-              type="button"
-              onClick={openInSidebar}
-              disabled={!openInSidebar}
-              aria-label={t("artifacts.preview.openInSidebar", {
-                name: attachment.name,
-              })}
-              className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default"
+    <>
+      <ul
+        aria-label={t("attachments.title")}
+        className="flex w-full max-w-[85%] flex-col items-end gap-2"
+      >
+        {items.map((attachment) => {
+          const kind = attachmentKind(attachment.name);
+          const badge = KIND_BADGE[kind];
+          const url = api.attachments.url(orgId, attachment.id);
+          const previewImage =
+            attachment.previewable &&
+            attachment.preview_kind !== "video" &&
+            attachment.preview_kind !== "html"
+              ? api.attachments.previewUrl(orgId, attachment.id)
+              : null;
+          const openUrl = attachment.previewable
+            ? api.attachments.previewUrl(orgId, attachment.id)
+            : url;
+          const openInSidebar = openArtifact
+            ? () => {
+                registerConversationAttachments([attachment]);
+                openArtifact(attachmentTabKey(attachment.id));
+              }
+            : undefined;
+          return (
+            <li
+              key={attachment.id}
+              className="flex w-full max-w-[420px] flex-wrap items-center gap-3 rounded-xl border border-line-default bg-surface-card p-2.5 transition-colors hover:border-line-strong"
             >
-              <FileThumbnailSurface
-                name={attachment.name}
-                imageSrc={previewImage}
-                className="h-11 w-14 shrink-0"
-              />
-              <span className="flex min-w-16 flex-1 flex-col">
-                <span className="flex items-center gap-1.5">
-                  {badge.badge && (
-                    <span
-                      className={cn(
-                        "inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded px-1 text-[10px] font-semibold",
-                        badge.className,
-                      )}
-                    >
-                      {badge.badge}
-                    </span>
-                  )}
-                  <span className="truncate text-body-sm font-medium text-fg-default">
-                    {attachment.name}
-                  </span>
-                </span>
-                <span className="text-caption text-fg-muted">
-                  {t(`attachments.kinds.${kind}`)} •{" "}
-                  {formatBytes(attachment.size_bytes)}
-                </span>
-              </span>
-            </button>
-            {openInSidebar ? (
               <button
                 type="button"
                 onClick={openInSidebar}
-                aria-label={t("attachments.openFile", {
+                disabled={!openInSidebar}
+                aria-label={t("artifacts.preview.openInSidebar", {
                   name: attachment.name,
                 })}
-                className="flex h-7 shrink-0 items-center rounded-md border border-line-default px-2 text-body-sm hover:bg-surface-hover"
+                className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default"
               >
-                {t("attachments.open")}
+                <FileThumbnailSurface
+                  name={attachment.name}
+                  imageSrc={previewImage}
+                  className="h-11 w-14 shrink-0"
+                />
+                <span className="flex min-w-16 flex-1 flex-col">
+                  <span className="flex items-center gap-1.5">
+                    {badge.badge && (
+                      <span
+                        className={cn(
+                          "inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded px-1 text-[10px] font-semibold",
+                          badge.className,
+                        )}
+                      >
+                        {badge.badge}
+                      </span>
+                    )}
+                    <span className="truncate text-body-sm font-medium text-fg-default">
+                      {attachment.name}
+                    </span>
+                  </span>
+                  <span className="text-caption text-fg-muted">
+                    {t(`attachments.kinds.${kind}`)} •{" "}
+                    {formatBytes(attachment.size_bytes)}
+                  </span>
+                </span>
               </button>
-            ) : (
+              {openInSidebar ? (
+                <button
+                  type="button"
+                  onClick={openInSidebar}
+                  aria-label={t("attachments.openFile", {
+                    name: attachment.name,
+                  })}
+                  className="flex h-7 shrink-0 items-center rounded-md border border-line-default px-2 text-body-sm hover:bg-surface-hover"
+                >
+                  {t("attachments.open")}
+                </button>
+              ) : attachment.preview_kind === "video" ||
+                attachment.preview_kind === "html" ? (
+                <button
+                  type="button"
+                  onClick={() => setPreview(attachment)}
+                  aria-label={t("attachments.openFile", {
+                    name: attachment.name,
+                  })}
+                  className="flex h-7 shrink-0 items-center rounded-md border border-line-default px-2 text-body-sm hover:bg-surface-hover"
+                >
+                  {t("attachments.open")}
+                </button>
+              ) : (
+                <a
+                  href={openUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t("attachments.openFile", {
+                    name: attachment.name,
+                  })}
+                  className="flex h-7 shrink-0 items-center rounded-md border border-line-default px-2 text-body-sm hover:bg-surface-hover"
+                >
+                  {t("attachments.open")}
+                </a>
+              )}
               <a
-                href={openUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t("attachments.openFile", {
+                href={url}
+                download={attachment.name}
+                aria-label={t("attachments.download", {
                   name: attachment.name,
                 })}
-                className="flex h-7 shrink-0 items-center rounded-md border border-line-default px-2 text-body-sm hover:bg-surface-hover"
+                className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-muted"
               >
-                {t("attachments.open")}
+                <Icon name="download" size={16} />
               </a>
-            )}
-            <a
-              href={url}
-              download={attachment.name}
-              aria-label={t("attachments.download", { name: attachment.name })}
-              className="flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-muted"
-            >
-              <Icon name="download" size={16} />
-            </a>
-          </li>
-        );
-      })}
-    </ul>
+            </li>
+          );
+        })}
+      </ul>
+      <Dialog
+        open={Boolean(preview)}
+        onClose={() => setPreview(null)}
+        title={preview?.name ?? ""}
+        width={960}
+      >
+        {preview && <AttachmentPreview orgId={orgId} attachment={preview} />}
+      </Dialog>
+    </>
   );
 }
 

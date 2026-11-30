@@ -214,6 +214,8 @@ export function UniverSheetViewer({
   };
   const emitAnnotationRef = useRef(emitAnnotationForRange);
   emitAnnotationRef.current = emitAnnotationForRange;
+  const setSheetIndexRef = useRef(setSheetIndex);
+  setSheetIndexRef.current = setSheetIndex;
 
   // 在真实浏览器环境中异步加载并挂载 Univer Sheets
   useEffect(() => {
@@ -324,7 +326,7 @@ export function UniverSheetViewer({
             const sheetId = params.activeSheet?.getSheetId?.();
             const found = model.sheets.find((s) => s.id === sheetId);
             if (found) {
-              setSheetIndex(found.index);
+              setSheetIndexRef.current(found.index);
               setSelection({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
             }
           },

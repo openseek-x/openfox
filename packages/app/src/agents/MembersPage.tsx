@@ -22,7 +22,6 @@ import { CreateCrewEntry } from "./CreateCrewDialog";
 import { InviteDialog } from "./InviteDialog";
 import { parseContact, runtimeLabel } from "./model";
 import { useAgentSettingsParam, useCrewSettingsParam } from "./params";
-import { SidebarCollapseButton } from "../shell/SidebarCollapseButton";
 import {
   rememberSpace,
   useContacts,
@@ -34,13 +33,7 @@ import {
 const contactValue = (item: Pick<ContactItem, "kind" | "id">) =>
   `${item.kind}:${item.id}`;
 
-export function MembersNavigation({
-  orgId,
-  onCollapse,
-}: {
-  orgId: string;
-  onCollapse: () => void;
-}) {
+export function MembersNavigation({ orgId }: { orgId: string }) {
   const t = useT();
   const contacts = useContacts(orgId);
   const role = useOrgRole(orgId);
@@ -78,13 +71,12 @@ export function MembersNavigation({
   return (
     <nav
       aria-label={t("agents.contacts.title")}
-      className="group/panel flex min-w-0 flex-1 flex-col overflow-hidden px-1.5 pt-1.5 pb-3"
+      className="flex min-w-0 flex-1 flex-col overflow-hidden px-1.5 pt-1.5 pb-3"
     >
       <div className="flex h-11 shrink-0 items-center gap-1 pr-1 pl-2.5">
-        <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">
+        <h2 className="min-w-0 flex-1 truncate text-body font-semibold tracking-[-0.01em] text-fg-default">
           {t("agents.contacts.title")}
         </h2>
-        <SidebarCollapseButton onClick={onCollapse} />
         <Menu
           label={t("agents.contacts.newMenu")}
           placement="bottom-end"
@@ -122,7 +114,7 @@ export function MembersNavigation({
           )}
         </Menu>
       </div>
-      <label className="of-input-frame mx-1 mb-2 flex h-8 items-center gap-2 rounded-lg bg-surface-muted px-2.5 text-body focus-within:outline focus-within:outline-line-focus">
+      <label className="of-input-frame mx-1 mb-2 flex h-8 items-center gap-2 rounded-lg border border-line-soft bg-surface-card/90 px-2.5 text-body-sm shadow-card focus-within:border-line-focus focus-within:ring-2 focus-within:ring-line-focus/15">
         <Icon name="search" className="text-fg-muted" />
         <input
           type="search"
@@ -243,6 +235,8 @@ function ContactAvatar({ item, size }: { item: ContactItem; size: 28 | 64 }) {
     return <CrewAvatar name={item.name} members={[]} size={size} />;
   return (
     <AgentAvatar
+      agentId={item.id}
+      spaceId={item.space_id}
       name={item.name}
       avatar={item.avatar}
       size={size}
@@ -267,8 +261,8 @@ function ContactRow({
       aria-current={selected || undefined}
       onClick={onSelect}
       className={cn(
-        "flex h-11 w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-surface-hover",
-        selected && "bg-surface-active",
+        "flex h-11 w-full items-center gap-2.5 rounded-lg px-2 text-left transition-colors duration-100 hover:bg-surface-sidebar-hover motion-reduce:transition-none",
+        selected && "bg-surface-sidebar-active",
       )}
     >
       <ContactAvatar item={item} size={28} />

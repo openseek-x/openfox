@@ -25,10 +25,11 @@ func claudeProtocol() protocol {
 	return protocol{
 		name: NameClaudeCode, display: "Claude Code",
 		executables: []string{"claude"}, envPath: "OPENFOX_CLAUDE_PATH",
-		wellKnown:   []string{".claude/local", ".local/bin", ".npm-global/bin", ".bun/bin", ".volta/bin"},
-		envPrefixes: []string{"ANTHROPIC_", "CLAUDE_CODE_", "CLAUDE_CONFIG_DIR", "AWS_", "CLOUD_ML_", "GOOGLE_", "VERTEX_"},
-		versionArgs: []string{"--version"},
-		login:       claudeLogin,
+		wellKnown:     []string{".claude/local", ".local/bin", ".npm-global/bin", ".bun/bin", ".volta/bin"},
+		envPrefixes:   []string{"ANTHROPIC_", "CLAUDE_CODE_", "CLAUDE_CONFIG_DIR", "AWS_", "CLOUD_ML_", "GOOGLE_", "VERTEX_"},
+		versionArgs:   []string{"--version"},
+		helpSignature: [2]string{"--permission-mode", "--output-format"},
+		login:         claudeLogin,
 		defaultModels: []Model{
 			{ID: "default", DisplayName: "Default", IsDefault: true},
 			{ID: "sonnet", DisplayName: "Sonnet"},
@@ -120,6 +121,20 @@ func buildClaude(a *Adapter, req runtime.RunRequest, bridge *toolbridge.Server, 
 		// 阶段 10d：电脑端为本次 Run 新建的产物目录（工作目录之外）。--add-dir 只是允许访问该目录，
 		// 写工具是否放行仍由权限档位决定；plan（READ_ONLY / PLAN）不加，保持只读档位与改动前一致。
 		args = append(args, "--add-dir", req.ArtifactDirectory)
+	}
+	if len(req.Skills) > 0 {
+		// 将本次运行装配的技能放入独立插件，避免写入用户配置或任务仓库。
+		plugin := filepath.Join(stateDir, "openfox-skills")
+		if err := os.Mkdir(plugin, 0700); err != nil {
+			return invocation{}, err
+		}
+		if err := runtime.WriteSkills(plugin, req.Skills); err != nil {
+			return invocation{}, err
+		}
+		args = append(args, "--plugin-dir", plugin)
+		for _, skill := range req.Skills {
+			allowed += ",Skill(openfox-skills:" + skill.Name + ")"
+		}
 	}
 	args = append(args, "--strict-mcp-config")
 	servers := map[string]any{}

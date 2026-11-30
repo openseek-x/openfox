@@ -9,7 +9,7 @@ export const PreviewZoomTarget = createContext<HTMLElement | null>(null);
 export function PreviewNavigation({ children }: { children: ReactNode }) {
   const target = useContext(PreviewNavigationTarget);
   const controls = (
-    <div className="flex shrink-0 items-center gap-0.5 rounded-full border border-line-default bg-surface-muted px-1 py-0.5 text-caption text-fg-secondary">
+    <div className="flex h-7 shrink-0 items-center gap-0.5 rounded-lg border border-line-subtle bg-surface-card px-0.5 text-caption text-fg-secondary">
       {children}
     </div>
   );
@@ -33,7 +33,7 @@ export function PreviewZoom({
 }) {
   const target = useContext(PreviewZoomTarget);
   const control = (
-    <label className="relative inline-flex h-8 shrink-0 items-center rounded-lg border border-line-default bg-surface-card text-body-sm text-fg-default hover:bg-surface-hover">
+    <label className="relative inline-flex h-7 shrink-0 items-center rounded-lg border border-line-default bg-surface-card text-body-sm text-fg-default hover:bg-surface-hover">
       <select
         aria-label={label}
         value={value}
@@ -41,7 +41,7 @@ export function PreviewZoom({
           const raw = event.target.value;
           onChange(raw === "fit" ? "fit" : Number(raw));
         }}
-        className="h-full cursor-pointer appearance-none bg-transparent pr-7 pl-2.5 text-body-sm font-medium text-fg-default outline-none"
+        className="h-full cursor-pointer appearance-none bg-transparent pr-7 pl-2.5 text-caption font-medium text-fg-default outline-none"
       >
         {allowFit && fitLabel && <option value="fit">{fitLabel}</option>}
         {ZOOM_PRESETS.map((preset) => (
@@ -52,10 +52,15 @@ export function PreviewZoom({
       </select>
       <Icon
         name="chevron-down"
-        size={14}
+        size={13}
         className="pointer-events-none absolute right-2 text-fg-muted"
       />
     </label>
   );
   return target ? createPortal(control, target) : control;
 }
+
+/** 宽侧栏单行顶栏插槽：将文件预览与画布动作收入 44px 工作区顶栏，消除双层工具栏与重复文件名。 */
+export const WorkspaceToolbarTarget = createContext<HTMLElement | null>(null);
+export const useWorkspaceToolbarTarget = () =>
+  useContext(WorkspaceToolbarTarget);
