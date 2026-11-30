@@ -386,6 +386,26 @@ test("Word: page two, keyboard selection, zoom, region feedback and worker clean
   expect(comments[1]!.anchor.width).toBeCloseTo(0.4, 2);
   expect(comments[1]!.anchor.height).toBeCloseTo(0.1, 2);
   await expect(paper).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "会话产物" });
+  const handle = page.getByRole("separator", { name: "调整产物面板宽度" });
+  const grip = (await handle.boundingBox())!;
+  const panelWidth = (await panel.boundingBox())!.width;
+  const x = grip.x + grip.width / 2;
+  await page.mouse.move(x, grip.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(x + panelWidth - 280, grip.y + 40, { steps: 8 });
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute("aria-valuenow", "280");
+  await expect
+    .poll(async () => {
+      const sheet = (await paper.boundingBox())!;
+      const viewport = (await panel.boundingBox())!;
+      return (
+        sheet.x >= viewport.x &&
+        sheet.x + sheet.width <= viewport.x + viewport.width
+      );
+    })
+    .toBe(true);
   await page.goto("about:blank");
   await expect.poll(() => active.size).toBe(0);
 });

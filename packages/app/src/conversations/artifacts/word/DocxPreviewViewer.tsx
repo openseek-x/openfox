@@ -72,7 +72,7 @@ export function DocxPreviewViewer({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const measure = () => setAvailableWidth(Math.max(320, el.clientWidth - 48));
+    const measure = () => setAvailableWidth(Math.max(1, el.clientWidth - 48));
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
@@ -247,10 +247,7 @@ export function DocxPreviewViewer({
     return ranges;
   }, [editable, regionsActive, ready, units]);
 
-  const scale =
-    zoom === "fit"
-      ? Math.min(1, Math.max(0.4, availableWidth / pageWidth))
-      : zoom;
+  const scale = zoom === "fit" ? Math.min(1, availableWidth / pageWidth) : zoom;
 
   // 改变缩放时保持当前页在阅读窗口中的位置。
   useLayoutEffect(() => {
