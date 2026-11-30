@@ -1,5 +1,7 @@
-import type { RunFailureCode, RunResult } from "@openfox/api";
+import type { Run, RunFailureCode, RunResult } from "@openfox/api";
 import type { MessageKey, Translate } from "@openfox/i18n";
+
+import type { Turn } from "./model";
 
 /**
  * 统一的耗时格式（设计稿各处写法不一致，按 G6 统一）：
@@ -89,6 +91,60 @@ export function failureMessageKeys(
     title: `steps.error.titles.${key}`,
     description: `steps.error.descriptions.${key}`,
   };
+}
+
+/** 判断回合或 Run 是否处于失败态（用于区分 FAILED 与 CANCELED，避免取消原因被当作错误详情）。 */
+export function isFailedRun(
+  turn: Pick<Turn, "finalState">,
+  run?: Pick<Run, "state" | "failure_code"> | null,
+): boolean {
+  return (
+    turn.finalState === "failed" ||
+    run?.state === "FAILED" ||
+    Boolean(run?.failure_code)
+  );
+}
+
+/**
+ * 提炼一次 Run 的原始错误详情：依次取 failed 事件的 detail / text、运行结果摘要；
+ * 仅在失败态下回退到服务端保存的 run.reason（如 PrepareFailed、排队超时、核对标失败）。
+ */
+export function resolveRunErrorDetail(
+  turn: Pick<Turn, "error" | "finalState">,
+  result?: Pick<RunResult, "summary"> | null,
+  run?: Pick<Run, "state" | "failure_code" | "reason"> | null,
+): string | null {
+  const candidates = [
+    turn.error?.detail,
+    turn.error?.text,
+    result?.summary,
+    isFailedRun(turn, run) ? run?.reason : null,
+  ];
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed) return trimmed;
+  }
+  return null;
+}
+
+/** 组合错误码与错误详情用于复制；详情已带相同错误码前缀时不重复拼接。 */
+export function formatErrorCopyText(
+  failureCode?: string | null,
+  detail?: string | null,
+  fallback?: string,
+): string {
+  const code = failureCode?.trim() ?? "";
+  const message = detail?.trim() ?? "";
+  if (code && message) {
+    if (
+      message === code ||
+      (message.startsWith(code) && /^[:：\s]/.test(message.slice(code.length)))
+    ) {
+      return message;
+    }
+    return `${code}: ${message}`;
+  }
+  return code || message || fallback || "";
 }
 
 /** Hide only the system's duplicate failure summary, never a partial reply. */
