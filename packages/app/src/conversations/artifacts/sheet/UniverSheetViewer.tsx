@@ -24,6 +24,57 @@ export interface SelectedGridRange {
   endCol: number;
 }
 
+/** 只读预览态允许执行的 Univer 电子表格命令白名单（仅导航、选区、切表、滚动、缩放与复制）。 */
+const ALLOWED_READONLY_SHEET_COMMANDS = new Set<string>([
+  "sheet.command.select-range",
+  "sheet.command.select-all",
+  "sheet.command.move-selection",
+  "sheet.command.move-selection-enter-tab",
+  "sheet.command.expand-selection",
+  "sheet.command.set-worksheet-activate",
+  "sheet.command.scroll-to-cell",
+  "sheet.command.scroll-view",
+  "sheet.command.scroll-view-reset",
+  "sheet.command.set-scroll-relative",
+  "sheet.command.set-zoom-ratio",
+  "sheet.command.set-zoom-ratio-from-toolbar",
+  "sheet.command.change-zoom-ratio",
+  "sheet.command.copy",
+]);
+
+/** 只读预览态必须拦截的通用剪贴板/撤销/编辑类命令。 */
+const BLOCKED_READONLY_COMMANDS = new Set<string>([
+  "univer.command.cut",
+  "univer.command.paste",
+  "univer.command.undo",
+  "univer.command.redo",
+  "sheet.operation.rename-sheet",
+  "sheet.operation.set-activate-cell-edit",
+  "sheet.operation.set-cell-edit-visible-arrow",
+  "sheet.operation.set-cell-edit-visible-f2",
+]);
+
+/** 判断某条 Univer 命令是否会修改只读工作簿数据或进入单元格编辑态。 */
+export function isBlockedReadOnlyUniverCommand(
+  id: string,
+  params?: unknown,
+): boolean {
+  if (BLOCKED_READONLY_COMMANDS.has(id)) return true;
+  if (id === "sheet.operation.set-cell-edit-visible") {
+    return (params as { visible?: boolean } | undefined)?.visible !== false;
+  }
+  if (id.startsWith("sheet.mutation.") || id.startsWith("sheet.confirm.")) {
+    return true;
+  }
+  if (
+    id.startsWith("sheet.command.") &&
+    !ALLOWED_READONLY_SHEET_COMMANDS.has(id)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /** 检测当前运行环境是否具备真实浏览器 Canvas 2D 渲染能力（jsdom 测试环境走语义化表格降级）。 */
 function canMountUniverCanvas(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") {
@@ -93,7 +144,7 @@ export function UniverSheetViewer({
 
   const hostRef = useRef<HTMLDivElement>(null);
   const univerApiRef = useRef<{
-    setActiveSheet: (sheetId: string) => void;
+    setActiveSheet: (sheetId: string) => SelectedGridRange | null;
     setZoom: (ratio: number) => void;
     selectRange: (range: SelectedGridRange) => void;
     dispose: () => void;
@@ -108,18 +159,21 @@ export function UniverSheetViewer({
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
 
-  // Run 产物 OOXML 单元格索引，便于精确生成 office 锚点与公式显示
-  const officeCells = useMemo(() => {
+  // 全工作簿 Run 产物 OOXML 单元格索引（sheet:row:col），切表瞬间也能精准命中无陈旧状态
+  const allOfficeCells = useMemo(() => {
     const map = new Map<string, OfficeView["units"][number]>();
     for (const unit of officeView?.units ?? []) {
-      if (unit.cell_source && unit.cell_source.sheet === activeSheet.index) {
-        map.set(`${unit.cell_source.row}:${unit.cell_source.column}`, unit);
+      if (unit.cell_source) {
+        map.set(
+          `${unit.cell_source.sheet}:${unit.cell_source.row}:${unit.cell_source.column}`,
+          unit,
+        );
       }
     }
     return map;
-  }, [officeView, activeSheet.index]);
-  const officeCellsRef = useRef(officeCells);
-  officeCellsRef.current = officeCells;
+  }, [officeView]);
+  const allOfficeCellsRef = useRef(allOfficeCells);
+  allOfficeCellsRef.current = allOfficeCells;
 
   const officeById = useMemo(
     () => new Map((officeView?.units ?? []).map((u) => [u.id, u])),
@@ -136,7 +190,9 @@ export function UniverSheetViewer({
     selection.endCol,
   );
   const activeCellInfo = activeSheet.cells.get(`${activeRow}:${activeCol}`);
-  const activeOfficeUnit = officeCells.get(`${activeRow}:${activeCol}`);
+  const activeOfficeUnit = allOfficeCells.get(
+    `${activeSheet.index}:${activeRow}:${activeCol}`,
+  );
   const formulaBarValue =
     activeCellInfo?.formula ??
     (activeOfficeUnit?.type === "formula"
@@ -171,6 +227,7 @@ export function UniverSheetViewer({
 
     // OOXML .xlsx Run 产物：单可编辑单元格走 office 锚点，多选或只读单元格走 office_range
     if (officeView) {
+      const sheetIdx = activeSheetRef.current.index;
       const count = (r2 - r1 + 1) * (c2 - c1 + 1);
       if (count > 256) {
         setError(t("artifacts.review.selectionLimit"));
@@ -181,7 +238,7 @@ export function UniverSheetViewer({
         const vals: string[] = [];
         for (let c = c1; c <= c2; c++) {
           vals.push(
-            officeCellsRef.current.get(`${r}:${c}`)?.text ??
+            allOfficeCellsRef.current.get(`${sheetIdx}:${r}:${c}`)?.text ??
               activeSheetRef.current.cells.get(`${r}:${c}`)?.display ??
               "",
           );
@@ -194,10 +251,12 @@ export function UniverSheetViewer({
         return;
       }
       const unit =
-        count === 1 ? officeCellsRef.current.get(`${r1}:${c1}`) : undefined;
+        count === 1
+          ? allOfficeCellsRef.current.get(`${sheetIdx}:${r1}:${c1}`)
+          : undefined;
       const sheetPart =
         activeSheetRef.current.part ??
-        officeView.spreadsheet?.sheets[activeSheetRef.current.index]?.part;
+        officeView.spreadsheet?.sheets[sheetIdx]?.part;
       const anchor: ArtifactReviewAnchor = unit?.editable
         ? { kind: "office", target: unit.id, start: 0, end: 0, quote }
         : {
@@ -263,9 +322,30 @@ export function UniverSheetViewer({
           locale: univerLocale,
         });
 
-        // 锁定只读浏览模式：阻止进入单元格编辑态，但保留点选、框选、方向键、滚动与复制
+        // 严格只读保护：在命令执行前拦截清除（Delete/Backspace）、剪切、粘贴、编辑、撤销及所有工作表写变更，
+        // 仅放行点选、框选、方向键导航、切表、滚动、缩放与复制。
+        const beforeCommandSub = univerAPI.addEvent(
+          univerAPI.Event.BeforeCommandExecute,
+          (event) => {
+            if (isBlockedReadOnlyUniverCommand(event.id, event.params)) {
+              event.cancel = true;
+            }
+          },
+        );
         const editGuardSub = univerAPI.addEvent(
           univerAPI.Event.BeforeSheetEditStart,
+          (params) => {
+            params.cancel = true;
+          },
+        );
+        const beforeUndoSub = univerAPI.addEvent(
+          univerAPI.Event.BeforeUndo,
+          (params) => {
+            params.cancel = true;
+          },
+        );
+        const beforeRedoSub = univerAPI.addEvent(
+          univerAPI.Event.BeforeRedo,
           (params) => {
             params.cancel = true;
           },
@@ -284,6 +364,31 @@ export function UniverSheetViewer({
           }
         };
 
+        const readActiveSheetSelection = (): SelectedGridRange | null => {
+          try {
+            const current = workbook.getActiveSheet();
+            const raw = current
+              ?.getSelection?.()
+              ?.getActiveRange?.()
+              ?.getRange?.();
+            if (
+              raw &&
+              typeof raw.startRow === "number" &&
+              typeof raw.startColumn === "number"
+            ) {
+              return {
+                startRow: raw.startRow,
+                startCol: raw.startColumn,
+                endRow: raw.endRow,
+                endCol: raw.endColumn,
+              };
+            }
+          } catch {
+            // 工作表尚未建立选区时安全回退
+          }
+          return null;
+        };
+
         const lifecycleSub = univerAPI.addEvent(
           univerAPI.Event.LifeCycleChanged,
           ({ stage }) => {
@@ -296,26 +401,62 @@ export function UniverSheetViewer({
           },
         );
 
-        const selectionSub = univerAPI.addEvent(
-          univerAPI.Event.SelectionChanged,
-          (params) => {
-            const first = params.selections?.[0];
-            if (!first) return;
-            const nextRange: SelectedGridRange = {
-              startRow: first.startRow,
-              startCol: first.startColumn,
-              endRow: first.endRow,
-              endCol: first.endColumn,
-            };
-            setSelection(nextRange);
-            if (editableRef.current && container) {
-              const box = container.getBoundingClientRect();
-              emitAnnotationRef.current(nextRange, {
-                left: box.left + Math.min(260, box.width / 2),
-                top: box.top + 80,
-                width: 120,
-                height: 28,
-              });
+        // 直接监听核心 CommandExecuted（初始化即同步就绪，不依赖延迟挂载的 SelectionChanged 生命周期）：
+        // - 任何点选、拖选与方向键导航都会触发 sheet.operation.set-selections，立即同步坐标框与 fx 栏；
+        // - 仅在指针点击或拖选结束（SelectionMoveType.MOVE_END === 2）且处于审阅态时弹出批注输入框。
+        const commandExecSub = univerAPI.addEvent(
+          univerAPI.Event.CommandExecuted,
+          (event) => {
+            if (event.id === "sheet.operation.set-selections") {
+              const params = event.params as
+                | {
+                    unitId?: string;
+                    subUnitId?: string;
+                    type?: number;
+                    selections?: Array<{
+                      range?: {
+                        startRow: number;
+                        startColumn: number;
+                        endRow: number;
+                        endColumn: number;
+                      };
+                    }>;
+                  }
+                | undefined;
+              if (params?.unitId && params.unitId !== workbook.getId()) return;
+              const list = params?.selections;
+              const last =
+                list && list.length > 0 ? list[list.length - 1] : undefined;
+              const r = last?.range;
+              if (!r) return;
+              if (params?.subUnitId) {
+                const matchedSheet = model.sheets.find(
+                  (s) => s.id === params.subUnitId,
+                );
+                if (
+                  matchedSheet &&
+                  matchedSheet.index !== activeSheetRef.current.index
+                ) {
+                  activeSheetRef.current = matchedSheet;
+                  setSheetIndexRef.current(matchedSheet.index);
+                }
+              }
+              const nextRange: SelectedGridRange = {
+                startRow: r.startRow,
+                startCol: r.startColumn,
+                endRow: r.endRow,
+                endCol: r.endColumn,
+              };
+              setSelection(nextRange);
+              if (params?.type === 2 && editableRef.current && container) {
+                const box = container.getBoundingClientRect();
+                emitAnnotationRef.current(nextRange, {
+                  left: box.left + Math.min(260, box.width / 2),
+                  top: box.top + 80,
+                  width: 120,
+                  height: 28,
+                });
+              }
             }
           },
         );
@@ -326,8 +467,16 @@ export function UniverSheetViewer({
             const sheetId = params.activeSheet?.getSheetId?.();
             const found = model.sheets.find((s) => s.id === sheetId);
             if (found) {
+              activeSheetRef.current = found;
               setSheetIndexRef.current(found.index);
-              setSelection({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
+              setSelection(
+                readActiveSheetSelection() ?? {
+                  startRow: 0,
+                  startCol: 0,
+                  endRow: 0,
+                  endCol: 0,
+                },
+              );
             }
           },
         );
@@ -336,6 +485,7 @@ export function UniverSheetViewer({
           setActiveSheet: (sheetId: string) => {
             const targetSheet = workbook.getSheetBySheetId(sheetId);
             if (targetSheet) workbook.setActiveSheet(targetSheet);
+            return readActiveSheetSelection();
           },
           setZoom: (ratio: number) => {
             applyZoomSafe(ratio);
@@ -358,8 +508,11 @@ export function UniverSheetViewer({
           dispose: () => {
             isSteady = false;
             lifecycleSub?.dispose?.();
+            beforeCommandSub?.dispose?.();
             editGuardSub?.dispose?.();
-            selectionSub?.dispose?.();
+            beforeUndoSub?.dispose?.();
+            beforeRedoSub?.dispose?.();
+            commandExecSub?.dispose?.();
             sheetSub?.dispose?.();
             univer.dispose();
           },
@@ -449,10 +602,13 @@ export function UniverSheetViewer({
       (s) => s.index === targetIndex && !s.hidden,
     );
     if (!target || target.index === activeSheet.index) return;
+    activeSheetRef.current = target;
     setSheetIndex(target.index);
-    setSelection({ startRow: 0, startCol: 0, endRow: 0, endCol: 0 });
     setError("");
-    univerApiRef.current?.setActiveSheet(target.id);
+    const restored = univerApiRef.current?.setActiveSheet(target.id);
+    setSelection(
+      restored ?? { startRow: 0, startCol: 0, endRow: 0, endCol: 0 },
+    );
   };
 
   const copyFormulaValue = () => {
@@ -548,6 +704,7 @@ export function UniverSheetViewer({
         <div
           ref={hostRef}
           data-testid="univer-sheet-host"
+          data-univer-sheet=""
           aria-label={`${name} · ${activeSheet.name}`}
           className="openfox-univer-host relative min-h-0 flex-1 overflow-hidden bg-white"
         />

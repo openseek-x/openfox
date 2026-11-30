@@ -13,6 +13,12 @@ import {
   buildWorkbookFromDelimitedText,
   extractSpreadsheetThumbnailRows,
 } from "./sheet/workbookAdapter";
+import { isBlockedReadOnlyUniverCommand } from "./sheet/UniverSheetViewer";
+import {
+  findDocxUnitElement,
+  resolveDocxSelectionAnchor,
+  type OfficeTextUnit,
+} from "./word/docxSelection";
 
 vi.mock("docx-preview", () => ({
   renderAsync: vi.fn(async (_buf: ArrayBuffer, container: HTMLElement) => {
@@ -424,5 +430,251 @@ describe("OPE-29 · 侧边栏电子表格、Word 与对话卡片全链路", () =
     // 切换到「备注」工作表
     await userEvent.click(within(aside).getByRole("tab", { name: "备注" }));
     expect(await within(aside).findByText("第二张工作表")).toBeInTheDocument();
+  });
+
+  it("Run 产物文件头展示「会话产物 / 文件名」来源面包屑", async () => {
+    const csvArtifact = makeArtifact("a-run-bc", "cells.csv", "text/csv");
+    renderSettings(
+      "/o/o1/chat/c1?artifact=a-run-bc",
+      chatBase((call: Call) => {
+        if (call.path === `${ORG}/conversations/c1`)
+          return json(200, summary("c1"));
+        if (call.path === `${ORG}/conversations`)
+          return json(200, {
+            conversations: [summary("c1")],
+            next_cursor: null,
+          });
+        if (call.path === `${ORG}/conversations/c1/messages`)
+          return json(200, { messages: [], next_cursor: 0 });
+        if (call.path === `${ORG}/conversations/c1/artifacts`)
+          return json(200, { artifacts: [csvArtifact] });
+        if (call.path === `${ORG}/runs/r1/artifacts/a-run-bc`)
+          return new Response("key,value\nA,17\n");
+        return undefined;
+      }),
+    );
+
+    const aside = await screen.findByRole("complementary", {
+      name: "会话产物",
+    });
+    const nav = await within(aside).findByRole("navigation", {
+      name: "Breadcrumb",
+    });
+    expect(nav.textContent?.replace(/\s+/g, "")).toBe("会话产物/cells.csv");
+  });
+
+  it("已发消息中的 MP4 视频附件点击后在侧边栏渲染播放器而非空白文本视图", async () => {
+    const videoAttachment: Attachment = {
+      id: "att-mp4",
+      owner_kind: "CONVERSATION",
+      conversation_id: "c1",
+      message_id: "m1",
+      name: "movie.mp4",
+      content_type: "video/mp4",
+      size_bytes: 4096,
+      uploader_kind: "USER",
+      uploaded_by: "u1",
+      uploader_name: "林",
+      created_at: "2026-11-30T08:00:00Z",
+      previewable: true,
+      preview_kind: "video",
+      can_delete: false,
+    };
+
+    renderSettings(
+      "/o/o1/chat/c1",
+      chatBase((call: Call) => {
+        if (call.path === `${ORG}/conversations/c1`)
+          return json(200, summary("c1"));
+        if (call.path === `${ORG}/conversations`)
+          return json(200, {
+            conversations: [summary("c1")],
+            next_cursor: null,
+          });
+        if (call.path === `${ORG}/conversations/c1/artifacts`)
+          return json(200, { artifacts: [] });
+        if (call.path === `${ORG}/conversations/c1/messages`)
+          return json(200, {
+            messages: [
+              message(1, {
+                body: "请查看视频附件",
+                attachments: [videoAttachment],
+              }),
+            ],
+            next_cursor: 0,
+          });
+        return undefined;
+      }),
+    );
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "打开 movie.mp4" }),
+    );
+    const aside = await screen.findByRole("complementary", {
+      name: "会话产物",
+    });
+    const video = await within(aside).findByLabelText("视频：movie.mp4");
+    expect(video.tagName).toBe("VIDEO");
+    expect(video.getAttribute("src")).toContain("/attachments/att-mp4");
+  });
+});
+
+describe("OPE-29 · 只读电子表格拦截与 Word 重复文本精确定位", () => {
+  it("只读拦截器阻止 Delete/清空/剪切/粘贴/编辑，同时放行选区、导航与复制", () => {
+    expect(
+      isBlockedReadOnlyUniverCommand("sheet.command.clear-selection-content"),
+    ).toBe(true);
+    expect(
+      isBlockedReadOnlyUniverCommand("sheet.command.clear-selection-all"),
+    ).toBe(true);
+    expect(
+      isBlockedReadOnlyUniverCommand("sheet.mutation.set-range-values"),
+    ).toBe(true);
+    expect(isBlockedReadOnlyUniverCommand("univer.command.cut")).toBe(true);
+    expect(isBlockedReadOnlyUniverCommand("univer.command.paste")).toBe(true);
+    expect(
+      isBlockedReadOnlyUniverCommand("sheet.operation.set-cell-edit-visible", {
+        visible: true,
+      }),
+    ).toBe(true);
+
+    expect(isBlockedReadOnlyUniverCommand("sheet.command.copy")).toBe(false);
+    expect(isBlockedReadOnlyUniverCommand("univer.command.copy")).toBe(false);
+    expect(
+      isBlockedReadOnlyUniverCommand("sheet.operation.set-selections"),
+    ).toBe(false);
+    expect(isBlockedReadOnlyUniverCommand("sheet.command.move-selection")).toBe(
+      false,
+    );
+    expect(
+      isBlockedReadOnlyUniverCommand("sheet.command.set-worksheet-activate"),
+    ).toBe(false);
+    expect(
+      isBlockedReadOnlyUniverCommand("sheet.operation.set-cell-edit-visible", {
+        visible: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("两页 Word 存在多处完全相同的「重复文本」时，按 DOM 正文精确命中对应源单元并忽略重复页眉", () => {
+    const units: OfficeTextUnit[] = [
+      {
+        id: "s1.n17",
+        section: "Document",
+        label: "P3 · 1",
+        text: "前半段 ",
+        type: "text",
+        editable: true,
+        source: { part: "word/document.xml", paragraph: 2, offset: 0 },
+      },
+      {
+        id: "s1.n21",
+        section: "Document",
+        label: "P3 · 2",
+        text: "重复文本",
+        type: "text",
+        editable: true,
+        source: { part: "word/document.xml", paragraph: 2, offset: 4 },
+      },
+      {
+        id: "s1.n23",
+        section: "Document",
+        label: "P3 · 3",
+        text: " 后半段",
+        type: "text",
+        editable: true,
+        source: { part: "word/document.xml", paragraph: 2, offset: 8 },
+      },
+      {
+        id: "s1.n93",
+        section: "Document",
+        label: "P10 · 1",
+        text: "重复文本",
+        type: "text",
+        editable: true,
+        source: { part: "word/document.xml", paragraph: 9, offset: 0 },
+      },
+      {
+        id: "s1.n113",
+        section: "Document",
+        label: "P14 · 1",
+        text: "第二页 · 独立分页",
+        type: "text",
+        editable: true,
+        source: { part: "word/document.xml", paragraph: 13, offset: 0 },
+      },
+      {
+        id: "s1.n116",
+        section: "Document",
+        label: "P15 · 1",
+        text: "重复文本",
+        type: "text",
+        editable: true,
+        source: { part: "word/document.xml", paragraph: 14, offset: 0 },
+      },
+    ];
+
+    const root = document.createElement("div");
+    root.innerHTML = `
+      <div class="openfox-docx-wrapper">
+        <section class="openfox-docx">
+          <header><p><span>页眉 重复文本</span></p></header>
+          <article>
+            <p><span>前半段 </span><span data-id="p1-dup">重复文本</span><span> 后半段</span></p>
+            <table><tr><td><p><span data-id="tbl-dup">重复文本</span></p></td></tr></table>
+          </article>
+        </section>
+        <section class="openfox-docx">
+          <header><p><span>页眉 重复文本</span></p></header>
+          <article>
+            <p><span>第二页 · 独立分页</span></p>
+            <p><span data-id="p2-dup">重复文本</span></p>
+          </article>
+        </section>
+      </div>
+    `;
+
+    const p2Text = root.querySelector('[data-id="p2-dup"]')!.firstChild as Text;
+    const rangeP2 = document.createRange();
+    rangeP2.setStart(p2Text, 0);
+    rangeP2.setEnd(p2Text, p2Text.data.length);
+    expect(resolveDocxSelectionAnchor(root, rangeP2, units)).toEqual({
+      kind: "ok",
+      anchor: {
+        kind: "office",
+        target: "s1.n116",
+        start: 0,
+        end: 12,
+        quote: "重复文本",
+      },
+    });
+
+    const tblText = root.querySelector('[data-id="tbl-dup"]')!
+      .firstChild as Text;
+    const rangeTbl = document.createRange();
+    rangeTbl.setStart(tblText, 0);
+    rangeTbl.setEnd(tblText, 2);
+    expect(resolveDocxSelectionAnchor(root, rangeTbl, units)).toEqual({
+      kind: "ok",
+      anchor: {
+        kind: "office",
+        target: "s1.n93",
+        start: 0,
+        end: 6,
+        quote: "重复",
+      },
+    });
+
+    const headerText = root.querySelector("header span")!.firstChild as Text;
+    const rangeHeader = document.createRange();
+    rangeHeader.setStart(headerText, 0);
+    rangeHeader.setEnd(headerText, 2);
+    expect(resolveDocxSelectionAnchor(root, rangeHeader, units)).toEqual({
+      kind: "unmapped",
+    });
+
+    expect(
+      findDocxUnitElement(root, units, "s1.n116")?.getAttribute("data-id"),
+    ).toBe("p2-dup");
   });
 });

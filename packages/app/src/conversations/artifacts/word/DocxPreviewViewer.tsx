@@ -6,10 +6,13 @@ import type {
 } from "@openfox/api";
 import { useT } from "@openfox/i18n";
 import { Skeleton } from "@openfox/ui";
-import { textAnchor } from "../anchors";
 import { PreviewNavigation, PreviewZoom } from "../PreviewNavigation";
 import type { SelectionRect } from "../selection";
 import { useViewState } from "../viewState";
+import {
+  findDocxUnitElement,
+  resolveDocxSelectionAnchor,
+} from "./docxSelection";
 
 /**
  * 基于 docx-preview（Apache 2.0）的 Word (.docx) 连续分页预览器：
@@ -50,14 +53,10 @@ export function DocxPreviewViewer({
   const failureRef = useRef(onFailure);
   failureRef.current = onFailure;
 
-  const editableUnits = useMemo(
-    () =>
-      (view?.units ?? []).filter((u) => u.editable && u.text.trim().length > 0),
-    [view],
-  );
+  const units = useMemo(() => view?.units ?? [], [view]);
   const unitsById = useMemo(
-    () => new Map((view?.units ?? []).map((u) => [u.id, u])),
-    [view],
+    () => new Map(units.map((u) => [u.id, u])),
+    [units],
   );
 
   // 监测滚动容器宽度，用于「适应宽度」缩放计算
@@ -162,10 +161,24 @@ export function DocxPreviewViewer({
     return () => observer.disconnect();
   }, [ready, pageCount]);
 
-  // 批注定位：滚动到匹配文本所在段落
+  // 批注定位：优先按源单元 ID 精准滚动到对应段落，避免同文重复时误跳第一页
   useEffect(() => {
     if (!ready || !located || !bodyHostRef.current) return;
     if (located.kind === "office") {
+      if (located.target) {
+        const matchedEl = findDocxUnitElement(
+          bodyHostRef.current,
+          units,
+          located.target,
+        );
+        if (matchedEl) {
+          matchedEl.scrollIntoView?.({
+            behavior: "smooth",
+            block: "center",
+          });
+          return;
+        }
+      }
       const targetText =
         located.quote || unitsById.get(located.target ?? "")?.text || "";
       if (!targetText) return;
@@ -184,14 +197,14 @@ export function DocxPreviewViewer({
         }
       }
     }
-  }, [located, ready, unitsById]);
+  }, [located, ready, units, unitsById]);
 
   const scale =
     zoom === "fit"
       ? Math.min(1, Math.max(0.4, availableWidth / pageWidth))
       : zoom;
 
-  // 批注模式下捕获文字选区，并映射到后端 OfficeView 的可编辑文字单元
+  // 批注模式下捕获文字选区，按正文 DOM 精确位置映射回后端 OfficeView 源单元
   const handleMouseUp = () => {
     if (!editable || !ready || !onSelect || !bodyHostRef.current) return;
     const selection = window.getSelection();
@@ -199,34 +212,29 @@ export function DocxPreviewViewer({
       return;
     const range = selection.getRangeAt(0);
     if (!bodyHostRef.current.contains(range.commonAncestorContainer)) return;
-    const selectedText = range.toString();
-    if (!selectedText.trim()) return;
+    if (!range.toString().trim()) return;
 
-    const exact = editableUnits.find((unit) => unit.text === selectedText);
-    const containing =
-      exact ?? editableUnits.find((unit) => unit.text.includes(selectedText));
-    if (!containing) {
+    const resolved = resolveDocxSelectionAnchor(
+      bodyHostRef.current,
+      range,
+      units,
+    );
+    if (resolved.kind === "unmapped") {
       setError(t("artifacts.review.officeSelectionUnmapped"));
       return;
     }
-    const start = containing.text.indexOf(selectedText);
-    const end = start + selectedText.length;
-    const anchor = textAnchor(containing.text, start, end);
-    if (!anchor) {
+    if (resolved.kind === "limit") {
       setError(t("artifacts.review.selectionLimit"));
       return;
     }
     setError("");
     const rect = range.getBoundingClientRect();
-    onSelect(
-      { ...anchor, kind: "office", target: containing.id },
-      {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        height: rect.height,
-      },
-    );
+    onSelect(resolved.anchor, {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    });
   };
 
   return (

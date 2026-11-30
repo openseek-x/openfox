@@ -4,6 +4,7 @@ import { previewCapabilities } from "./previewProtocol";
 import { useViewState, usePreviewScroll } from "./viewState";
 import { ArtifactReview } from "./ArtifactReview";
 import {
+  FileBreadcrumb,
   PreviewNavigationTarget,
   PreviewZoomTarget,
   useWorkspaceToolbarTarget,
@@ -139,6 +140,17 @@ export function ArtifactPreview({
     text,
   ]);
 
+  const breadcrumbSegments = useMemo(() => {
+    const parts = artifact.name
+      .split(/[\\/]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return [
+      t("artifacts.preview.sourceArtifact"),
+      ...(parts.length > 0 ? parts : [artifact.name]),
+    ];
+  }, [artifact.name, t]);
+
   const toolbarTarget = useWorkspaceToolbarTarget();
   const toolbarControls = (
     <>
@@ -211,7 +223,7 @@ export function ArtifactPreview({
           {kind === "video" && (
             <Icon name="play" size={15} className="shrink-0" />
           )}
-          <span className="truncate">{artifact.name}</span>
+          <FileBreadcrumb segments={breadcrumbSegments} />
         </div>
       )}
       {!gone && (
@@ -318,15 +330,37 @@ export function ArtifactPreview({
           className="flex min-h-0 min-w-0 flex-1 flex-col"
         >
           {toolbarTarget ? (
-            createPortal(
+            <>
+              {createPortal(
+                <div
+                  aria-label={t("artifacts.preview.toolbar")}
+                  className="flex shrink-0 items-center gap-1"
+                >
+                  {toolbarControls}
+                </div>,
+                toolbarTarget,
+              )}
               <div
-                aria-label={t("artifacts.preview.toolbar")}
-                className="flex shrink-0 items-center gap-1"
+                data-testid="artifact-source-header"
+                className="flex h-9 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-line-subtle bg-surface-card px-3"
               >
-                {toolbarControls}
-              </div>,
-              toolbarTarget,
-            )
+                <div className="flex min-w-0 items-center gap-2">
+                  {kind === "video" && (
+                    <Icon
+                      name="play"
+                      size={14}
+                      className="shrink-0 text-fg-muted"
+                    />
+                  )}
+                  <FileBreadcrumb segments={breadcrumbSegments} />
+                  <span className="shrink-0 rounded-full border border-line-subtle bg-surface-muted px-2 py-0.5 font-mono text-[11px] text-fg-muted">
+                    {versionMode === "current"
+                      ? t("artifacts.version.current")
+                      : `v${artifact.content_revision}`}
+                  </span>
+                </div>
+              </div>
+            </>
           ) : (
             <div
               aria-label={t("artifacts.preview.toolbar")}

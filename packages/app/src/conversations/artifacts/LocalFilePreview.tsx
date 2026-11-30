@@ -18,15 +18,18 @@ import {
   ARTIFACT_IMAGE_MAX_BYTES,
   ARTIFACT_LARGE_TEXT_BYTES,
   ARTIFACT_TEXT_MAX_BYTES,
+  ARTIFACT_VIDEO_MAX_BYTES,
   localFilePreviewKind,
 } from "./model";
 import {
+  FileBreadcrumb,
   PreviewNavigationTarget,
   PreviewZoomTarget,
 } from "./PreviewNavigation";
 import { UniverSheetViewer } from "./sheet/UniverSheetViewer";
 import { SpreadsheetReview } from "./sheet/SpreadsheetReview";
 import { buildWorkbookFromDelimitedText } from "./sheet/workbookAdapter";
+import { VideoPlayer } from "./VideoPreview";
 import { VisualReview } from "./VisualReview";
 import { LegacyDocViewer } from "./word/LegacyDocViewer";
 import type { DraftLocalFile } from "./localFiles";
@@ -36,40 +39,6 @@ const DocxPreviewViewer = lazy(() =>
     default: m.DocxPreviewViewer,
   })),
 );
-
-function renderBreadcrumb(segments: string[]) {
-  return (
-    <nav
-      aria-label="Breadcrumb"
-      className="flex min-w-0 items-center gap-1 overflow-hidden rounded-full bg-surface-muted/70 px-3 py-1 text-caption"
-    >
-      {segments.map((segment, index) => {
-        const isLast = index === segments.length - 1;
-        return (
-          <span
-            key={`${segment}-${index}`}
-            className="flex min-w-0 items-center gap-1"
-          >
-            {index > 0 && (
-              <span aria-hidden="true" className="shrink-0 text-fg-subtle">
-                /
-              </span>
-            )}
-            <span
-              className={
-                isLast
-                  ? "truncate font-medium text-fg-default"
-                  : "truncate text-fg-muted"
-              }
-            >
-              {segment}
-            </span>
-          </span>
-        );
-      })}
-    </nav>
-  );
-}
 
 /**
  * 对话附件（att:<id>）与本地待发送草稿文件（draft:<id>）的统一侧边栏只读预览视图。
@@ -99,7 +68,9 @@ export function LocalFilePreview({
     kind === "code";
   const maxBytes = isTextLike
     ? ARTIFACT_TEXT_MAX_BYTES
-    : ARTIFACT_IMAGE_MAX_BYTES;
+    : kind === "video"
+      ? ARTIFACT_VIDEO_MAX_BYTES
+      : ARTIFACT_IMAGE_MAX_BYTES;
   const tooLarge = kind !== "binary" && sizeBytes > maxBytes;
 
   const [source, setSource] = useState(false);
@@ -132,7 +103,12 @@ export function LocalFilePreview({
       orgId,
       attachment ? `att:${attachment.id}` : `draft:${draftFile?.id ?? ""}`,
     ],
-    enabled: Boolean(name) && !tooLarge && kind !== "binary" && kind !== "doc",
+    enabled:
+      Boolean(name) &&
+      !tooLarge &&
+      kind !== "binary" &&
+      kind !== "doc" &&
+      kind !== "video",
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
@@ -206,7 +182,7 @@ export function LocalFilePreview({
             className="flex h-[52px] min-w-0 shrink-0 items-center gap-2 border-b border-line-default px-3"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              {renderBreadcrumb(breadcrumbSegments)}
+              <FileBreadcrumb segments={breadcrumbSegments} />
               <div ref={setNavigation} className="shrink-0 empty:hidden" />
               {canSwitchSource && (
                 <div
@@ -337,6 +313,14 @@ export function LocalFilePreview({
                     : undefined
                 }
               />
+            ) : kind === "video" ? (
+              downloadUrl ? (
+                <VideoPlayer src={downloadUrl} name={name} />
+              ) : (
+                <div aria-busy="true" className="flex flex-col gap-2 p-4">
+                  <Skeleton className="h-48 w-full" />
+                </div>
+              )
             ) : contentQuery.isError ? (
               <LoadFailed onReload={() => void contentQuery.refetch()} />
             ) : !contentQuery.data ? (

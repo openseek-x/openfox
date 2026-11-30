@@ -41,3 +41,18 @@
 - 后端：`go test ./cmd/... ./internal/...`、`go test ./tests/integration/stage10d/...`、`go vet ./cmd/... ./internal/... ./tests/...`、`make check-contracts`、`node tests/contracts/check-api.mjs`（778 条路由 / 776 项操作）全部通过。
 - 前端：`pnpm lint`（含 `eslint-plugin-react-hooks` + 全工作区 `typecheck`）、`pnpm test`（248 个测试文件 / 2,439 条用例）、`pnpm --filter @openfox/desktop test`（128 条用例）、`pnpm build` 全部通过。
 - 真实浏览器验证：在独立本地服务中使用真实 Chromium（Playwright）验证了新对话草稿 CSV（`AccessKey (1).csv`）缩略图卡片点击直开、Univer Sheets 真实 Canvas 2D 网格与 `A1`/`fx`/`CSV import`/缩放联动、多 Sheet `.xlsx` 公式栏与工作表切换、`.docx` `docx-preview` 连续分页渲染、以及 `.doc` 降级提示，并完成截图留证（0 pageerror）。
+
+## 四、Round 2 QA 复测修复（针对 PR #40 `99e9521` 黑盒 8 项失败）
+1. **OPE29-01 / 06 / 07 / 08（电子表格选区、公式栏首开、范围批注与 TSV 批注）**：
+   - `UniverSheetViewer.tsx` 改为直接监听初始化即就绪的 `CommandExecuted`（`sheet.operation.set-selections`），实时同步坐标框与 `fx` 公式栏，并在指针点选/拖选结束（`SelectionMoveType.MOVE_END === 2`）触发批注气泡；`officeView.units` 改为全工作簿 `${sheet}:${row}:${col}` 索引；切表时恢复目标表在 Univer 内的当前选区。
+   - `SpreadsheetReview.tsx` 将 `onFailure` 改为 ref 引用，修复点击「提出修改要求」时因回调引用变化导致整个 Univer 工作簿卸载重挂载的问题。
+2. **OPE29-02（只读表格按 Delete 清空单元格）**：
+   - `UniverSheetViewer.tsx` 新增 `isBlockedReadOnlyUniverCommand` 并在 `BeforeCommandExecute` / `BeforeUndo` / `BeforeRedo` 全面拦截清除、设值、剪切、粘贴、删除、编辑与 `sheet.mutation.*` / `sheet.confirm.*`，仅放行选区、导航、切表、滚动、缩放与复制。
+3. **OPE29-03（Word 多页重复文本批注锚点错位）**：
+   - 新增 `packages/app/src/conversations/artifacts/word/docxSelection.ts`，遍历 `section.openfox-docx > article`（排除重复页眉/页脚）将 `OfficeView.units` 顺序对齐到正文 DOM 字符区间，依据 `Range` 精确命中对应源单元与字节区间，同时修复批注「定位到原文」滚动位置。
+4. **OPE29-05（Run 文件头缺来源路径面包屑）**：
+   - 在 `PreviewNavigation.tsx` 抽取共用 `FileBreadcrumb`，`ArtifactPreview.tsx` 为 Run 产物展示 `会话产物 / <文件名>` 来源路径面包屑（宽侧栏保留单行 Studio 顶栏不变）。
+5. **OPE29-13（已发视频附件空白无播放器）**：
+   - `LocalFilePreview.tsx` 补齐 `kind === "video"` 分支（使用 `ARTIFACT_VIDEO_MAX_BYTES` 上限、跳过整包拉取并直接挂载 `VideoPlayer`）；`ArtifactPanel.tsx` 同步为视频附件/草稿标签展示播放图标。
+6. **自动化回归**：
+   - 扩充 `sidebarOfficePreview.test.tsx`，新增真实 Chromium Playwright 套件 `tests/frontend/e2e/artifact-sidebar-office.spec.ts` 覆盖上述 8 项场景并更新 `artifact-annotation-mode.spec.ts`。

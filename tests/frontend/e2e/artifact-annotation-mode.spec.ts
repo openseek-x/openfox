@@ -51,11 +51,14 @@ for (const [name, mime, text, selector] of [
     );
     if (selector === "iframe")
       await content.contentFrame().locator("h1").waitFor();
-    const before = await content.screenshot();
-    const bounds = await content.boundingBox();
     if (selector === "[data-univer-sheet]") {
+      await expect(content.locator("canvas:visible").first()).toBeVisible({
+        timeout: 15000,
+      });
+      await page.waitForTimeout(500);
       const box = (await content.boundingBox())!;
       await page.mouse.click(box.x + 120, box.y + 80);
+      await page.waitForTimeout(150);
     } else if (selector !== "iframe")
       await content.evaluate((el) => {
         const range = document.createRange();
@@ -68,6 +71,8 @@ for (const [name, mime, text, selector] of [
       page.getByRole("textbox", { name: "针对选区的修改意见" }),
     ).toHaveCount(0);
     await page.evaluate(() => getSelection()?.removeAllRanges());
+    const before = await content.screenshot();
+    const bounds = await content.boundingBox();
     await toggle.click();
     await expect(content).toHaveAttribute("data-test-instance", "same");
     expect(await content.boundingBox()).toEqual(bounds);

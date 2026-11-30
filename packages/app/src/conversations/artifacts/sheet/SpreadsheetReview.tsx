@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   ArtifactAnnotation,
   ArtifactReviewAnchor,
@@ -40,6 +40,8 @@ export function SpreadsheetReview({
   const t = useT();
   const [model, setModel] = useState<ParsedWorkbookModel | null>(null);
   const [failed, setFailed] = useState(false);
+  const onFailureRef = useRef(onFailure);
+  onFailureRef.current = onFailure;
 
   useEffect(() => {
     let cancelled = false;
@@ -55,12 +57,12 @@ export function SpreadsheetReview({
       .catch(() => {
         if (cancelled) return;
         setFailed(true);
-        onFailure?.();
+        onFailureRef.current?.();
       });
     return () => {
       cancelled = true;
     };
-  }, [blob, name, view, onFailure]);
+  }, [blob, name, view]);
 
   if (failed) {
     return (

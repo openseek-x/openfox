@@ -41,7 +41,11 @@ import {
   useDraftLocalFile,
   useRegisteredAttachment,
 } from "./localFiles";
-import { artifactExpired, artifactPreviewKind } from "./model";
+import {
+  artifactExpired,
+  artifactPreviewKind,
+  localFilePreviewKind,
+} from "./model";
 import { WorkspaceToolbarTarget } from "./PreviewNavigation";
 import {
   currentTabKey,
@@ -328,7 +332,18 @@ function ArtifactPanelContent({
                       ? "layers"
                       : id === NEW_PANEL
                         ? "plus"
-                        : artifact && artifactPreviewKind(artifact) === "video"
+                        : (artifact &&
+                              artifactPreviewKind(artifact) === "video") ||
+                            (att &&
+                              localFilePreviewKind(
+                                att.name,
+                                att.content_type,
+                              ) === "video") ||
+                            (draft &&
+                              localFilePreviewKind(
+                                draft.file.name,
+                                draft.file.type,
+                              ) === "video")
                           ? "play"
                           : (fileVisual?.icon ?? "file-text");
               return (

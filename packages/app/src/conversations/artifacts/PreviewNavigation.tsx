@@ -64,3 +64,38 @@ export function PreviewZoom({
 export const WorkspaceToolbarTarget = createContext<HTMLElement | null>(null);
 export const useWorkspaceToolbarTarget = () =>
   useContext(WorkspaceToolbarTarget);
+
+/** 统一的文件来源路径面包屑（用于 Run 产物、对话附件与本地待发送文件头）。 */
+export function FileBreadcrumb({ segments }: { segments: readonly string[] }) {
+  return (
+    <nav
+      aria-label="Breadcrumb"
+      className="flex min-w-0 items-center gap-1 overflow-hidden rounded-full bg-surface-muted/70 px-3 py-1 text-caption"
+    >
+      {segments.map((segment, index) => {
+        const isLast = index === segments.length - 1;
+        return (
+          <span
+            key={`${segment}-${index}`}
+            className="flex min-w-0 items-center gap-1"
+          >
+            {index > 0 && (
+              <span aria-hidden="true" className="shrink-0 text-fg-subtle">
+                /
+              </span>
+            )}
+            <span
+              className={
+                isLast
+                  ? "truncate font-medium text-fg-default"
+                  : "truncate text-fg-muted"
+              }
+            >
+              {segment}
+            </span>
+          </span>
+        );
+      })}
+    </nav>
+  );
+}
