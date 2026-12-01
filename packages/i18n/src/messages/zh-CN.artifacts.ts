@@ -243,12 +243,15 @@ export const artifactsZh = {
     officeSelectionUnmapped:
       "这段选区暂不能精确定位，请缩小文字选区或使用区域批注。",
     officeSelectText: "选择文字",
+    wordKeyboardHint: "上下方向键选择原文，Enter 添加批注。",
+    sheetDrawingsFailed: "工作表中的图表和图片未能加载",
     sheetCells: "选择单元格",
     sheetTabs: "工作表",
     officeSelectObject: "选择对象",
     officeSelectionHint:
       "按原文件中的位置选择要修改的文字。页面框选用于区域反馈，不会直接改写文件。",
-    annotate: "批注",
+    annotate: "提出修改要求",
+    formulaBar: "单元格内容与公式栏",
     officePreviewFailed: "无法加载 Office 版式预览，请重试或下载原文件。",
     cancel: "取消批注",
     selectionUnmapped:
@@ -357,5 +360,11 @@ export const artifactsZh = {
     videoUnavailable: "当前环境无法播放这个视频，请下载后用本地播放器查看。",
     download: "下载",
     meta: "{type} · {size} · {time}",
+    legacyDocHint:
+      "当前服务未启用旧版 Word (.doc) 在线转换，请下载后本地查看，或转换为 .docx 后上传预览。",
+    sourceArtifact: "会话产物",
+    sourceAttachment: "对话附件",
+    sourceDraft: "本地文件",
+    openInSidebar: "在侧边栏预览 {name}",
   },
 };

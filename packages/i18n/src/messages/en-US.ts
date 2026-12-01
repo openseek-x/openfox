@@ -701,8 +701,6 @@ export const enUS: Messages = {
       createRelated: "Create related task",
       linkExisting: "Link existing task",
       markDuplicate: "Mark as duplicate",
-      collapseProperties: "Collapse properties sidebar",
-      expandProperties: "Expand properties sidebar",
       copyBranch: "Copy git branch name",
       copyPrompt: "Copy as prompt",
       copyPromptPlain: "Markdown only (no comments)",

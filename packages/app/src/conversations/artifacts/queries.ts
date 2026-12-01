@@ -40,8 +40,12 @@ export function useArtifactContent(
     queryFn: async ({
       signal,
     }): Promise<{ blob: Blob | null; text: string; office?: OfficeView }> => {
-      const image = kind === "image" || kind === "pdf";
+      const binaryPreview =
+        kind === "image" || kind === "pdf" || kind === "xls";
       if (!artifact?.run_id) throw new Error("Artifact run is missing");
+      if (kind === "doc") {
+        return { blob: null, text: "" };
+      }
       if (kind === "office") {
         const office = await api.artifactReviews.office(
           orgId,
@@ -51,20 +55,13 @@ export function useArtifactContent(
         );
         if (office.sha256 !== artifact.sha256)
           throw new Error("Office content mismatch");
-        const blob =
-          office.kind !== "xlsx"
-            ? await api.runs.artifactBlob(
-                orgId,
-                artifact.run_id,
-                artifact.id,
-                10 * 1024 * 1024,
-                signal,
-              )
-            : await (
-                office.spreadsheet
-                  ? api.artifactReviews.officeWorkbook
-                  : api.artifactReviews.officePreview
-              )(orgId, artifact.run_id, artifact.id, signal);
+        const blob = await api.runs.artifactBlob(
+          orgId,
+          artifact.run_id,
+          artifact.id,
+          10 * 1024 * 1024,
+          signal,
+        );
         return { blob, text: "", office };
       }
       const blob = await api.runs.artifactBlob(
@@ -74,7 +71,7 @@ export function useArtifactContent(
         artifactFetchLimit(kind),
         signal,
       );
-      if (image) return { blob, text: "" };
+      if (binaryPreview) return { blob, text: "" };
       return {
         blob: null,
         text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(

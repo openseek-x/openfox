@@ -17,7 +17,12 @@ import { useOrgRole } from "../../settings/common";
 import { ArtifactButtons } from "../artifacts/ArtifactButtons";
 import { useArtifactOpener } from "../artifacts/context";
 import { FileAttachmentCard, ModelErrorCard } from "./cards";
-import { elapsedMs, isDuplicateRunError } from "./format";
+import {
+  elapsedMs,
+  isDuplicateRunError,
+  isFailedRun,
+  resolveRunErrorDetail,
+} from "./format";
 import { ResultSummary, RetryOfNote } from "./ResultSummary";
 import {
   foldRunEvents,
@@ -151,11 +156,9 @@ export function RunTimelineView({
   const durationMs = turn.durationMs ?? run?.duration_ms ?? null;
   const steps = hasSteps(turn);
   const compact = ended && !expanded;
-  const failed =
-    ended && (finalState === "failed" || Boolean(run?.failure_code));
+  const failed = ended && isFailedRun(turn, run);
   const finalText = turn.finalText ?? (result?.output || null);
-  const errorDetail =
-    turn.error?.detail || turn.error?.text || result?.summary || null;
+  const errorDetail = resolveRunErrorDetail(turn, result, run);
 
   return (
     <RenderTextContext.Provider value={renderText ?? null}>

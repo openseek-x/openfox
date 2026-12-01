@@ -47,7 +47,7 @@ func TestExactUTF8Edits(t *testing.T) {
 }
 func TestCSVSpansAndEscaping(t *testing.T) {
 	text := "名称,说明,数量\r\n\"上,海\",\"多行\r\n\"\"引号\"\"\",\r\n\n北京,完成,2\n"
-	fields, err := CSVFields(text)
+	fields, err := delimitedFields(text, ',')
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestCSVSpansAndEscaping(t *testing.T) {
 		t.Fatal("wrong row accepted")
 	}
 	for _, bad := range []string{"a,\"unterminated", "a,b\"c", "\"a\"junk,b"} {
-		if _, err := CSVFields(bad); err == nil {
+		if _, err := delimitedFields(bad, ','); err == nil {
 			t.Fatalf("accepted %q", bad)
 		}
 	}
@@ -81,7 +81,7 @@ func TestCSVSpansAndEscaping(t *testing.T) {
 
 func TestCSVBOMIsPreservedOutsideTheFirstCell(t *testing.T) {
 	text := "\ufeff\"标题\",值\r\n甲,1"
-	rows, err := CSVFields(text)
+	rows, err := delimitedFields(text, ',')
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,6 +105,30 @@ func TestOverlappingDiscussionAllowsSingleReplacement(t *testing.T) {
 	}
 	got, err := Apply(text, "text/plain", input.Comments, Submission{SHA256: Digest(text), Edits: []Edit{{ThreadID: a.ThreadID, Expected: "abc", Replacement: "A"}}})
 	if err != nil || got != "Adef" {
+		t.Fatalf("%q %v", got, err)
+	}
+}
+
+func TestTSVCellBoundaries(t *testing.T) {
+	const mime = "text/tab-separated-values"
+	const source = "名\t值\r\n甲,乙\t\"多\n行\"\r\n"
+	start := strings.Index(source, "甲")
+	a := Anchor{Kind: "cell", Row: 1, Column: 0, Start: start, End: start + len("甲,乙"), Quote: "甲,乙"}
+	if err := ValidateAnchor(source, mime, a); err != nil {
+		t.Fatal(err)
+	}
+	wrong := a
+	wrong.Column = 1
+	if ValidateAnchor(source, mime, wrong) == nil {
+		t.Fatal("列坐标不匹配")
+	}
+	next := "新\t行\n" + source
+	r, err := ResolveAnchor(source, next, mime, a)
+	if err != nil || r.Anchor == nil || r.Anchor.Row != 2 || r.Anchor.Quote != a.Quote {
+		t.Fatalf("%+v %v", r, err)
+	}
+	got, err := Apply(source, mime, []Snapshot{{ThreadID: "a", Anchor: a}}, Submission{SHA256: Digest(source), Edits: []Edit{{ThreadID: "a", Expected: a.Quote, Replacement: "一\t二"}}})
+	if err != nil || got != strings.Replace(source, a.Quote, "\"一\t二\"", 1) {
 		t.Fatalf("%q %v", got, err)
 	}
 }

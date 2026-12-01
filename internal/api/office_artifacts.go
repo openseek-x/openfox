@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -32,6 +33,19 @@ func (h *Handler) officeArtifact(w http.ResponseWriter, r *http.Request) {
 		writeDeliveryError(w, r, err)
 		return
 	}
+	if office.LegacyMIME(a.MIMEType) {
+		if !strings.HasSuffix(r.URL.Path, "/office-preview") || (r.URL.Query().Get("format") != "" && r.URL.Query().Get("format") != "pdf") {
+			writeReviewError(w, r, artifactreview.ErrUnavailable)
+			return
+		}
+		raw, err := h.readStoredOfficeBytes(r.Context(), key, a.SizeBytes)
+		if err != nil || !office.OLE2Envelope(raw) {
+			writeReviewError(w, r, artifactreview.ErrUnavailable)
+			return
+		}
+		h.writeOfficePDFPreview(w, r, raw, office.LegacyKindForMIME(a.MIMEType))
+		return
+	}
 	if !office.MIME(a.MIMEType) {
 		writeReviewError(w, r, artifactreview.ErrUnavailable)
 		return
@@ -42,6 +56,37 @@ func (h *Handler) officeArtifact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeOfficePreview(w, r, raw, a.MIMEType, a.SHA256)
+}
+
+func (h *Handler) readStoredOfficeBytes(ctx context.Context, key string, expectedSize int64) ([]byte, error) {
+	if h.delivery.Storage == nil || expectedSize <= 0 || expectedSize > office.MaxBytes {
+		return nil, artifactreview.ErrUnavailable
+	}
+	reader, err := h.delivery.Storage.Open(ctx, key)
+	if err != nil {
+		return nil, artifactreview.ErrUnavailable
+	}
+	defer reader.Close()
+	raw, err := io.ReadAll(io.LimitReader(reader, office.MaxBytes+1))
+	if err != nil || int64(len(raw)) != expectedSize || len(raw) > office.MaxBytes {
+		return nil, artifactreview.ErrUnavailable
+	}
+	return raw, nil
+}
+
+func (h *Handler) writeOfficePDFPreview(w http.ResponseWriter, r *http.Request, raw []byte, kind string) {
+	// 转换有独立的 60 秒上限，仅放宽本响应的写期限。
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(75 * time.Second))
+	pdf, err := h.officePreview.PDF(r.Context(), raw, kind)
+	if err != nil {
+		writeError(w, r, http.StatusServiceUnavailable, "OFFICE_PREVIEW_UNAVAILABLE", "Office preview renderer is unavailable; retry or download the original file")
+		return
+	}
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Disposition", `inline; filename="preview.pdf"`)
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(pdf)
 }
 
 func (h *Handler) writeOfficePreview(w http.ResponseWriter, r *http.Request, raw, mimeType, sha string) {
@@ -67,18 +112,7 @@ func (h *Handler) writeOfficePreview(w http.ResponseWriter, r *http.Request, raw
 			_, _ = w.Write(data)
 			return
 		}
-		// 转换有独立的 60 秒上限，仅放宽本响应的写期限。
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(75 * time.Second))
-		pdf, err := h.officePreview.PDF(r.Context(), []byte(raw), p.View().Kind)
-		if err != nil {
-			writeError(w, r, http.StatusServiceUnavailable, "OFFICE_PREVIEW_UNAVAILABLE", "Office preview renderer is unavailable; retry or download the original file")
-			return
-		}
-		w.Header().Set("Content-Type", "application/pdf")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Disposition", `inline; filename="preview.pdf"`)
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(pdf)
+		h.writeOfficePDFPreview(w, r, []byte(raw), p.View().Kind)
 		return
 	}
 	if p.View().Kind == "xlsx" {

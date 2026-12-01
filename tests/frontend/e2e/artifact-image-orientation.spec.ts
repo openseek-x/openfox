@@ -65,7 +65,7 @@ test("image region uses the EXIF-oriented displayed image, including after zoom"
   });
   expect(colors[0]![0]).toBeGreaterThan(240);
   expect(colors[1]![2]).toBeGreaterThan(240);
-  await page.getByRole("button", { name: "批注", exact: true }).click();
+  await page.getByRole("button", { name: "提出修改要求", exact: true }).click();
   const b = (await img.boundingBox())!;
   await page.mouse.move(b.x + b.width * 0.1, b.y + b.height * 0.1);
   await page.mouse.down();

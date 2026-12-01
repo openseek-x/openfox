@@ -32,7 +32,7 @@ func NewPreview(origin string) *Preview {
 }
 
 func (p *Preview) PDF(ctx context.Context, raw []byte, kind string) ([]byte, error) {
-	if p == nil || p.endpoint == "" || len(raw) == 0 || len(raw) > MaxBytes || (kind != "docx" && kind != "xlsx" && kind != "pptx") {
+	if p == nil || p.endpoint == "" || len(raw) == 0 || len(raw) > MaxBytes || (kind != "docx" && kind != "xlsx" && kind != "pptx" && kind != "doc" && kind != "xls") {
 		return nil, ErrPreviewUnavailable
 	}
 	select {

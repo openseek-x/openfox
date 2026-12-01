@@ -14,7 +14,6 @@ import { useViewState, usePreviewScroll } from "./viewState";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ArtifactReviewAnchor, ArtifactReviewFile } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Button, cn } from "@openfox/ui";
 import { Link } from "react-router-dom";
 import { useApi } from "../../context";
 import { MarkdownView, TextView } from "../../preview/FileViews";
@@ -23,7 +22,7 @@ import {
   removeFileComment,
   useDraftFileContexts,
 } from "../drafts";
-import { reviewCSV, utf8Length } from "./anchors";
+import { utf8Length } from "./anchors";
 import { artifactPreviewKind, ARTIFACT_LARGE_TEXT_BYTES } from "./model";
 import { useArtifactContent } from "./queries";
 import { OfficeReview } from "./OfficeReview";
@@ -32,6 +31,10 @@ import { HtmlPreview } from "./HtmlPreview";
 import { ChatMarkdown } from "../ChatMarkdown";
 import { SelectionComment, type CommentSelection } from "./SelectionComment";
 import { domTextAnchor, type SelectionRect } from "./selection";
+import { UniverSheetViewer } from "./sheet/UniverSheetViewer";
+import { SpreadsheetReview } from "./sheet/SpreadsheetReview";
+import { buildWorkbookFromDelimitedText } from "./sheet/workbookAdapter";
+import { LegacyDocViewer } from "./word/LegacyDocViewer";
 const button =
   "rounded-md border border-line-default px-2 py-1 text-body-sm hover:bg-surface-hover disabled:opacity-50";
 
@@ -277,7 +280,6 @@ export function ArtifactReview({
       finish(true);
       return;
     }
-
     if (anchor.kind !== "text") {
       finish(false);
       return;
@@ -347,13 +349,16 @@ export function ArtifactReview({
     artifact.id,
     artifact.sha256,
   ]);
-  const csv = useMemo(() => {
+  const delimitedWorkbook = useMemo(() => {
     if (artifactPreviewKind(artifact) !== "table" || !data) return null;
-    try {
-      return reviewCSV(text);
-    } catch {
-      return null;
-    }
+    const isTsv =
+      artifact.mime_type.toLowerCase().includes("tab-separated-values") ||
+      artifact.name.toLowerCase().endsWith(".tsv");
+    return buildWorkbookFromDelimitedText(
+      text,
+      artifact.name,
+      isTsv ? "\t" : ",",
+    );
   }, [artifact, text, data]);
   const choose = (anchor: ArtifactReviewAnchor, rect: SelectionRect) => {
     if (!annotate || !capabilities.selection.includes(anchor.kind)) return;
@@ -412,6 +417,14 @@ export function ArtifactReview({
           onSelect={choose}
           located={located?.anchor ?? null}
           annotations={annotations}
+          loadWorkbook={(signal) =>
+            api.artifactReviews.officeWorkbook(
+              orgId,
+              artifact.run_id!,
+              artifact.id,
+              signal,
+            )
+          }
           loadFallback={(signal) =>
             api.artifactReviews.officePreview(
               orgId,
@@ -420,6 +433,29 @@ export function ArtifactReview({
               signal,
             )
           }
+        />
+      ) : kind === "doc" ? (
+        <LegacyDocViewer
+          name={artifact.name}
+          sizeBytes={artifact.size_bytes}
+          downloadUrl={downloadUrl}
+          loadPdfPreview={
+            artifact.run_id
+              ? (signal) =>
+                  api.artifactReviews.officePreview(
+                    orgId,
+                    artifact.run_id!,
+                    artifact.id,
+                    signal,
+                  )
+              : undefined
+          }
+        />
+      ) : kind === "xls" && data.blob ? (
+        <SpreadsheetReview
+          key={artifact.id}
+          blob={data.blob}
+          name={artifact.name}
         />
       ) : data.blob ? (
         <VisualReview
@@ -433,89 +469,21 @@ export function ArtifactReview({
           onSelect={choose}
         />
       ) : kind === "table" && !source && !large ? (
-        <>
-          {csv ? (
-            <div className="flex min-h-0 flex-1 flex-col">
-              <div
-                ref={cellsRef}
-                className={cn(
-                  "overflow-auto",
-                  embedded
-                    ? "min-h-0 flex-1"
-                    : "max-h-80 rounded-md border border-line-default",
-                )}
-              >
-                <table className="w-full border-collapse text-body-sm">
-                  <tbody>
-                    {csv.slice(page * 50, page * 50 + 50).map((row, r) => (
-                      <tr
-                        key={page * 50 + r}
-                        className="border-b border-line-subtle hover:bg-surface-hover/50"
-                      >
-                        <th
-                          className="border-r border-line-subtle bg-surface-muted/60 px-2 text-caption font-normal text-fg-muted"
-                          scope="row"
-                        >
-                          {page * 50 + r + 1}
-                        </th>
-                        {row.map((cell, c) => (
-                          <td
-                            key={c}
-                            className="border-r border-line-subtle last:border-r-0"
-                          >
-                            <button
-                              className="min-h-8 min-w-12 whitespace-pre-wrap px-2 py-1 text-left focus-visible:ring-2"
-                              aria-disabled={!annotate}
-                              tabIndex={annotate ? 0 : -1}
-                              data-cell={`${page * 50 + r}:${c}`}
-                              aria-label={t("artifacts.review.cell", {
-                                row: page * 50 + r + 1,
-                                column: c + 1,
-                              })}
-                              onClick={(e) =>
-                                choose(
-                                  cell.anchor,
-                                  e.currentTarget.getBoundingClientRect(),
-                                )
-                              }
-                            >
-                              {cell.value || "\u00a0"}
-                            </button>
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line-subtle bg-surface-card px-3 py-1.5 text-caption text-fg-muted">
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    size="28"
-                    variant="outline"
-                    disabled={page === 0}
-                    onClick={() => setPage((p) => p - 1)}
-                  >
-                    {t("artifacts.review.previous")}
-                  </Button>
-                  <span className="px-1.5 font-mono text-fg-secondary">
-                    {page + 1} / {Math.max(1, Math.ceil(csv.length / 50))}
-                  </span>
-                  <Button
-                    size="28"
-                    variant="outline"
-                    disabled={(page + 1) * 50 >= csv.length}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    {t("artifacts.review.next")}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <p role="alert">{t("artifacts.review.csvInvalid")}</p>
-          )}
-        </>
+        delimitedWorkbook ? (
+          <UniverSheetViewer
+            key={artifact.id}
+            model={delimitedWorkbook}
+            name={artifact.name}
+            editable={annotate}
+            onSelect={choose}
+            located={located?.anchor ?? null}
+            annotations={annotations}
+          />
+        ) : (
+          <p role="alert" className="p-4 text-body-sm text-danger">
+            {t("artifacts.review.csvInvalid")}
+          </p>
+        )
       ) : (
         <>
           {!embedded && (kind === "markdown" || kind === "html") && (
@@ -587,6 +555,7 @@ export function ArtifactReview({
           <SelectionComment
             key={JSON.stringify(selection)}
             selection={selection}
+            focusOnOpen={kind !== "table" && data?.office?.kind !== "xlsx"}
             draftKey={JSON.stringify([
               "file",
               conversationId,

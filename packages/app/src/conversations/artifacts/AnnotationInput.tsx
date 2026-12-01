@@ -12,6 +12,7 @@ export function AnnotationInput({
   closeLabel,
   submitLabel,
   error,
+  focusOnOpen = true,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -22,14 +23,16 @@ export function AnnotationInput({
   closeLabel: string;
   submitLabel: string;
   error?: string;
+  focusOnOpen?: boolean;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
+    if (!focusOnOpen) return;
     const frame = requestAnimationFrame(() =>
       input.current?.focus({ preventScroll: true }),
     );
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [focusOnOpen]);
   useLayoutEffect(() => {
     const field = input.current;
     if (!field) return;
