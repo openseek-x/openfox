@@ -559,3 +559,45 @@ test("OPE-30 窄屏与临界宽度：1024px 保持右侧栏常驻，640px 自动
   await expect(drawer).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
+
+test("280px 详情抽屉中的召唤菜单和会话标签可用", async ({ page }) => {
+  await page.setViewportSize({ width: 298, height: 800 });
+  await mockInboxApp(page);
+  await page.goto("/o/o1/inbox?task=OPEN-8");
+  const drawer = await waitForDrawerSettled(page, 298);
+  await expect(drawer).toHaveCSS("width", "280px");
+  const invoke = drawer.getByRole("button", { name: "召唤 Agent" });
+  const conversation = drawer
+    .getByRole("group", { name: "本任务会话" })
+    .getByRole("button", { name: /查看英伟达最新动态/ });
+  await expect(invoke).toBeInViewport({ ratio: 1 });
+  await expect(conversation).toBeInViewport({ ratio: 1 });
+  await expectNoRootOverflow(page);
+  await snap(page, "light-298-narrow-toolbar");
+
+  await drawer.getByRole("button", { name: "更多操作", exact: true }).click();
+  const actions = page.getByRole("menu", { name: "更多操作" });
+  await expect(actions).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeHidden();
+
+  // 在正文滚出标题后，吸顶工具栏的两个入口仍应完整可操作。
+  const title = drawer.getByRole("textbox", { name: "任务标题" });
+  await title.hover();
+  await page.mouse.wheel(0, 420);
+  await expect(title).not.toBeInViewport();
+  await expect(invoke).toBeInViewport({ ratio: 1 });
+  await expect(conversation).toBeInViewport({ ratio: 1 });
+  await invoke.click();
+  const menu = page.getByRole("menu", { name: "召唤 Agent" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(invoke).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(conversation).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(
+    /\/tasks\/OPEN-8\?view=chat&conversationId=conv-8/,
+  );
+});

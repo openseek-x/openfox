@@ -657,7 +657,6 @@ export const zhCN = {
       collapse: "收起",
       titlePlaceholder: "标题",
       descPlaceholder: "添加描述...",
-      acceptancePlaceholder: "添加验收要求（可选）",
       more: "更多属性",
       keepCreating: "继续创建",
       createdCount: "已创建 {count} 个",
