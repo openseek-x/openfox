@@ -65,8 +65,22 @@ func pinRemote(ctx context.Context, repo reposource.Repository) (string, error) 
 	if err != nil || len(ips) == 0 {
 		return "", ErrRepositoryUnavailable
 	}
+	return repositoryPin(ctx, u.Hostname(), u.Port(), repo.Authorization != nil && repo.Authorization.PrivateNetwork, ips)
+}
+
+func repositoryPin(ctx context.Context, host, port string, intranet bool, ips []net.IPAddr) (string, error) {
+	if len(ips) == 0 {
+		return "", ErrRepositoryUnavailable
+	}
+	if githubFakeDNS(host, port, ips) {
+		public, err := resolveGitHub(ctx)
+		if err != nil {
+			return "", err
+		}
+		ips = public
+	}
 	for _, ip := range ips {
-		if !repositoryIPAllowed(ip.IP, repo.Authorization != nil && repo.Authorization.PrivateNetwork) {
+		if !repositoryIPAllowed(ip.IP, intranet) {
 			return "", ErrPathOutsideAllowed
 		}
 	}
@@ -74,11 +88,10 @@ func pinRemote(ctx context.Context, repo reposource.Repository) (string, error) 
 	if strings.Contains(addr, ":") {
 		addr = "[" + addr + "]"
 	}
-	port := u.Port()
 	if port == "" {
 		port = "443"
 	}
-	return "http.curloptResolve=" + u.Hostname() + ":" + port + ":" + addr, nil
+	return "http.curloptResolve=" + host + ":" + port + ":" + addr, nil
 }
 
 // Intranet authorization permits private LAN addresses, never loopback,
