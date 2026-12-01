@@ -354,6 +354,9 @@ describe("新建任务", () => {
     const dialog = await screen.findByRole("dialog", { name: "新建任务" });
     const submit = within(dialog).getByRole("button", { name: "创 建" });
     expect(submit).toBeDisabled();
+    expect(
+      within(dialog).queryByPlaceholderText("添加验收要求（可选）"),
+    ).toBeNull();
     await user.type(
       within(dialog).getByRole("textbox", { name: "标题" }),
       "修复登录",
@@ -392,6 +395,35 @@ describe("新建任务", () => {
       .headers.get("Idempotency-Key");
     expect(key2).toMatch(/^[a-f0-9]{32}$/);
     expect(key2).not.toBe(key1);
+  });
+
+  it("标题可粘贴多行文字，确认输入法候选和普通回车均不提交", async () => {
+    const user = userEvent.setup();
+    const server = renderAt(spaceTasks);
+    await screen.findByRole("region", { name: "待处理 2" });
+    await user.keyboard("c");
+    const dialog = await screen.findByRole("dialog", { name: "新建任务" });
+    const title = within(dialog).getByRole("textbox", { name: "标题" });
+    await user.click(title);
+    await user.paste("查看 NVIDIA\n本周进度");
+    await user.keyboard("{Enter}");
+    expect(title).toHaveValue("查看 NVIDIA 本周进度");
+    expect(title).toHaveFocus();
+    fireEvent.keyDown(title, {
+      key: "Enter",
+      ctrlKey: true,
+      isComposing: true,
+    });
+    expect(server.find("POST", `/spaces/${SPACE}/tasks`)).toHaveLength(0);
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() =>
+      expect(server.find("POST", `/spaces/${SPACE}/tasks`)).toHaveLength(1),
+    );
+    expect(
+      server.find("POST", `/spaces/${SPACE}/tasks`)[0]!.body,
+    ).toMatchObject({
+      title: "查看 NVIDIA 本周进度",
+    });
   });
 
   it("有内容时关闭需要确认", async () => {

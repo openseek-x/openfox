@@ -422,7 +422,13 @@ test("settings pages fit a resizable panel with live fixture data", async ({
   const spaceId = "00000000-0000-0000-0000-0000000000aa";
   await page.goto("/login");
   await page.getByLabel("邮箱", { exact: true }).fill("alice@example.test");
+  const codeRequest = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/auth/email/request"),
+  );
   await page.getByRole("button", { name: "继续" }).click();
+  expect((await codeRequest).status()).toBe(202);
   await page
     .getByLabel("第 1 位")
     .pressSequentially(process.env.OPENFOX_LIVE_OTP_CODE!);

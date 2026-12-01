@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { cn, dismissOnBackdrop } from "@openfox/ui";
+import { TaskTextArea } from "../TaskTextArea";
 
 /**
  * 「撰写式」弹窗外壳（Figma 新建任务 / 新建专项）：遮罩 + 圆角卡片 + 顶部一行（面包屑与右侧操作）。
@@ -67,6 +68,7 @@ export function ComposeFields({
   rows = 3,
   fill = false,
   onSubmit,
+  titleLead,
   children,
 }: {
   title: string;
@@ -80,11 +82,28 @@ export function ComposeFields({
   /** 撑满剩余高度（展开态） */
   fill?: boolean;
   onSubmit: () => void;
-  /** 标题之前的内容（任务类型选择） */
+  /** 与标题同一行的前置控件（任务类型选择） */
+  titleLead?: ReactNode;
+  /** 标题行上方的内容（专项图标选择） */
   children?: ReactNode;
 }) {
   const submitOnEnter = (event: React.KeyboardEvent) => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) onSubmit();
+    if (
+      !event.nativeEvent.isComposing &&
+      event.key === "Enter" &&
+      (event.metaKey || event.ctrlKey)
+    ) {
+      event.preventDefault();
+      onSubmit();
+    }
+  };
+  const titleProps = {
+    "data-autofocus": true,
+    "aria-label": titlePlaceholder,
+    placeholder: titlePlaceholder,
+    value: title,
+    maxLength: titleMax,
+    onKeyDown: submitOnEnter,
   };
   return (
     <div
@@ -94,16 +113,23 @@ export function ComposeFields({
       )}
     >
       {children}
-      <input
-        data-autofocus
-        aria-label={titlePlaceholder}
-        placeholder={titlePlaceholder}
-        value={title}
-        maxLength={titleMax}
-        onChange={(event) => onTitle(event.target.value)}
-        onKeyDown={submitOnEnter}
-        className="w-full bg-transparent text-title font-medium outline-none placeholder:text-fg-subtle focus-visible:shadow-none"
-      />
+      {titleLead ? (
+        <div className="flex shrink-0 items-start gap-2">
+          {titleLead}
+          <TaskTextArea
+            {...titleProps}
+            singleLine
+            onValueChange={onTitle}
+            className="flex-1 text-title font-medium"
+          />
+        </div>
+      ) : (
+        <input
+          {...titleProps}
+          onChange={(event) => onTitle(event.target.value)}
+          className="min-w-0 w-full bg-transparent text-title font-medium outline-none placeholder:text-fg-subtle focus-visible:shadow-none"
+        />
+      )}
       <textarea
         aria-label={descPlaceholder}
         placeholder={descPlaceholder}
