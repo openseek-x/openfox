@@ -130,7 +130,8 @@ func TestDaemonCrashRecoveryEndToEnd(t *testing.T) {
 			t.Fatalf("evidence = %s", got)
 		}
 		e.expect("1", `SELECT count(*)::text FROM openfox.execution_outbox WHERE kind = 'run.finished' AND aggregate_id = $1::uuid`, run.ID)
-		e.expectReleasedOnce(run.ID, e.device.ID)
+		e.expectReleasedOnce(run.ID)
+		e.expectCapacityIdle(e.device.ID)
 		t.Logf("[match] case=%s evidence=%s failure_code=%s；预留释放 1 次，电脑与组织占用回到 0", e.caseOf(run.ID), e.evidenceOf(run.ID), final.FailureCode)
 		e.expectNoRetryThenUsable("match", conversation)
 	})
@@ -170,12 +171,13 @@ func TestDaemonCrashRecoveryEndToEnd(t *testing.T) {
 			t.Fatalf("case = %s", got)
 		}
 		e.expect("1", `SELECT count(*)::text FROM openfox.execution_outbox WHERE kind = 'run.finished' AND aggregate_id = $1::uuid`, run.ID)
-		e.expectReleasedOnce(run.ID, e.device.ID)
+		e.expectReleasedOnce(run.ID)
 		// 待核对期间写入的那条消息在对话释放后被物化为新的 Run 并成功（这是排队输入，不是对失败 Run 的重试）。
 		queued := e.waitNewRunDone(conversation, run.ID)
 		if queued.State != "SUCCEEDED" {
 			t.Fatalf("queued input run = %+v", queued)
 		}
+		e.expectCapacityIdle(e.device.ID)
 		e.expectNoRetryThenUsable("gone", conversation)
 	})
 
@@ -248,7 +250,8 @@ func TestDaemonCrashRecoveryEndToEnd(t *testing.T) {
 		if final.State != "FAILED" || final.Reconcile {
 			t.Fatalf("run after mark-failed = %+v", final)
 		}
-		e.expectReleasedOnce(run.ID, e.device.ID)
+		e.expectReleasedOnce(run.ID)
+		e.expectCapacityIdle(e.device.ID)
 		e.expect("1", `SELECT count(*)::text FROM openfox.execution_outbox WHERE kind = 'run.finished' AND aggregate_id = $1::uuid`, run.ID)
 		e.expect("1", `SELECT count(*)::text FROM openfox.audit_events WHERE organization_id = $1::uuid AND action = 'run.reconciliation_resolved' AND resource_id = $2`, e.org, caseID)
 		// 二次点击：已处理，不重复释放。
@@ -256,7 +259,8 @@ func TestDaemonCrashRecoveryEndToEnd(t *testing.T) {
 		if status != http.StatusOK || json.Unmarshal(body, &marked) != nil || !marked.AlreadyResolved {
 			t.Fatalf("second mark-failed = %d %s", status, body)
 		}
-		e.expectReleasedOnce(run.ID, e.device.ID)
+		e.expectReleasedOnce(run.ID)
+		e.expectCapacityIdle(e.device.ID)
 		t.Logf("[reuse] 管理员标记失败用时 %s：Run=%s failure_code=%s case=%s；成员 403；二次调用 already_resolved=true", time.Since(begin).Round(time.Millisecond),
 			final.State, final.FailureCode, e.caseOf(run.ID))
 		// 人工裁决不终止进程：Runtime 仍在，由演练清理（实际运维中由管理员处理该进程）。
