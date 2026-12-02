@@ -56,7 +56,7 @@ export function AgentTurn({
           {t("chat.messages.agentBadge")}
         </span>
       </span>
-      <div className="col-span-2 flex min-w-0 flex-col gap-2 @lg:col-span-1 @lg:col-start-2">
+      <div className="col-span-2 flex min-w-0 flex-col gap-2.5 @lg:col-span-1 @lg:col-start-2">
         {children}
       </div>
     </div>

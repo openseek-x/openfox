@@ -326,6 +326,16 @@ func (a *Adapter) start(ctx context.Context, request runtime.RunRequest, toolFre
 	for key, value := range request.Environment {
 		env[key] = value
 	}
+	if a.proto.name != NameCodeBuddy && a.proto.name != NameGemini {
+		for key, value := range request.CLIEnvironment {
+			if key != "" {
+				env[key] = value
+			}
+		}
+		if request.CLIPathDir != "" {
+			env["PATH"] = discovery.ExecutablePath(env["PATH"], filepath.Join(request.CLIPathDir, "openfox"))
+		}
+	}
 	if bridge != nil {
 		for _, key := range []string{"NO_PROXY", "no_proxy"} {
 			value := env[key]

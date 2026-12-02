@@ -130,3 +130,25 @@ func (s PostgresStore) AuthenticatePersonalAccessToken(ctx context.Context, toke
 	}
 	return tokenID, userID, nil
 }
+
+// AuthenticateRunExecutionToken 通过最小权限 SECURITY DEFINER 函数校验正在运行的 Run 令牌。
+func (s PostgresStore) AuthenticateRunExecutionToken(ctx context.Context, tokenHash []byte) (string, RunScope, error) {
+	if s.Pool == nil {
+		return "", RunScope{}, postgres.ErrNilPool
+	}
+	var userID string
+	var scope RunScope
+	err := s.Pool.WithTransaction(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `
+			SELECT run_id::text, organization_id::text, space_id::text, agent_id::text, actor_user_id::text
+			  FROM openfox_private.authenticate_run_execution_token($1)
+		`, tokenHash).Scan(&scope.RunID, &scope.OrganizationID, &scope.SpaceID, &scope.AgentID, &userID)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", RunScope{}, ErrTokenNotFound
+	}
+	if err != nil {
+		return "", RunScope{}, err
+	}
+	return userID, scope, nil
+}

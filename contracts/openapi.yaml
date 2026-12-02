@@ -20675,6 +20675,9 @@ components:
           type: boolean
         challenge:
           type: string
+        execution_token:
+          type: string
+          description: 仅在 start 接口返回的一次性 Run 执行令牌（ofx_run_...），供本机 CLI 在本次运行期间调用中心 API。
       required:
         - run_id
         - generation
@@ -29356,21 +29359,8 @@ components:
         updated_at: { type: string, format: date-time }
     AssistantProposalConfirmRequest:
       type: object
-      description: 用户在草稿卡上编辑后的字段；按草稿 action 取用（create_agent / create_task）
-      properties:
-        space_id: { type: string, format: uuid }
-        description: { type: string }
-        name: { type: string }
-        instructions: { type: string }
-        computer_id: { type: string, format: uuid }
-        grant_id: { type: string, format: uuid }
-        runtime: { type: string }
-        model: { type: string }
-        visibility: { $ref: '#/components/schemas/AgentVisibility' }
-        title: { type: string }
-        assignee_user_id: { type: string, format: uuid }
-        start_working: { type: boolean, description: 创建任务时是否立即启动所选 Agent；未传时保留原有的指派启动行为。 }
-        executor_agent_id: { type: string, format: uuid }
+      additionalProperties: false
+      description: 确认高风险操作（极简只读确认条无表单/选择框字段，传空对象 {} 即可；服务端按已锁定的目标鉴权并执行）
     Invitation:
       type: object
       description: consumed_at 为空时不输出
@@ -31309,7 +31299,7 @@ components:
         payload:
           type: object
           additionalProperties: true
-          description: 草稿或执行结果结构化数据；REFERENCE输出省略payload，使用按权限派生的reference
+          description: 极简高风险确认条或执行结果结构化数据（ACTION_PROPOSAL 仅含高风险 confirmation；ACTION_EXECUTED 含单条字段及服务端可信回执数组 actions）；REFERENCE 输出省略 payload，使用按权限派生的 reference
         run_id:
           type:
             - string
@@ -31750,6 +31740,15 @@ components:
         automation_origin:
           type: boolean
           description: 当前运行的输入来自自动化，用于工作区存储分类
+        is_assistant:
+          type: boolean
+          description: 当前运行是否属于内置小助手（用于本机 CLI 上下文提示）
+        space_name:
+          type: string
+          description: 当前运行所属空间名称（用于本机 CLI 上下文提示）
+        space_prefix:
+          type: string
+          description: 当前运行所属空间任务编号前缀（用于本机 CLI 上下文提示）
         space_tools:
           type: object
           required: [space_id, space_name, space_prefix, public_url, limits]

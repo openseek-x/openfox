@@ -78,7 +78,8 @@ func TestConversationForkSnapshotAndIndependentPermissions(t *testing.T) {
 	owner.expectError(http.StatusNotFound, "", http.MethodGet, conversationPath(fork.ID), nil)
 	for _, endpoint := range []string{"/confirm", "/proposal"} {
 		method := http.MethodPost
-		var input any = map[string]any{"space_id": f.space, "title": "must not create"}
+		// 确认接口请求体只接受空对象，分支历史仍须以只读冲突拒绝。
+		var input any = map[string]any{}
 		if endpoint == "/proposal" {
 			method = http.MethodDelete
 			input = nil

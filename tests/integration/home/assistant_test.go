@@ -308,7 +308,29 @@ func TestPostgresHomeAssistant(t *testing.T) {
 		return nil
 	})
 
-	// 5. 助手回复里的草稿块拆成正文 + 草稿卡；不合法的块原样保留为正文。
+	// 5. 助手回复里的高风险确认块拆成正文 + 确认条；不合法或非高风险块原样保留为正文。
+	// 先创建待归档的 Agent 与待删除的任务，供后续高风险确认执行验证。
+	var created agents.Agent
+	if status := call(http.MethodPost, "/spaces/"+asTaskSpace+"/agents", mustJSON(map[string]any{
+		"name": "周报助手 Pro", "kind": "CODE", "visibility": "SHARED",
+		"config": map[string]any{
+			"instructions": "每周五汇总进展\n列出风险", "computer_id": adDevice, "grant_id": grantID,
+			"runtime": "codex", "model": "default",
+		},
+	}), true, &created); status != http.StatusCreated || created.ID == "" {
+		t.Fatalf("create target agent = %d %+v", status, created)
+	}
+	var targetTask struct {
+		ID        string `json:"id"`
+		DisplayID string `json:"display_id"`
+		Title     string `json:"title"`
+	}
+	if status := call(http.MethodPost, "/spaces/"+asTaskSpace+"/tasks", mustJSON(map[string]any{
+		"title": "整理本周周报", "description": "周五前",
+	}), true, &targetTask); status != http.StatusCreated || targetTask.ID == "" {
+		t.Fatalf("create target task = %d %+v", status, targetTask)
+	}
+
 	finalize := func(body string) {
 		t.Helper()
 		h.run(homeOwnerA, policy.OrganizationRoleOwner, func(ctx context.Context, tx pgx.Tx, actor conversations.Actor) error {
@@ -322,10 +344,27 @@ func TestPostgresHomeAssistant(t *testing.T) {
 			return err
 		})
 	}
-	finalize("好的，草稿如下：\n```openfox-action\n{\"action\":\"create_agent\",\"agent\":{\"name\":\"周报助手\",\"instructions\":\"每周五汇总进展\\n列出风险\"}}\n```")
-	finalize("```openfox-action\n{\"action\":\"create_task\",\"task\":{\"title\":\"整理本周周报\",\"description\":\"周五前\"}}\n```")
-	finalize("```openfox-action\n{not json}\n```")
-	finalize("```openfox-action\n{\"action\":\"create_agent\",\"agent\":{\"name\":\"要取消的\"}}\n```")
+	finalize("即将归档旧助手，请确认：\n```openfox-action\n" + mustJSON(map[string]any{
+		"action": "archive_agent",
+		"confirmation": map[string]any{
+			"space_id": asTaskSpace, "target_id": created.ID, "name": created.Name,
+			"summary": "归档 Agent 周报助手 Pro", "impact": "归档后该助手将不再接收新任务",
+		},
+	}) + "\n```")
+	finalize("```openfox-action\n" + mustJSON(map[string]any{
+		"action": "delete_task",
+		"confirmation": map[string]any{
+			"space_id": asTaskSpace, "target_id": targetTask.ID, "identifier": targetTask.DisplayID, "name": targetTask.Title,
+			"summary": "删除任务 " + targetTask.DisplayID, "impact": "任务将移入回收站",
+		},
+	}) + "\n```")
+	finalize("```openfox-action\n{\"action\":\"create_agent\",\"agent\":{\"name\":\"非高风险不应出表单\"}}\n```")
+	finalize("```openfox-action\n" + mustJSON(map[string]any{
+		"action": "archive_agent",
+		"confirmation": map[string]any{
+			"space_id": asTaskSpace, "target_id": created.ID, "name": "要取消的",
+		},
+	}) + "\n```")
 	var page struct {
 		Messages []assistantMessage `json:"messages"`
 	}
@@ -348,14 +387,14 @@ func TestPostgresHomeAssistant(t *testing.T) {
 	if strings.Join(kinds, " ") != want {
 		t.Fatalf("message kinds = %v, want %s", kinds, want)
 	}
-	if messages[1].Body != "好的，草稿如下：" || !strings.Contains(messages[4].Body, "openfox-action") {
+	if messages[1].Body != "即将归档旧助手，请确认：" || !strings.Contains(messages[4].Body, "openfox-action") {
 		t.Fatalf("split bodies = %q / %q", messages[1].Body, messages[4].Body)
 	}
 	agentProposal, taskProposal, cancelProposal := messages[2], messages[3], messages[5]
 	var payload conversations.ProposalPayload
-	if err := json.Unmarshal(agentProposal.Payload, &payload); err != nil || payload.Status != "pending" || payload.Agent == nil ||
-		payload.Agent.Name != "周报助手" || payload.Agent.Instructions != "每周五汇总进展\n列出风险" || agentProposal.Body != "已生成：周报助手" {
-		t.Fatalf("agent proposal = %+v %s, %v", payload, agentProposal.Body, err)
+	if err := json.Unmarshal(agentProposal.Payload, &payload); err != nil || payload.Status != "pending" || payload.Risk != "high" ||
+		payload.Confirmation == nil || payload.Confirmation.TargetID != created.ID || agentProposal.Body != "待确认：归档 Agent 周报助手 Pro" {
+		t.Fatalf("agent confirmation proposal = %+v %s, %v", payload, agentProposal.Body, err)
 	}
 
 	// 6. 会话选择器：标题取第一条用户消息，可重命名、归档。
@@ -403,78 +442,41 @@ func TestPostgresHomeAssistant(t *testing.T) {
 		t.Fatalf("empty session patch = %d", status)
 	}
 
-	// 7. 确认：CSRF、按编辑后的字段创建、失败整体回滚、重复确认 409。
+	// 7. 极简高风险确认：CSRF、无表单字段（空对象 {}）执行、重复确认 409。
 	confirm := func(id, body string, withCSRF bool, out any) int {
 		return call(http.MethodPost, "/conversations/"+conversationID+"/messages/"+id+"/confirm", body, withCSRF, out)
 	}
-	agentBody := mustJSON(map[string]string{
-		"space_id": asTaskSpace, "name": "周报助手 Pro", "instructions": "每周五汇总进展\n列出风险",
-		"computer_id": adDevice, "grant_id": grantID, "runtime": "codex", "visibility": "SHARED",
-	})
-	if status := confirm(agentProposal.ID, agentBody, false, nil); status != http.StatusForbidden {
+	if status := confirm(agentProposal.ID, `{}`, false, nil); status != http.StatusForbidden {
 		t.Fatalf("confirm without CSRF = %d", status)
 	}
 	var confirmed struct {
 		Proposal assistantMessage `json:"proposal"`
 		Executed assistantMessage `json:"executed"`
 	}
-	if status := confirm(agentProposal.ID, agentBody, true, &confirmed); status != http.StatusOK || confirmed.Executed.Kind != "ACTION_EXECUTED" {
-		t.Fatalf("confirm agent = %d %+v", status, confirmed)
+	if status := confirm(agentProposal.ID, `{}`, true, &confirmed); status != http.StatusOK || confirmed.Executed.Kind != "ACTION_EXECUTED" {
+		t.Fatalf("confirm archive agent = %d %+v", status, confirmed)
 	}
 	var executed conversations.ExecutedPayload
-	if err := json.Unmarshal(confirmed.Executed.Payload, &executed); err != nil || executed.AgentID == "" || executed.Name != "周报助手 Pro" || executed.ProposalID != agentProposal.ID {
-		t.Fatalf("executed agent = %+v, %v", executed, err)
+	if err := json.Unmarshal(confirmed.Executed.Payload, &executed); err != nil || executed.Action != conversations.ActionArchiveAgent || executed.AgentID != created.ID || executed.Name != "周报助手 Pro" || executed.ProposalID != agentProposal.ID {
+		t.Fatalf("executed archive agent = %+v, %v", executed, err)
 	}
-	if err := json.Unmarshal(confirmed.Proposal.Payload, &payload); err != nil || payload.Status != "confirmed" || payload.Agent.Name != "周报助手 Pro" || confirmed.Proposal.Body != "已生成：周报助手 Pro" {
-		t.Fatalf("confirmed proposal = %s", confirmed.Proposal.Payload)
+	if err := json.Unmarshal(confirmed.Proposal.Payload, &payload); err != nil || payload.Status != "confirmed" || confirmed.Proposal.Body != "已确认执行：周报助手 Pro" {
+		t.Fatalf("confirmed proposal = %s body=%s", confirmed.Proposal.Payload, confirmed.Proposal.Body)
 	}
-	created, err := store.Get(ctx, aliceSel, aliceActor, asTaskSpace, executed.AgentID)
-	if err != nil || created.Config == nil || created.Config.Instructions != "每周五汇总进展\n列出风险" || created.BuiltinKind != "" || created.Visibility != agents.VisibilityShared || created.Config.ComputerID != adDevice || created.Config.Runtime != "codex" {
-		t.Fatalf("created agent = %+v, %v", created, err)
+	archivedAgent, err := store.Get(ctx, aliceSel, aliceActor, asTaskSpace, created.ID)
+	if err != nil || archivedAgent.ArchivedAt == nil {
+		t.Fatalf("expected agent archived = %+v, %v", archivedAgent, err)
 	}
-	if status := confirm(agentProposal.ID, agentBody, true, nil); status != http.StatusConflict {
+	if status := confirm(agentProposal.ID, `{}`, true, nil); status != http.StatusConflict {
 		t.Fatalf("repeat confirm = %d", status)
 	}
-	// 标题为空：创建失败，草稿保持待确认。
-	if status := confirm(taskProposal.ID, mustJSON(map[string]string{"space_id": asTaskSpace, "title": "  "}), true, nil); status != http.StatusBadRequest {
-		t.Fatalf("confirm blank task = %d", status)
+	// 删除任务确认：接受空请求体并把任务移入回收站。
+	if status := confirm(taskProposal.ID, `{}`, true, &confirmed); status != http.StatusOK {
+		t.Fatalf("confirm delete task = %d", status)
 	}
-	for _, message := range loadMessages() {
-		if message.ID == taskProposal.ID {
-			if err := json.Unmarshal(message.Payload, &payload); err != nil || payload.Status != "pending" {
-				t.Fatalf("task proposal after failed confirm = %s", message.Payload)
-			}
-		}
+	if err := json.Unmarshal(confirmed.Executed.Payload, &executed); err != nil || executed.Action != conversations.ActionDeleteTask || executed.TaskID != targetTask.ID || executed.Identifier != targetTask.DisplayID {
+		t.Fatalf("executed delete task = %+v, %v", executed, err)
 	}
-	if status := confirm(taskProposal.ID, mustJSON(map[string]any{"space_id": asTaskSpace, "title": "整理每周进展", "description": "周四前", "assignee_user_id": homeOwnerA, "executor_agent_id": created.ID, "start_working": false}), true, &confirmed); status != http.StatusOK {
-		t.Fatalf("confirm task = %d", status)
-	}
-	if err := json.Unmarshal(confirmed.Executed.Payload, &executed); err != nil || executed.TaskID == "" || executed.Identifier == "" || executed.Name != "整理每周进展" {
-		t.Fatalf("executed task = %+v, %v", executed, err)
-	}
-
-	if err := json.Unmarshal(confirmed.Proposal.Payload, &payload); err != nil || payload.Task.Title != "整理每周进展" || payload.Task.Description != "周四前" {
-		t.Fatalf("saved edited task draft = %s", confirmed.Proposal.Payload)
-	}
-	h.run(homeOwnerA, policy.OrganizationRoleOwner, func(ctx context.Context, tx pgx.Tx, actor conversations.Actor) error {
-		var human, agent string
-		var starts, activities int
-		var completionUnknown bool
-		err := tx.QueryRow(ctx, `SELECT assignee_id::text, executor_agent_id::text,
-			(SELECT count(*) FROM openfox.task_agent_events WHERE task_id=t.id AND kind='ASSIGNED'),
-			(SELECT count(*) FROM openfox.task_activities WHERE task_id=t.id AND kind='task.created'), completed_at IS NULL
-			FROM openfox.tasks t WHERE t.id=$1::uuid`, executed.TaskID).Scan(&human, &agent, &starts, &activities, &completionUnknown)
-		if err != nil {
-			return err
-		}
-		if human != homeOwnerA || agent != created.ID || starts != 0 || activities != 1 {
-			t.Fatalf("created task human=%s agent=%s starts=%d activities=%d", human, agent, starts, activities)
-		}
-		if !completionUnknown {
-			t.Fatal("assistant assigned completion to an active task")
-		}
-		return nil
-	})
 
 	// 8. 取消：只改状态；重复取消 409；别人锁不到你的草稿。
 	h.run(asIvy, policy.OrganizationRoleMember, func(ctx context.Context, tx pgx.Tx, actor conversations.Actor) error {
@@ -500,6 +502,10 @@ func TestPostgresHomeAssistant(t *testing.T) {
 	}
 	if got := len(loadMessages()); got != 8 {
 		t.Fatalf("messages after confirm = %d, want 8", got)
+	}
+	// 恢复已归档的 Agent，供后续普通会话重试回归用例复用。
+	if status := call(http.MethodPatch, "/spaces/"+asTaskSpace+"/agents/"+created.ID, `{"version":2,"archived":false}`, true, nil); status != http.StatusOK {
+		t.Fatalf("restore agent for retry test = %d", status)
 	}
 	retryOriginalAssistantRun(t, h, call, conversationID, assistant.SpaceID, created.ID, posted.ID)
 	verifyAssistantDirectory(t, h, call, assistant, grantID)

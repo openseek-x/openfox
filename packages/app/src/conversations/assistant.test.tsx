@@ -211,192 +211,104 @@ describe("小助手", () => {
     expect(findCall(calls, "PUT", `${ORG}/assistant`)).toBeUndefined();
   });
 
-  function openProposal(action: "create_agent" | "create_task") {
-    let state = "pending";
-    let name = "整理周报";
+  it("创建 Agent 和任务只显示执行回执，忽略内联草稿消息", async () => {
     const base = `${ORG}/conversations/c1/messages`;
     const calls = renderSettings(
-      "/o/o1/assistant",
+      "/o/o1/assistant?session=c1",
       chatBase((call) => {
         if (call.path === `${ORG}/assistant`) return json(200, { assistant });
         if (call.path === `${ORG}/assistant/sessions`)
           return json(200, { sessions: [session("c1")] });
-        if (call.path === `${ORG}/devices`)
-          return json(200, {
-            devices: [device("d1"), device("d2", { online: false })],
-            next_cursor: null,
-          });
-        if (call.path === `${ORG}/spaces/s1/agents`)
-          return json(200, { agents: [agent("a2", { name: "小周" })] });
-        if (call.path === `${ORG}/members`)
-          return json(200, {
-            members: [
-              {
-                user_id: "u2",
-                email: "zhou@example.test",
-                full_name: "小周同学",
-                status: "ACTIVE",
-              },
-            ],
-            next_cursor: null,
-          });
-        if (call.path === base + "/p1/confirm") {
-          state = "confirmed";
-          const body = call.body as { name?: string; title?: string };
-          name = body.name ?? body.title ?? name;
-          return json(200, { proposal: {}, executed: {} });
-        }
-        if (call.path === base + "/p1/proposal") {
-          state = "cancelled";
-          return json(200, { proposal: {} });
-        }
+        if (call.path === `${ORG}/conversations/c1`)
+          return json(200, summary("c1", { agent_id: "as1" }));
         if (call.path === base)
           return json(200, {
             messages: [
-              message(1),
-              message(2, {
-                id: "p1",
+              message(1, {
+                author_kind: "AGENT",
                 kind: "ACTION_PROPOSAL",
-                body: "已生成：整理周报",
                 payload: {
-                  action,
-                  status: state,
-                  ...(action === "create_agent"
-                    ? {
-                        agent: {
-                          name,
-                          instructions: "整理每周进展",
-                          description: "仅在旧版草稿里提供的说明",
-                        },
-                      }
-                    : { task: { title: name, description: "本周进展" } }),
+                  action: "create_agent",
+                  status: "pending",
+                  agent: { name: "隐藏的 Agent 草稿" },
                 },
               }),
-              ...(state === "confirmed"
-                ? [
-                    message(3, {
-                      author_kind: "AGENT",
-                      kind: "ACTION_EXECUTED",
-                      payload: {
-                        action,
-                        name,
-                        space_id: "s1",
-                        ...(action === "create_agent"
-                          ? { agent_id: "a3" }
-                          : { task_id: "t1", identifier: "DEF-1" }),
-                      },
-                    }),
-                  ]
-                : []),
+              message(2, {
+                author_kind: "AGENT",
+                kind: "ACTION_PROPOSAL",
+                payload: {
+                  action: "create_task",
+                  status: "pending",
+                  task: { title: "隐藏的任务草稿" },
+                },
+              }),
+              message(3, {
+                author_kind: "AGENT",
+                body: "已准备好周报工作流。",
+              }),
+              message(4, {
+                author_kind: "AGENT",
+                kind: "ACTION_EXECUTED",
+                payload: {
+                  actions: [
+                    {
+                      action: "create_agent",
+                      resource_type: "agent",
+                      resource_id: "a2",
+                      name: "周报助手",
+                    },
+                    {
+                      action: "create_task",
+                      resource_type: "task",
+                      resource_id: "t1",
+                      identifier: "OPE-12",
+                      name: "整理本周进展",
+                    },
+                    {
+                      action: "create_automation",
+                      resource_type: "automation",
+                      space_id: "s1",
+                      resource_id: "au1",
+                      name: "周报提醒",
+                    },
+                  ],
+                },
+              }),
             ],
             next_cursor: 0,
           });
-        if (call.path === `${ORG}/conversations/c1`)
-          return json(200, summary("c1", { agent_id: "as1" }));
-        if (call.path === `${ORG}/conversations`)
-          return json(200, { conversations: [], next_cursor: null });
         return undefined;
       }),
     );
-    return { calls, base };
-  }
-
-  it("任务草稿先选空间再选 Agent，保留编辑和处理人，确认后可打开所建任务", async () => {
-    const { calls, base } = openProposal("create_task");
-    const user = userEvent.setup();
-    const card = within(
-      await screen.findByRole("region", { name: "创建任务草稿" }),
+    const receipt = await screen.findByRole("region", { name: "执行结果" });
+    const turn = receipt.closest('[data-slot="agent-turn"]')!;
+    expect(document.querySelectorAll('[data-slot="agent-turn"]')).toHaveLength(
+      1,
     );
-    const title = card.getByRole("textbox", { name: "标题" });
-    const confirm = card.getByRole("button", { name: "创建任务" });
-    expect(card.getByRole("combobox", { name: "处理人" })).toHaveValue("u1");
-    expect(card.getByRole("combobox", { name: "Agent" })).toBeDisabled();
-    await user.clear(title);
-    expect(confirm).toBeDisabled();
-    await user.type(title, "整理第 44 周周报");
-    await user.click(card.getByRole("button", { name: "空间" }));
-    await user.type(
-      await screen.findByRole("combobox", { name: "搜索空间" }),
-      "DEF",
-    );
-    await user.click(await screen.findByRole("option", { name: "默认空间" }));
-    await user.selectOptions(
-      card.getByRole("combobox", { name: "处理人" }),
-      "u2",
-    );
-    await user.selectOptions(
-      card.getByRole("combobox", { name: "Agent" }),
-      await card.findByRole("option", { name: "小周" }),
-    );
-    await user.click(confirm);
     expect(
-      await screen.findByRole("link", {
-        name: /任务已创建 DEF-1 整理第 44 周周报/,
-      }),
-    ).toHaveAttribute("href", "/o/o1/tasks/DEF-1");
-    expect(findCall(calls, "POST", base + "/p1/confirm")?.body).toEqual({
-      space_id: "s1",
-      title: "整理第 44 周周报",
-      description: "本周进展",
-      assignee_user_id: "u2",
-      executor_agent_id: "a2",
-      start_working: false,
-    });
+      [...turn.querySelectorAll("[data-message-id]")].map((node) =>
+        node.getAttribute("data-message-id"),
+      ),
+    ).toEqual(["m3", "m4"]);
     expect(
-      screen.getByText("整理第 44 周周报", { selector: "span.font-medium" }),
-    ).toBeInTheDocument();
-  });
-
-  it("Agent 草稿预选小助手的 Runtime，可修改电脑、指令和可见性，生成两处入口", async () => {
-    const { calls, base } = openProposal("create_agent"),
-      user = userEvent.setup();
-    const card = within(
-      await screen.findByRole("region", { name: "创建 Agent 草稿" }),
-    );
-    const picker = card.getByRole("combobox", { name: "电脑与 Runtime" });
-    await waitFor(() => expect(picker).toHaveValue("d1:codex"));
-    const confirm = card.getByRole("button", { name: "创建 Agent" });
-    await user.selectOptions(picker, "");
-    expect(confirm).toBeDisabled();
-    await user.selectOptions(picker, "d2:codex");
-    await user.selectOptions(
-      card.getByRole("combobox", { name: "可见性" }),
-      "SHARED",
-    );
-    const instructions = card.getByRole("textbox", { name: "指令" });
-    await user.clear(instructions);
-    await user.type(instructions, "每周二汇总");
-    await user.click(confirm);
-    expect(
-      await screen.findByRole("link", { name: "查看 Agent" }),
-    ).toHaveAttribute("href", "/o/o1/members?contact=agent:a3");
-    expect(screen.getByRole("link", { name: "去设置" })).toHaveAttribute(
-      "href",
-      "/o/o1/members?contact=agent:a3&agentSettings=a3",
-    );
-    expect(findCall(calls, "POST", base + "/p1/confirm")?.body).toEqual({
-      space_id: "s1",
-      name: "整理周报",
-      instructions: "每周二汇总",
-      visibility: "SHARED",
-      computer_id: "d2",
-      grant_id: "g-d2",
-      runtime: "codex",
-    });
-  });
-
-  it("取消待确认草稿后只保留取消状态", async () => {
-    const { calls, base } = openProposal("create_agent");
-    const card = within(
-      await screen.findByRole("region", { name: "创建 Agent 草稿" }),
-    );
-    await userEvent.click(card.getByRole("button", { name: "取消" }));
-    expect(await screen.findByText("草稿已取消")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("region", { name: "创建 Agent 草稿" }),
+      turn.querySelector("form, input, select, textarea, [role=combobox]"),
     ).toBeNull();
-    expect(findCall(calls, "DELETE", base + "/p1/proposal")).toBeTruthy();
-    expect(findCall(calls, "POST", base + "/p1/confirm")).toBeUndefined();
+    expect(screen.queryByText(/隐藏的.*草稿/)).toBeNull();
+    expect(
+      within(receipt)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/o/o1/members?contact=agent:a2",
+      "/o/o1/tasks/OPE-12",
+      "/o/o1/spaces/s1/automations/au1",
+    ]);
+    expect(
+      calls.some(
+        (call) =>
+          call.path.endsWith("/confirm") || call.path.endsWith("/proposal"),
+      ),
+    ).toBe(false);
   });
 
   it("会话下拉：搜索、切换会话、已归档入口", async () => {

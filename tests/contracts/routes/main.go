@@ -25,7 +25,9 @@ func main() {
 	if err := json.NewDecoder(os.Stdin).Decode(&operations); err != nil {
 		panic(err)
 	}
-	mux := api.New(identity.Service{}, nil, false).(*http.ServeMux)
+	mux := api.New(identity.Service{}, nil, false).(interface {
+		Handler(*http.Request) (http.Handler, string)
+	})
 	parameter := regexp.MustCompile(`\{[^}]+\}`)
 	seen := map[string]bool{}
 	var problems []string

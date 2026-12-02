@@ -231,7 +231,7 @@ export function UserMessage({
     ? assistantActions[message.assistant_action]
     : undefined;
   return (
-    <Message data-seq={message.seq} className="items-end">
+    <Message className="items-end">
       <MessageReply message={message} />
       <BrowserReferences
         contexts={message.browser_contexts}
@@ -298,6 +298,8 @@ export function AgentMessage({
   authorName,
   delegatedTo,
   children,
+  cards,
+  focused,
   onReply,
   onFork,
   hideBody = false,
@@ -309,8 +311,11 @@ export function AgentMessage({
   authorName?: string;
   /** 小队队长委派消息：被委派的成员名（阶段 12f2） */
   delegatedTo?: string;
-  /** 草稿卡等附加内容 */
+  /** 本轮回复关联的产物 */
   children?: ReactNode;
+  /** 同一轮正文后连续出现的结果或确认消息，各自保留锚点。 */
+  cards?: ReactNode;
+  focused: boolean;
   onReply?: () => void;
   onFork?: () => void;
   hideBody?: boolean;
@@ -318,31 +323,43 @@ export function AgentMessage({
   const t = useT();
   const hasBody = !hideBody && Boolean(message.body.trim());
   return (
-    <Message data-seq={message.seq}>
-      <MessageReply message={message} />
-      <BrowserReferences
-        contexts={message.browser_contexts}
-        conversationId={message.conversation_id}
-      />
-      {delegatedTo && (
-        <span
-          data-testid="crew-delegation-label"
-          className="text-caption font-medium text-fg-secondary"
-        >
-          {t("chat.crew.delegatedTo", {
-            leader: authorName ?? "",
-            member: delegatedTo,
-          })}
-        </span>
-      )}
-      {hasBody && (
-        <MessageContent variant="assistant">
-          <ChatMarkdown source={message.body} />
-        </MessageContent>
-      )}
-      {children}
+    <Message className={cards ? "gap-2.5" : undefined}>
+      <div
+        data-message-id={message.id}
+        data-seq={message.seq}
+        className={cn(
+          "flex min-w-0 flex-col gap-2",
+          focused && "message-search-hit",
+        )}
+      >
+        <MessageReply message={message} />
+        <BrowserReferences
+          contexts={message.browser_contexts}
+          conversationId={message.conversation_id}
+        />
+        {delegatedTo && (
+          <span
+            data-testid="crew-delegation-label"
+            className="text-caption font-medium text-fg-secondary"
+          >
+            {t("chat.crew.delegatedTo", {
+              leader: authorName ?? "",
+              member: delegatedTo,
+            })}
+          </span>
+        )}
+        {hasBody && (
+          <MessageContent variant="assistant">
+            <ChatMarkdown source={message.body} />
+          </MessageContent>
+        )}
+        {children}
+      </div>
+      {cards}
       {/* 信息靠左、按钮靠右；作者名由外层 AgentTurn 的头部显示 */}
-      <MessageActions className="justify-between">
+      <MessageActions
+        className={cn("justify-between", !!cards && "w-full max-w-[440px]")}
+      >
         <div className="min-w-0">
           <AgentMeta orgId={orgId} message={message} model={model} />
         </div>
@@ -376,10 +393,7 @@ export function SystemMessage({ message }: { message: ConversationMessage }) {
   const failure = dispatchRejection(message.author_kind, message.body);
   if (failure)
     return (
-      <div
-        data-seq={message.seq}
-        className="self-center rounded-lg bg-surface-muted px-3 py-2 text-body-sm"
-      >
+      <div className="self-center rounded-lg bg-surface-muted px-3 py-2 text-body-sm">
         <p>{t(failure.label)}</p>
         <details className="mt-1 text-caption text-fg-muted">
           <summary className="cursor-pointer">
@@ -391,7 +405,6 @@ export function SystemMessage({ message }: { message: ConversationMessage }) {
     );
   return (
     <p
-      data-seq={message.seq}
       className={cn(
         "self-center rounded-full bg-surface-muted px-3 py-1 text-caption text-fg-muted",
       )}
