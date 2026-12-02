@@ -132,10 +132,10 @@ func (c *cli) automationCreate(ctx context.Context, args []string) error {
 	agentRef := fs.String("agent", "", "agent id or name (required)")
 	prompt := fs.String("prompt", "", "instruction prompt")
 	promptFile := fs.String("prompt-file", "", "read instruction prompt from file")
-	triggerKind := fs.String("trigger-kind", "", "optional trigger: schedule or webhook")
+	triggerKind := fs.String("trigger-kind", "", "trigger kind (required): schedule or webhook")
 	cronExpr := fs.String("cron", "", "cron expression when --trigger-kind schedule")
 	tz := fs.String("timezone", "Asia/Shanghai", "IANA timezone for schedule trigger")
-	usage := "openfox automation create [--space <prefix|id>] --title <title> --agent <id|name> (--prompt text | --prompt-file file) [--trigger-kind schedule|webhook] [--cron expr] [--timezone tz]"
+	usage := "openfox automation create [--space <prefix|id>] --title <title> --agent <id|name> (--prompt text | --prompt-file file) --trigger-kind schedule|webhook [--cron expr] [--timezone tz]"
 	positional, err := c.parse(fs, cf, usage, args)
 	if err != nil {
 		return err
@@ -161,18 +161,20 @@ func (c *cli) automationCreate(ctx context.Context, args []string) error {
 		return err
 	}
 	triggers := []map[string]any{}
+	// 服务端要求自动化至少有 1 个触发器，CLI 在发请求前就给出明确的用法提示。
 	switch strings.ToLower(strings.TrimSpace(*triggerKind)) {
 	case "":
+		return usageError("--trigger-kind is required: schedule (with --cron) or webhook")
 	case "schedule":
 		if strings.TrimSpace(*cronExpr) == "" {
 			return usageError("--cron is required when --trigger-kind schedule")
 		}
 		triggers = append(triggers, map[string]any{
-			"kind":    "SCHEDULE",
+			"kind":    "schedule",
 			"enabled": true,
 			"config": map[string]any{
 				"schedule": map[string]any{
-					"frequency": "CUSTOM",
+					"frequency": "custom",
 					"cron":      strings.TrimSpace(*cronExpr),
 					"timezone":  firstNonEmpty(*tz, "Asia/Shanghai"),
 				},
@@ -180,7 +182,7 @@ func (c *cli) automationCreate(ctx context.Context, args []string) error {
 		})
 	case "webhook":
 		triggers = append(triggers, map[string]any{
-			"kind":    "WEBHOOK",
+			"kind":    "webhook",
 			"enabled": true,
 			"config":  map[string]any{},
 		})

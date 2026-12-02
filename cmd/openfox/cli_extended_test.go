@@ -130,4 +130,16 @@ func TestCLIRunTokenFileAndAgentIterationAutomationCommands(t *testing.T) {
 	if assignee["id"] != agentID {
 		t.Fatalf("unexpected automation assignee: %+v", assignee)
 	}
+	// 触发器类型与频率须为服务端接受的小写取值。
+	triggers, _ := gotAutoCreate["triggers"].([]any)
+	trigger, _ := triggers[0].(map[string]any)
+	triggerConfig, _ := trigger["config"].(map[string]any)
+	schedule, _ := triggerConfig["schedule"].(map[string]any)
+	if len(triggers) != 1 || trigger["kind"] != "schedule" || schedule["frequency"] != "custom" || schedule["cron"] != "0 9 * * 1-5" {
+		t.Fatalf("unexpected automation triggers: %+v", gotAutoCreate["triggers"])
+	}
+	// 未指定触发器时在本地给出用法错误，不发请求。
+	if _, err := runCmd("automation", "create", "--title", "无触发器", "--agent", "代码审查助手", "--prompt", "x"); err == nil {
+		t.Fatal("automation create without --trigger-kind should fail")
+	}
 }

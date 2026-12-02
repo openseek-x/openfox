@@ -94,8 +94,62 @@
 ## 7. 剩余风险与后续
 
 - 前端截图使用模拟 API，还没有在测试服务器上实际点过。
-- **Run 令牌链路尚未在真实数据库上验证**：用真实 PostgreSQL 测过的只有「人点确认条 → 执行 → 生成结果卡」（`tests/integration/home`）。以下环节目前只有替身数据的单元测试：数据库函数 `authenticate_run_execution_token` 校验令牌、Run 结束或租约过期后令牌失效、Run 令牌写接口同事务写入回执、Run 成功结束时由回执生成 `ACTION_EXECUTED` 结果卡。提测时用户选择不补集成测试，建议测试小队重点覆盖，或另开任务在 `tests/integration/wp19` 补测。
+- ~~Run 令牌链路尚未在真实数据库上验证~~：首轮提测正因为没有补这项测试，漏掉了 401 缺陷。返修第 1 轮已在 `tests/integration/wp19/ope40_run_cli_test.go` 补上真库回归，见第 8 节。
+- Agent/Crew 的回执在独立事务中写入，并忽略写入错误（`internal/api/run_guard.go#recordRunReceipt`），不能保证业务操作和回执原子提交。如果回执写入失败，结果卡会少一行。白盒已指出这一点，本轮返修范围只限认证，暂不改动。
 - 重复调用 Start 会换发新令牌、旧令牌失效。Daemon 每次 Run 只调用一次 Start，重试时以成功响应中的令牌为准，因此不改。
 - 模型是否按指令优先使用 CLI、高风险操作是否出确认条，取决于提示词遵从度。服务端护栏保证了它无法绕过确认，最多表现为执行失败后再出确认条。
 - `TestDevelopmentToolFailureBounds` 存在偶发超时，建议另开任务放宽超时时间。
 - 本机跑集成测试需要设置 `LC_ALL`，建议在 `tests/integration/run_all.py` 里显式设置。
+
+## 8. 返修第 1 轮（测试退回：CLI-01 返回 401）
+
+### 退回内容
+
+测试执行报告（评论 `cb6c42db-8474-4d01-8701-dbcc97a0100b`，被测 SHA `83116c2`）：四个真实 Run 都处于 RUNNING 且租约有效，小助手调用提测版 CLI 时全部收到 `401 UNAUTHENTICATED`（退出码 4），没有产生资源、回执或结果卡。CLI-02、CLI-03 因缺少成功写入作对照，无法验证。白盒预检（评论 `1398b1c2`）在隔离真库上用同样方式复现，数据库认证函数返回 0 行。
+
+### 根因
+
+`openfox_private.authenticate_run_execution_token` 是 `SECURITY DEFINER` 函数，属主为 `openfox_migrator`（`NOBYPASSRLS`）。它关联的三张表情况如下：
+
+| 表 | 对 migrator 的可见性 | 认证时结果 |
+|---|---|---|
+| `openfox.runs` | 000019 已加 `runs_dispatch_scan` 只读策略 | 可见 |
+| `openfox.password_credentials` | 未开启 RLS | 可见 |
+| `openfox.organization_members` | `FORCE RLS`，只按 `current_organization_id()` 放行 | **0 行** |
+
+认证发生在租户上下文建立之前（要先通过认证才知道属于哪个组织），所以成员表在这一步总被过滤成空，任何有效令牌都会返回 401。单元测试用的是替身存储，覆盖不到数据库函数，因此首轮没有发现。
+
+### 修复
+
+1. **迁移 `000178_run_execution_token_tenant_context.sql`**：只替换函数体。先按令牌哈希定位 `RUNNING` 且租约有效的 Run，在函数内为该 Run 的组织安装 `organization_worker` 上下文，校验发起人凭据（`ACTIVE`）和组织成员资格（`ACTIVE`），之后立即 `TRUNCATE pg_temp.openfox_tenant_context`。写法沿用 000037 `preview_invite_link`，返回列和授权都不变。
+   - 放弃的方案：给 `organization_members` 加 `FOR SELECT TO openfox_migrator USING (true)` 策略。这样改动更小，但会让所有以 migrator 身份运行的 `SECURITY DEFINER` 函数都能跨组织读取成员表，扩大了可见范围。
+2. **顺带修复：`openfox automation create` 的请求服务端不接受**。CLI 发出的触发器字段是大写（`SCHEDULE` / `WEBHOOK` / `CUSTOM`），而且没有 `--trigger-kind` 时会发送空的触发器列表；服务端要求小写取值且至少 1 个触发器，两种情况都会返回 400。首轮单测用的是替身 HTTP 服务，没有校验这些字段，测试员又被 401 挡在前面，所以没有暴露。现在改为发送小写取值，`--trigger-kind` 改为必填（缺少时本地直接报用法错误，退出码 2）。单测已补充触发器字段断言和缺少参数时的断言。
+
+### 验证（返修）
+
+| 命令 / 用例 | 结果 |
+|---|---|
+| 白盒原脚本 `verify-ope40-postgres.py`（隔离 PG 16.15） | 4 个用例全部 `exit=0`。`TestOPE40RunReceipts`：认证函数返回 1 行；CLI 创建并改名迭代；生成 2 条有序回执；租约过期后令牌被拒；SUCCEEDED 后令牌被拒；结果卡 1 张 |
+| 新增 `TestOPE40RunExecutionCLIAgainstPostgreSQL`（`tests/integration/wp19/run.sh`） | 通过 |
+| 同一用例去掉 000178 作反向对照 | 失败：`running Run token authentication failed: identity: session not found` |
+| `make fmt vet check-contracts test` | 通过，迁移清单 178 个文件有效 |
+| `go test ./cmd/openfox/` | 通过 |
+| `python3 tests/integration/run_all.py`（`LC_ALL=en_US.UTF-8`） | 50 个包，1949 项通过，0 失败，0 个非预期跳过 |
+
+新增真库回归使用真实派发（claim/Start 签发令牌）、真实 API 和真实编译的 `openfox` 二进制。用例自带独立的组织、成员、空间、电脑和 Agent，不复用 `seed()`：`run_all.py` 会让 wp19 包内的用例共用同一个库，首次全量运行时就因重复 `seed()` 撞上 `agent_config_versions_pkey`，因此改为独占夹具。覆盖内容如下：
+
+- **CLI-01**：迭代、任务、自动化、Agent 各创建一次再改名，并先执行 `agent targets`。资源均已持久化；同一 Run 的 8 条回执的顺序和资源 ID 都与操作一致；Run 成功结束后原对话出现 1 张 `ACTION_EXECUTED` 结果卡，动作顺序与回执相同。
+- **CLI-02**：删除任务、归档 Agent、完成迭代、删除迭代、删除自动化，均返回 `403 CONFIRMATION_REQUIRED`；修改成员角色、创建 PAT、删除电脑、删除空间、跨组织读取，均返回 `403 RUN_TOKEN_FORBIDDEN`。之后回读确认：任务未删除、Agent 未归档、迭代仍为 planned、自动化仍存在、角色仍为 OWNER、PAT 数为 0、空间仍存在，回执数保持 8。
+- **CLI-03**：成功、失败、取消请求、租约过期四种情况，各用一个独立 Run。每轮先在 RUNNING 状态下成功更新一次，得到 1 条回执；状态变化后用同一令牌，认证返回拒绝，CLI 返回 401（退出码 4）；资源保留首次更新的值，回执数仍为 1。
+
+### SQL（返修）
+
+- `CREATE OR REPLACE FUNCTION openfox_private.authenticate_run_execution_token(bytea)`：改为 plpgsql 实现，签名和返回列不变。随后重新执行 `REVOKE ALL ... FROM PUBLIC; GRANT EXECUTE ... TO openfox_app;`。
+- 不新增表、列、索引或策略，不改写数据，不产生表锁，只替换函数定义。
+- **执行顺序**：在 000177 之后执行。已部署 000177 的环境只需追加执行 000178，应用无需重启。
+- **回滚**：重新执行 000177 中的函数定义即可，但会恢复 401 缺陷，不建议这样做。
+
+### 配置
+
+无变更。
+
