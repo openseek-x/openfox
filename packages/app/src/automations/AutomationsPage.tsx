@@ -23,6 +23,7 @@ import {
   Icon,
   Menu,
   MenuItem,
+  PageHeader,
   Switch,
   useToast,
 } from "@openfox/ui";
@@ -138,12 +139,10 @@ function AutomationsList({
 
   return (
     <div className={`flex flex-col${agent ? "" : " h-full"}`}>
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
-        <h1 className="text-body font-semibold text-fg-default">
-          {t("automations.title")}
-        </h1>
-        {automations.length > 0 && <div className="ml-auto">{create}</div>}
-      </header>
+      <PageHeader
+        title={t("automations.title")}
+        actions={automations.length > 0 ? create : undefined}
+      />
       {automations.length === 0 ? (
         <AutomationsEmpty create={create} agent={Boolean(agent)} />
       ) : (
@@ -285,7 +284,7 @@ function AutomationCard({
           open();
       }}
       aria-label={automation.title}
-      className="flex h-[143px] cursor-pointer flex-col gap-2 rounded-xl border border-line-soft bg-surface-card p-4 shadow-card transition-[border-color,background-color,box-shadow] duration-150 hover:border-line-strong hover:bg-surface-hover/50 motion-reduce:transition-none"
+      className="flex h-[143px] cursor-pointer flex-col gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-4 transition-[border-color,background-color] duration-150 hover:border-line-default hover:bg-surface-hover/50 motion-reduce:transition-none"
     >
       <div className="flex items-center gap-2">
         <AgentAvatar

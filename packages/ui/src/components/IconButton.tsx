@@ -4,7 +4,7 @@ import { cn } from "../cn";
 import { Tooltip } from "./Tooltip";
 
 export type IconButtonStyle =
-  "round" | "ghost-soft" | "outline" | "secondary" | "ghost";
+  "primary" | "round" | "ghost-soft" | "outline" | "secondary" | "ghost";
 export type IconButtonSize = "36" | "32" | "28";
 
 export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -26,10 +26,12 @@ const sizeClass: Record<IconButtonSize, string> = {
 };
 
 const idleClass: Record<IconButtonStyle, string> = {
+  primary:
+    "bg-primary text-fg-inverse enabled:not-aria-disabled:hover:bg-primary/90",
   round:
-    "bg-surface-card shadow-card enabled:not-aria-disabled:hover:border-line-strong enabled:not-aria-disabled:hover:bg-surface-hover",
+    "bg-surface-card enabled:not-aria-disabled:hover:border-line-strong enabled:not-aria-disabled:hover:bg-surface-hover",
   outline:
-    "bg-surface-card shadow-card enabled:not-aria-disabled:hover:border-line-strong enabled:not-aria-disabled:hover:bg-surface-hover",
+    "bg-surface-card enabled:not-aria-disabled:hover:border-line-strong enabled:not-aria-disabled:hover:bg-surface-hover",
   secondary:
     "bg-surface-muted enabled:not-aria-disabled:hover:bg-secondary-hover",
   "ghost-soft":
@@ -57,7 +59,10 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     const radius =
       variant === "round"
         ? "rounded-full"
-        : size === "36" || variant === "ghost-soft" || variant === "secondary"
+        : size === "36" ||
+            variant === "primary" ||
+            variant === "ghost-soft" ||
+            variant === "secondary"
           ? "rounded-lg"
           : "rounded-md";
     const highlighted = [
@@ -84,10 +89,14 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
           bordered &&
             (highlighted && variant === "round"
               ? "border-line-strong"
-              : "border-line-default"),
+              : "border-line-soft"),
           highlighted
-            ? "bg-surface-active text-fg-default"
-            : "text-fg-secondary",
+            ? variant === "primary"
+              ? "bg-primary/85 text-fg-inverse"
+              : "bg-surface-active text-fg-default"
+            : variant === "primary"
+              ? "text-fg-inverse"
+              : "text-fg-secondary",
           !highlighted && idleClass[variant],
           className,
         )}

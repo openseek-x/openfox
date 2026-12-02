@@ -219,7 +219,7 @@ export function InboxPage() {
   return (
     <div className="flex h-full min-w-0 flex-col bg-surface-card">
       <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-subtle px-4">
-        <h1 className="shrink-0 text-body font-semibold text-fg-default">
+        <h1 className="shrink-0 text-body font-medium text-fg-default">
           {t("inbox.title")}
         </h1>
         <span aria-hidden className="h-4 w-px shrink-0 bg-line-soft" />

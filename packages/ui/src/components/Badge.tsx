@@ -47,7 +47,7 @@ export function Badge({
         variant === "soft" && cn("h-5 gap-1 px-2 font-medium", softTone[tone]),
         variant === "outline" &&
           cn(
-            "h-5 gap-1.5 border border-line-default px-2",
+            "h-5 gap-1.5 border border-line-soft px-2",
             tone === "neutral"
               ? "font-medium text-fg-default"
               : "text-fg-muted",

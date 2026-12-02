@@ -27,6 +27,7 @@ import {
   Icon,
   Menu,
   MenuItem,
+  PageHeader,
   Spinner,
   cn,
   useToast,
@@ -151,10 +152,9 @@ export function ViewsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
+      <PageHeader actions={create}>
         <SpacePageTitle space={space.data.name} title={t("views.title")} />
-        <div className="ml-auto">{create}</div>
-      </header>
+      </PageHeader>
       {space.data.status === "retired" && (
         <div className="px-4 pt-3">
           <RetiredBanner message={t("spaces.task.retiredBanner")} />
@@ -192,7 +192,7 @@ export function ViewsPage() {
                       items={group.views.map((v) => v.id)}
                       strategy={verticalListSortingStrategy}
                     >
-                      <ul className="flex flex-col rounded-xl border border-line-default">
+                      <ul className="flex flex-col rounded-[10px] border border-line-subtle">
                         {group.views.map((view) => (
                           <ViewRow
                             key={view.id}

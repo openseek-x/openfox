@@ -4,7 +4,15 @@ import { useParams, useSearchParams } from "react-router-dom";
 
 import type { TaskListQuery } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Avatar, Button, Icon, SearchMenu, Spinner, cn } from "@openfox/ui";
+import {
+  Avatar,
+  Button,
+  Chip,
+  Icon,
+  SearchMenu,
+  Spinner,
+  cn,
+} from "@openfox/ui";
 
 import { keys, useApi } from "../context";
 import { useCreateTaskDialog } from "../tasks/create/CreateTaskProvider";
@@ -131,19 +139,8 @@ export function MyTasksPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line-default px-4 py-1">
-        <h1 className="min-w-0 flex-1 truncate text-body font-medium">
-          {t("myTasks.title")}
-        </h1>
-        <Button
-          size="28"
-          leading={<Icon name="plus" />}
-          className="shrink-0 whitespace-nowrap"
-          onClick={() => openCreate()}
-        >
-          {t("tasks.new")}
-        </Button>
-      </header>
+      {/* 左侧栏已高亮「我的任务」并提供全局新建入口，主区采用单行极简工具栏，保留 sr-only 标题维持无障碍层级 */}
+      <h1 className="sr-only">{t("myTasks.title")}</h1>
       <TaskWorkspace
         key={`${labelParam ?? ""}`}
         orgId={orgId}
@@ -184,18 +181,23 @@ export function MyTasksPage() {
         }
         leading={
           <>
-            <button
+            <Chip
               ref={spaceAnchor}
-              type="button"
+              size="28"
+              pill
+              variant="outline"
               aria-label={`${t("myTasks.spaceFilter")}: ${spaceLabel}`}
               aria-expanded={spaceOpen}
               onClick={() => setSpaceOpen((v) => !v)}
-              className="flex h-8 items-center gap-1.5 rounded-full border border-line-soft bg-surface-card px-3 text-body-sm shadow-card transition-colors duration-100 hover:border-line-default hover:bg-surface-hover motion-reduce:transition-none"
+              leading={
+                <Icon name="layers" size={14} className="text-fg-muted" />
+              }
+              trailing={
+                <Icon name="chevron-down" size={12} className="text-fg-muted" />
+              }
             >
-              <Icon name="layers" size={14} className="text-fg-muted" />
               {spaceLabel}
-              <Icon name="chevron-down" size={12} className="text-fg-muted" />
-            </button>
+            </Chip>
             <SearchMenu
               open={spaceOpen}
               onOpenChange={setSpaceOpen}
@@ -232,7 +234,7 @@ export function MyTasksPage() {
             <div
               role="radiogroup"
               aria-label={t("myTasks.scope")}
-              className="flex items-center gap-1"
+              className="flex flex-wrap items-center gap-1"
             >
               {SCOPES.map((item) => (
                 <button
@@ -242,7 +244,7 @@ export function MyTasksPage() {
                   aria-checked={scope === item}
                   onClick={() => setScope(item)}
                   className={cn(
-                    "h-7 rounded-full px-3 text-body-sm transition-colors duration-100 motion-reduce:transition-none",
+                    "h-7 shrink-0 rounded-full px-2.5 text-body-sm whitespace-nowrap transition-colors duration-100 motion-reduce:transition-none",
                     scope === item
                       ? "bg-surface-active font-medium text-fg-default"
                       : "text-fg-secondary hover:bg-surface-hover hover:text-fg-default",

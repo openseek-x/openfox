@@ -7,18 +7,18 @@ import { useFieldContext } from "./Field";
 export type ControlStyle = "labeled" | "form" | "field";
 
 export const controlFrameClass: Record<ControlStyle, string> = {
-  labeled: "h-9 rounded-lg px-3",
-  form: "h-8 rounded-lg px-2.5",
-  field: "h-8 rounded-md px-2.5",
+  labeled: "h-9 rounded-lg px-3 text-body",
+  form: "h-8 rounded-lg px-2.5 text-body-sm",
+  field: "h-8 rounded-md px-2.5 text-body-sm",
 };
 
-/** 输入框外框的通用样式：描边、聚焦、错误、禁用。 */
+/** 输入框外框的通用样式：轻描边、聚焦柔环、错误、禁用，不叠加冗余阴影。 */
 export function controlShellClass(
   variant: ControlStyle,
   invalid: boolean,
 ): string {
   return cn(
-    "of-control of-input-frame flex min-w-0 items-center gap-2 border bg-surface-card text-body text-fg-default shadow-card transition-[border-color,background-color,box-shadow] duration-150 focus-visible:shadow-none motion-reduce:transition-none",
+    "of-control of-input-frame flex min-w-0 items-center gap-2 border bg-surface-card text-fg-default transition-[border-color,background-color,box-shadow] duration-150 focus-visible:shadow-none motion-reduce:transition-none",
     controlFrameClass[variant],
     invalid
       ? "border-danger focus-within:ring-2 focus-within:ring-danger/15"

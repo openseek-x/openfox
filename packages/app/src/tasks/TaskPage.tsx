@@ -105,6 +105,7 @@ export function TaskPage() {
           <TaskDetailView
             orgId={orgId}
             displayId={id}
+            forceCompact={Boolean(panel.conversationId)}
             onOpenTask={taskParam.open}
             onDeleted={exit.close}
             onExpand={(shown) => exit.restore(shown)}
@@ -137,7 +138,7 @@ export function TaskPage() {
                     size="28"
                     onClick={exit.close}
                   />
-                  <h1 className="min-w-0 flex-1 truncate text-body font-semibold">
+                  <h1 className="min-w-0 flex-1 truncate text-body-sm font-medium">
                     {title}
                   </h1>
                   {actions}

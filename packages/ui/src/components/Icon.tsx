@@ -13,11 +13,11 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
   label?: string;
 }
 
-/** 小图标保留可读笔画，大尺寸图标为细节留出空间。 */
+/** 精密工作台线宽分档：小图保持 1x 屏清晰，常规尺寸与状态标/侧栏图标一致纤细。 */
 function strokeAtSize(size: number) {
-  if (size <= 14) return 2.5;
-  if (size <= 18) return 2.25;
-  return 1.75;
+  if (size <= 14) return 1.85;
+  if (size <= 18) return 1.75;
+  return 1.6;
 }
 
 export function Icon({

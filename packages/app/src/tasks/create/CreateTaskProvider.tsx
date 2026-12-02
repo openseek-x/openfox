@@ -168,8 +168,8 @@ export function NewTaskButton({
           )
         }
         size="28"
-        variant={inTitleBar ? "ghost-soft" : "outline"}
-        className="aria-expanded:bg-surface-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line-focus"
+        variant={inTitleBar ? "ghost-soft" : "primary"}
+        className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line-focus"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}

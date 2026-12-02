@@ -340,8 +340,11 @@ async function mockApp(
       by_status: [{ status_id: "st1", count: tasks.length }],
     },
     [org + "/spaces/s1/tasks"]: { tasks, next_cursor: null },
-    [org + "/my-tasks/counts"]: { total: 0, by_status: [] },
-    [org + "/my-tasks"]: { tasks: [], next_cursor: null },
+    [org + "/my-tasks/counts"]: {
+      total: tasks.length,
+      by_status: [{ status_id: "st1", count: tasks.length }],
+    },
+    [org + "/my-tasks"]: { tasks, next_cursor: null },
     [org + "/members"]: {
       members: [
         {
@@ -493,8 +496,11 @@ test("OPE-24 light desktop: inbox, tasks, agents, market, and unbound chat", asy
   await expect(page.getByText("OPENFOX-1234")).toBeVisible();
   await snap(page, "light-space-tasks-board");
 
-  const layoutGroup = page.getByRole("group", { name: "布局" });
-  await layoutGroup.getByRole("button", { name: "列表" }).click();
+  await page.getByRole("button", { name: "布局" }).click();
+  await page
+    .getByRole("menu", { name: "布局" })
+    .getByRole("menuitemradio", { name: "列表" })
+    .click();
   await expect(
     page.getByRole("button", { name: "空间默认", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -510,11 +516,12 @@ test("OPE-24 light desktop: inbox, tasks, agents, market, and unbound chat", asy
   await expectWindowFits(page);
   await snap(page, "light-space-tasks-list");
 
-  // 3. 我的任务页统一顶栏
+  // 3. 我的任务页单行极简工具栏 + 无障碍标题
   await page.goto("/o/o1/my-tasks");
   await expect(
     page.getByRole("heading", { level: 1, name: "我的任务" }),
-  ).toBeVisible();
+  ).toBeAttached();
+  await expect(page.getByRole("toolbar", { name: "任务工具栏" })).toBeVisible();
   await expectWindowFits(page);
 
   // 4. 组织 Agent 页：统一页头 + 在线/离线/未绑定电脑状态 + 绑定电脑按钮
@@ -558,9 +565,10 @@ test("OPE-24 dark desktop: tasks list, agents, and inbox", async ({ page }) => {
   await mockApp(page, { locale: "zh-CN", theme: "dark" });
 
   await page.goto("/o/o1/spaces/s1/tasks");
+  await page.getByRole("button", { name: "布局" }).click();
   await page
-    .getByRole("group", { name: "布局" })
-    .getByRole("button", { name: "列表" })
+    .getByRole("menu", { name: "布局" })
+    .getByRole("menuitemradio", { name: "列表" })
     .click();
   await expect(page.getByText("OPENFOX-1234")).toBeVisible();
   await expectWindowFits(page);
@@ -671,4 +679,46 @@ test("OPE-24 UI-02: linked-task AI panel header exposes the full title at 700px 
     await expectWindowFits(page);
     await snap(page, `ui02-linked-panel-${width}`);
   }
+});
+
+test("OPE-44 design system & split layout: light/dark MyTasks, auto-compact task+chat split, and narrow 700px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApp(page, { locale: "zh-CN", theme: "light" });
+
+  // 1. 浅色 1440x900：我的任务单行工具栏 + 侧栏实心主色 + 固定底栏
+  await page.goto("/o/o1/my-tasks");
+  await expect(page.getByRole("toolbar", { name: "任务工具栏" })).toBeVisible();
+  await expect(page.getByText("OPENFOX-1234")).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-light-mytasks-1440x900");
+
+  // 2. 浅色 1440x900：任务详情 + AI 对话分栏自动收起右栏 + 底栏紧凑上下文环
+  await page.goto("/o/o1/tasks/OPENFOX-1234?view=chat&conversationId=c2");
+  await expect(
+    page.getByRole("complementary", { name: "AI 面板" }),
+  ).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "属性" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("group", { name: "属性" })).toBeVisible();
+  await expect(page.locator('[data-context-usage="compact"]')).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-light-task-chat-split-1440x900");
+
+  // 3. 窄屏 700x800：零横向溢出
+  await page.setViewportSize({ width: 700, height: 800 });
+  await page.goto("/o/o1/my-tasks");
+  await expect(page.getByRole("toolbar", { name: "任务工具栏" })).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-narrow-700x800");
+
+  // 4. 深色 1440x900：我的任务单行工具栏与侧栏主按钮对比度
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApp(page, { locale: "zh-CN", theme: "dark" });
+  await page.goto("/o/o1/my-tasks");
+  await expect(page.getByRole("toolbar", { name: "任务工具栏" })).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-dark-mytasks-1440x900");
 });

@@ -9,7 +9,7 @@ export function Table({
 }: HTMLAttributes<HTMLTableElement>) {
   return (
     <table
-      className={cn("w-full border-collapse text-left text-body", className)}
+      className={cn("w-full border-collapse text-left text-body-sm", className)}
       {...rest}
     />
   );

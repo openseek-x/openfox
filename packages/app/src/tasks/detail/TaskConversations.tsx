@@ -90,8 +90,10 @@ export function ConversationRow({
   return (
     <li
       className={cn(
-        "relative flex w-full min-w-0 flex-col rounded-lg border border-line-default p-3 text-left text-body-sm hover:bg-surface-hover",
-        compact ? "gap-1" : "gap-3",
+        "relative flex w-full min-w-0 flex-col text-left text-body-sm transition-colors duration-100 motion-reduce:transition-none",
+        compact
+          ? "gap-0.5 rounded-lg px-2 py-1.5 hover:bg-surface-hover"
+          : "gap-2.5 rounded-xl border border-line-subtle/80 bg-surface-muted/45 p-3 hover:bg-surface-muted/70",
         active && "bg-surface-active",
       )}
     >
@@ -165,7 +167,7 @@ export function ConversationRow({
         messages.length > 0 && (
           <span
             id={previewId}
-            className="flex min-w-0 flex-col gap-2 border-t border-line-default pt-3"
+            className="flex min-w-0 flex-col gap-1.5 border-t border-line-subtle pt-2.5"
           >
             {messages.map((message) => (
               <span

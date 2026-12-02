@@ -9,6 +9,7 @@ import {
   Icon,
   Menu,
   MenuItem,
+  PageHeader,
   Select,
   TextInput,
   type IconName,
@@ -150,8 +151,8 @@ export function SkillsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
-        <h1 className="flex min-w-0 items-center gap-1.5 text-body font-semibold text-fg-default">
+      <PageHeader actions={addMenu}>
+        <h1 className="flex min-w-0 items-center gap-1.5 text-body font-medium text-fg-default">
           <span
             className="truncate font-normal text-fg-muted"
             title={space.data?.name}
@@ -161,8 +162,7 @@ export function SkillsPage() {
           <Icon name="chevron-right" size={12} className="text-fg-subtle" />
           <span className="shrink-0">{t("skills.title")}</span>
         </h1>
-        {addMenu && <div className="ml-auto">{addMenu}</div>}
-      </header>
+      </PageHeader>
       {empty ? (
         <div className="flex flex-1 items-center justify-center p-6">
           <div className="flex w-[448px] max-w-full flex-col items-start gap-4">
@@ -364,7 +364,7 @@ function SkillCard({ skill, onOpen }: { skill: Skill; onOpen: () => void }) {
       type="button"
       aria-label={t("skills.card.open", { name: skill.name })}
       onClick={onOpen}
-      className="flex w-full flex-col gap-2.5 rounded-xl border border-line-default bg-surface-card px-4 py-3.5 text-left hover:bg-surface-hover"
+      className="flex w-full flex-col gap-2 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3 text-left transition-[border-color,background-color] duration-150 hover:border-line-default hover:bg-surface-hover/60 motion-reduce:transition-none"
     >
       <span className="flex items-baseline gap-2">
         <span className="truncate font-mono text-body font-medium">

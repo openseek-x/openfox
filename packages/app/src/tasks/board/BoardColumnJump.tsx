@@ -45,9 +45,9 @@ export function BoardColumnJump({
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line-default text-body-sm text-fg-secondary not-aria-expanded:hover:bg-surface-hover aria-expanded:bg-surface-active @2xl:w-auto @2xl:px-3"
+          className="inline-flex size-7 shrink-0 items-center justify-center gap-1.5 rounded-full border border-line-soft bg-surface-card text-caption text-fg-secondary not-aria-expanded:hover:border-line-default not-aria-expanded:hover:bg-surface-hover aria-expanded:bg-surface-active @2xl:w-auto @2xl:px-2.5"
         >
-          <Icon name="target" />
+          <Icon name="target" size={14} />
           <span className="hidden @2xl:inline">{label}</span>
         </button>
       </Tooltip>

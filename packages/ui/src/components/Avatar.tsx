@@ -18,18 +18,20 @@ export interface AvatarProps {
   glyph?: ReactNode;
   /** 离线时降低透明度（成员页离线 Agent） */
   offline?: boolean;
+  /** 密集动态流用的低饱和中性头像样式，避免连续系统日志产生彩点噪音 */
+  subtle?: boolean;
   className?: string;
 }
 
 const palette = [
-  "#f59e0a",
-  "#2171cc",
-  "#139948",
-  "#8b5cf6",
-  "#e11d48",
-  "#0891b2",
-  "#ea580c",
-  "#4f46e5",
+  "#d98a2b",
+  "#4b7ec9",
+  "#2f9e62",
+  "#7c6cc4",
+  "#c95472",
+  "#2a8f9e",
+  "#d46a3b",
+  "#5b6bc0",
 ];
 
 /** 按名字取稳定颜色，同一个人每次显示同一种颜色。 */
@@ -65,6 +67,7 @@ export function Avatar({
   color,
   glyph,
   offline = false,
+  subtle = false,
   className,
 }: AvatarProps) {
   const fontSize = size <= 20 ? 10 : size <= 24 ? 12 : size >= 64 ? 24 : 14;
@@ -76,18 +79,23 @@ export function Avatar({
         width: size,
         height: size,
         fontSize,
-        background: src
-          ? undefined
-          : kind === "agent" && glyph
+        background:
+          src || subtle
             ? undefined
-            : (color ?? avatarColor(name)),
+            : kind === "agent" && glyph
+              ? undefined
+              : (color ?? avatarColor(name)),
       }}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden font-medium text-fg-inverse select-none",
+        "inline-flex shrink-0 items-center justify-center overflow-hidden font-medium select-none",
+        subtle
+          ? "bg-surface-muted text-fg-secondary ring-1 ring-inset ring-line-subtle"
+          : "text-fg-inverse",
         kind === "user" ? "rounded-full" : agentRadius[size],
         kind === "agent" &&
           Boolean(glyph) &&
           !src &&
+          !subtle &&
           "bg-accent-soft text-accent",
         offline && "opacity-50 grayscale",
         className,

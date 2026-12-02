@@ -20,7 +20,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div
         className={cn(
-          "of-control of-input-frame flex min-w-0 gap-2 rounded-lg border bg-surface-card py-2.5 pr-2.5 pl-3 text-body shadow-card transition-[border-color,background-color,box-shadow] duration-150 motion-reduce:transition-none",
+          "of-control of-input-frame flex min-w-0 gap-2 rounded-lg border bg-surface-card py-2 pr-2.5 pl-3 text-body-sm transition-[border-color,background-color,box-shadow] duration-150 motion-reduce:transition-none",
           isInvalid
             ? "border-danger focus-within:ring-2 focus-within:ring-danger/15"
             : "border-line-default focus-within:border-line-focus focus-within:ring-2 focus-within:ring-line-focus/15",

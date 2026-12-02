@@ -794,20 +794,23 @@ function ConversationViewContent({
                 {t("chat.fork.notice")} {t("chat.fork.limits")}
               </p>
             )}
-            <ContextUsage
-              orgId={orgId}
-              runId={conversation?.run?.id}
-              effective={
-                crew
-                  ? null
-                  : (overrides.controls?.effective ??
-                    conversation?.effective ??
-                    newDefaults)
-              }
-            />
             <Composer
               showAssistantActions={assistantLanding}
               landingComposer={assistantLanding && !conversationId}
+              contextIndicator={
+                <ContextUsage
+                  compact
+                  orgId={orgId}
+                  runId={conversation?.run?.id}
+                  effective={
+                    crew
+                      ? null
+                      : (overrides.controls?.effective ??
+                        conversation?.effective ??
+                        newDefaults)
+                  }
+                />
+              }
               notice={
                 <>
                   {pending && !send.isPending && (

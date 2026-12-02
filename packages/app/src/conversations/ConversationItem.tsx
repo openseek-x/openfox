@@ -16,20 +16,20 @@ import {
   type DisplayStatus,
 } from "./model";
 
-/** 列表状态字颜色（Figma Sidebar/ConversationItem：等你回复为红、等你审阅为黄） */
-const statusText: Record<DisplayStatus, string> = {
-  WORKING: "text-accent",
-  QUEUED: "text-accent",
-  WAITING: "text-danger",
-  REVIEW: "text-warning",
-  ERROR: "text-danger",
-  DONE: "text-info",
-  DISCARDED: "text-fg-muted",
-  ABORTED: "text-fg-muted",
-  IDLE: "text-fg-muted",
+/** 列表状态胶囊样式：低饱和淡彩底色，降低侧栏视觉噪音 */
+const statusPill: Record<DisplayStatus, string> = {
+  WORKING: "bg-accent-soft text-accent",
+  QUEUED: "bg-accent-soft text-accent",
+  WAITING: "bg-danger-soft text-danger",
+  REVIEW: "bg-warning-soft text-warning",
+  ERROR: "bg-danger-soft text-danger",
+  DONE: "bg-info-soft text-info",
+  DISCARDED: "bg-surface-muted text-fg-muted",
+  ABORTED: "bg-surface-muted text-fg-muted",
+  IDLE: "bg-surface-muted text-fg-muted",
 };
 
-/** 状态字：图标 + 文案（Sidebar/ConversationItem 第二行）；IDLE 不显示 */
+/** 状态胶囊：图标 + 文案（Sidebar/ConversationItem 第二行）；IDLE 不显示 */
 export function StatusWord({
   status,
   className,
@@ -43,12 +43,12 @@ export function StatusWord({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1",
-        statusText[status],
+        "inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-px text-[11px] leading-4 font-medium",
+        statusPill[status],
         className,
       )}
     >
-      <Icon name={meta.icon} size={12} />
+      <Icon name={meta.icon} size={11} />
       {t(meta.label)}
     </span>
   );
@@ -241,11 +241,18 @@ export function ConversationItem({
           className="flex flex-col gap-0.5 rounded-lg px-2 py-[var(--density-chat-padding,6px)] text-left outline-none focus-visible:ring-2 focus-visible:ring-line-focus"
         >
           <span className="flex items-center gap-1.5">
+            <AgentAvatar
+              agentId={conversation.agent.id}
+              spaceId={conversation.agent.space_id}
+              name={conversation.agent.name}
+              avatar={conversation.agent.avatar}
+              size={16}
+            />
             {conversation.task && (
               <Icon
                 name="hifox-clipboard-task"
-                size={14}
-                className="shrink-0 text-accent"
+                size={13}
+                className="shrink-0 text-fg-muted"
               />
             )}
             <span
@@ -253,39 +260,32 @@ export function ConversationItem({
                 "min-w-0 flex-1 truncate text-body-sm",
                 conversation.unread
                   ? "font-semibold text-fg-default"
-                  : "font-medium text-fg-secondary",
+                  : "font-medium text-fg-default/90",
               )}
             >
               {label}
             </span>
-            <AgentAvatar
-              agentId={conversation.agent.id}
-              spaceId={conversation.agent.space_id}
-              name={conversation.agent.name}
-              avatar={conversation.agent.avatar}
-              size={20}
-            />
           </span>
           <span
             className={cn(
-              "flex items-center gap-1.5 text-caption text-fg-muted",
+              "flex items-center gap-1.5 pl-[22px] text-caption text-fg-muted",
               hasActions &&
                 (onComplete && menuItems.length
                   ? "pointer-coarse:pr-14"
                   : "pointer-coarse:pr-7"),
             )}
           >
-            <StatusWord status={displayStatus(conversation)} />
             <span className="min-w-0 flex-1 truncate">{preview}</span>
             <span
               className={cn(
-                "shrink-0",
+                "shrink-0 text-[11px] tabular-nums text-fg-subtle",
                 hasActions &&
                   "pointer-fine:group-hover:invisible pointer-fine:group-focus-within:invisible pointer-fine:group-has-[[aria-expanded=true]]:invisible",
               )}
             >
               {formatRelativeTime(time, locale)}
             </span>
+            <StatusWord status={displayStatus(conversation)} />
           </span>
         </Link>
       )}
