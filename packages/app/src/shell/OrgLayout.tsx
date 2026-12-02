@@ -177,7 +177,7 @@ export function OrgLayout() {
   useOrgEvents(orgId);
   // 阶段 3a · 正在查看的空间被删除时跳回收件箱
   useDeletedSpaceRedirect(orgId);
-  // 桌面端：本机还没注册时自动注册到当前组织（参照 HiFox）
+  // 桌面端：本机还没注册时自动注册到当前组织
   useAutoRegisterLocal(orgId);
 
   useEffect(() => {

@@ -2,9 +2,9 @@
 
 ## 现象与范围
 
-在一台 macOS arm64 开发机上，HiFox 0.4.569 报告了六个 CLI。OpenFox 0.1.3 使用 launchd 提供的 `/usr/bin:/bin:/usr/sbin:/sbin` 时只识别 Codex 和 Claude Code。给原有探测器加上本机 NVM 的 bin 目录后，OpenCode、Pi、Gemini 也能被发现。Cursor 原先没有探测器。
+在一台 macOS arm64 开发机上，参考产品 0.4.569 报告了六个 CLI。OpenFox 0.1.3 使用 launchd 提供的 `/usr/bin:/bin:/usr/sbin:/sbin` 时只识别 Codex 和 Claude Code。给原有探测器加上本机 NVM 的 bin 目录后，OpenCode、Pi、Gemini 也能被发现。Cursor 原先没有探测器。
 
-本次对齐的是同机可观察的安装发现、手动路径、启动缓存和心跳行为。HiFox 在多个非活动 Node 版本之间的全部排序规则尚未证实。模型请求、供应商账号登录和新增 Cursor 执行协议不在本次范围内。
+本次对齐的是同机可观察的安装发现、手动路径、启动缓存和心跳行为。参考产品在多个非活动 Node 版本之间的全部排序规则尚未证实。模型请求、供应商账号登录和新增 Cursor 执行协议不在本次范围内。
 
 ## 实现与决定
 
@@ -25,9 +25,9 @@
 | OpenCode | `~/.nvm/versions/node/v22.23.1/bin/opencode` | 1.19.5 | 可运行 |
 | Pi | `~/.nvm/versions/node/v22.23.1/bin/pi` | 1.5.0 | 可运行 |
 
-表内四个“可运行”来自适配器的实时报告，本次没有发起模型请求。同机六个安装入口与 HiFox 一致。HiFox 的 Codex 版本显示为 0.171.0，OpenFox 显示该二进制返回的完整后缀。HiFox 的五个用户工具命中其后台 PATH。OpenFox 在最小 PATH 下能从登录 shell 或常见工具目录找到相同入口。CodeBuddy 和 Hermes 在该机没有通过探测。
+表内四个“可运行”来自适配器的实时报告，本次没有发起模型请求。同机六个安装入口与参考产品一致。参考产品的 Codex 版本显示为 0.171.0，OpenFox 显示该二进制返回的完整后缀。参考产品的五个用户工具命中其后台 PATH。OpenFox 在最小 PATH 下能从登录 shell 或常见工具目录找到相同入口。CodeBuddy 和 Hermes 在该机没有通过探测。
 
-浏览器验收使用临时 PostgreSQL、测试账号、单独注册的设备和新编译的 daemon。验证了真实心跳、Cursor 状态及按钮、OpenCode 错误路径拒绝、正确路径保存、恢复自动发现，以及重启后从六条缓存记录切换到六条实时记录。机器上原有常驻服务未被替换。截图、最小 PATH 探测结果、启动和实时心跳均保存在任务工作区的 `.hifox-task/evidence/`。
+浏览器验收使用临时 PostgreSQL、测试账号、单独注册的设备和新编译的 daemon。验证了真实心跳、Cursor 状态及按钮、OpenCode 错误路径拒绝、正确路径保存、恢复自动发现，以及重启后从六条缓存记录切换到六条实时记录。机器上原有常驻服务未被替换。截图、最小 PATH 探测结果、启动和实时心跳均保存在任务私有目录下的 `evidence/`。
 
 ## 配置、接口与回退
 
@@ -43,4 +43,4 @@
 - 全量 `make check` 的 stage8d 测试在基线即无法编译。`work_directory_path_test.go:164` 使用三个参数，当前 `ReadWorkDirectoryPath` 需要四个。首次全量并行运行还出现了时间上限失败，受影响的 Runtime 和 supervisor 包已低并发复测通过。
 - 以 `VITEST_MAX_WORKERS=3 pnpm test` 重跑完整 Web 测试，2317 项中 2316 项通过。唯一失败为组织切换后导航记忆丢失任务查询参数（`packages/app/src/shell/navMemory.test.tsx:380`）。在未修改的 `master@1f4d3db` 快照单独重跑此用例，得到相同差异；在该快照也复现了 stage8d 编译错误。串行重跑 `make check` 仅余上述 stage8d 失败。桌面套件单独运行 `pnpm --filter @openfox/desktop test`，128 项通过。
 - 重启验收曾发现清空路径后的空映射与重新读取时的 nil 产生不同指纹。统一两者的指纹后，已通过真实 daemon 重启并补充回归测试。
-- 同机比较限于 macOS arm64；其他系统、HiFox 未公开的候选排序，以及供应商账号真实请求均未做等价性验证。
+- 同机比较限于 macOS arm64；其他系统、参考产品未公开的候选排序，以及供应商账号真实请求均未做等价性验证。

@@ -51,7 +51,7 @@ function CopyButton({ text }: { text: string }) {
   return (
     <IconButton
       label={copied ? t("chat.messages.copied") : t("chat.messages.copy")}
-      icon={<Icon name={copied ? "copy-check" : "hifox-copy"} size={14} />}
+      icon={<Icon name={copied ? "copy-check" : "copy"} size={14} />}
       size="28"
       variant="ghost"
       className="text-fg-muted"

@@ -1,4 +1,4 @@
--- 首页收件箱（HiFox 三分区）：expand-only。
+-- 首页收件箱（三分区）：expand-only。
 -- 1. notifications 增加 cleared_at / snoozed_until：收件箱 = 未清理且不在稍后期内，
 --    稍后 = snoozed_until 晚于当前时间，已清理 = cleared_at 非空。旧行两列均为 NULL，
 --    即全部落在「收件箱」分区，与迁移前的列表行为一致。

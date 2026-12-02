@@ -75,11 +75,7 @@ export function ComputerNotice({
             role="status"
             className="mx-auto mb-3 flex w-fit max-w-full items-center gap-1.5 rounded-xl border border-line-default/70 bg-surface-card px-3 py-2 text-body text-fg-default/80"
           >
-            <Icon
-              name="hifox-alert-circle"
-              size={16}
-              className="text-warning"
-            />
+            <Icon name="circle-alert" size={16} className="text-warning" />
             <span>{t("chat.computerNotice.assistantOffline")}</span>
             <button
               type="button"

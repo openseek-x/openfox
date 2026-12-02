@@ -315,7 +315,7 @@ export function useTaskFilterOptions(
       const groups = assigneeGroups(t, people, agents, {
         invitations: invites.candidates,
       });
-      // HiFox lists people, pending invitations, then agents. The "No assignee" choice stands alone.
+      // List people, pending invitations, then agents. The "No assignee" choice stands alone.
       const order = ["none", "people", "invitations", "agents"];
       return order.flatMap((id) => {
         const group = groups.find((group) => group.id === id);

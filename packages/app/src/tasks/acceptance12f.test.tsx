@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App, createQueryClient } from "../App";
 import { backend, json, makeTask, ORG } from "./test-backend";
 
-// HiFox 详情布局：移除独立验收编辑区，保存描述仍只更新描述字段。
+// 详情布局：移除独立验收编辑区，保存描述仍只更新描述字段。
 beforeEach(() =>
   localStorage.setItem(`openfox:onboarding:${ORG}`, JSON.stringify({})),
 );

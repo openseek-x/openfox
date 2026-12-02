@@ -1,4 +1,4 @@
--- Native HiFox has a seventh group between mentions and Agent conversations.
+-- The inbox has a seventh group between mentions and Agent conversations.
 -- Only catalogue positions move; no historical notification is touched.
 SET ROLE openfox_migrator;
 UPDATE openfox.inbox_policy_keys SET position=position+20 WHERE position>=35;

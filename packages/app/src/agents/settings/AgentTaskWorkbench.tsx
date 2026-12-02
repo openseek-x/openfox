@@ -31,7 +31,7 @@ export function agentTaskParams(
 }
 
 /**
- * 阶段 9d-2 · Agent 抽屉「任务」页签的任务工作台（D23，对齐 HiFox）：
+ * 阶段 9d-2 · Agent 抽屉「任务」页签的任务工作台（D23）：
  * 顶部「已指派 / 已创建」两个页签带数量（?agentTaskTab=created，replace）；
  * 下面是固定在 Agent 所在空间的任务工作区：查找、筛选、显示设置（按 agent:<id> 单独存本机，默认列表）。
  * 「已创建」按 created_via_agent 查：Agent 通过空间工具建的任务（task.created 的操作人是 Run 发起人）。

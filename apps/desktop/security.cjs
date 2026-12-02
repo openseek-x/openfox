@@ -157,7 +157,7 @@ function parseRegistrationStatus(stdout) {
 }
 
 /**
- * 网页地址（与 HiFox 一致：桌面端加载服务端提供的网页，接口走网页同源的 /api）。
+ * 网页地址（桌面端加载服务端提供的网页，接口走网页同源的 /api）。
  * 必须是 HTTP(S)，不带账号密码、查询串和片段；未配置返回 null，格式不对抛错。
  */
 function parseWebURL(raw) {

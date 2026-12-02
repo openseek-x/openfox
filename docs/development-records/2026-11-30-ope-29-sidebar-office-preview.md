@@ -1,7 +1,7 @@
 # OPE-29：侧边栏常用办公文件预览优化（对齐 ChatGPT）
 
 - **日期**：2026-11-30
-- **任务**：[OPE-29](https://app.hifox.com/openseek/task/OPE-29)
+- **任务**：OPE-29
 - **分支**：`feat/ope-29-sidebar-office-preview`
 
 ## 一、背景与调研结论

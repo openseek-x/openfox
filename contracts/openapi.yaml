@@ -26930,7 +26930,7 @@ components:
       properties:
         source:
           type: string
-          description: 数据来源，如 hifox；还没导入时为空串
+          description: 数据来源，命令行导入时为 import；还没导入时为空串
         catalog_version:
           type: string
         imported_at:

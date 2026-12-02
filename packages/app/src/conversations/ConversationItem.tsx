@@ -243,7 +243,7 @@ export function ConversationItem({
           <span className="flex items-center gap-1.5">
             {conversation.task && (
               <Icon
-                name="hifox-clipboard-task"
+                name="clipboard-check"
                 size={14}
                 className="shrink-0 text-accent"
               />

@@ -8,7 +8,7 @@ import (
 
 // V04: zero is an estimated value, while nil remains unestimated, including
 // persisted pre-T03 shared views after estimation is disabled and re-enabled.
-func TestHiFoxEstimationZeroAndLegacyView(t *testing.T) {
+func TestEstimationZeroAndLegacyView(t *testing.T) {
 	e := newS3Env(t)
 	o := e.owner()
 	space := e.space.ID
@@ -96,7 +96,7 @@ func TestHiFoxEstimationZeroAndLegacyView(t *testing.T) {
 	}
 }
 
-func TestHiFoxEstimationZeroAndUnestimatedAggregates(t *testing.T) {
+func TestEstimationZeroAndUnestimatedAggregates(t *testing.T) {
 	e := newS3Env(t)
 	o := e.owner()
 	space := e.space.ID

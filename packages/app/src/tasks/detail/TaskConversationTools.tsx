@@ -106,7 +106,7 @@ export function TaskConversationTools({
         )}
       >
         <MenuItem
-          icon={<Icon name="hifox-new-chat" />}
+          icon={<Icon name="square-pen" />}
           disabled={readOnly}
           onSelect={() => setMode("new")}
         >

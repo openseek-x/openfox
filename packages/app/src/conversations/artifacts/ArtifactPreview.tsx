@@ -201,7 +201,7 @@ export function ArtifactPreview({
                   : "border-line-default bg-surface-card text-fg-default hover:bg-surface-hover",
               )}
             >
-              <Icon name="hifox-scan-eye" size={14} />
+              <Icon name="scan-eye" size={14} />
               <span>{t("artifacts.review.annotate")}</span>
             </button>
             {pendingCount > 0 && (

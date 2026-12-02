@@ -15,7 +15,7 @@ import (
 	"openfox/internal/tenancy"
 )
 
-// 首页「小助手」接口（对齐 HiFox：PUT /agents/assistant、会话选择器、草稿卡确认 / 取消）。
+// 首页「小助手」接口（PUT /agents/assistant、会话选择器、草稿卡确认 / 取消）。
 func (h *Handler) registerAssistantRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/organizations/{organizationID}/assistant/work-directory", h.assistantDirectory)
 	mux.HandleFunc("PUT /v1/organizations/{organizationID}/assistant/work-directory", h.assistantDirectory)

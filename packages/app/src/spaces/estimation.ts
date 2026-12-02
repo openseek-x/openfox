@@ -1,4 +1,4 @@
-// 阶段 3a · 任务估时的刻度、显示与转换规则（纯函数，与后端校验保持一致；刻度点数与 HiFox 相同）。
+// 阶段 3a · 任务估时的刻度、显示与转换规则（纯函数，与后端校验保持一致）。
 
 export type EstimationScale =
   | "notUsed"
@@ -319,7 +319,7 @@ export function snapToScale(
   let distance = Infinity;
   for (const item of values) {
     const gap = Math.abs(item - value);
-    // 距离相同时取较大档（与 HiFox 一致）
+    // 距离相同时取较大档
     if (gap <= distance) {
       distance = gap;
       best = item;

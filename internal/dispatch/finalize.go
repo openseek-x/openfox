@@ -37,7 +37,7 @@ func FinalizeConversation(ctx context.Context, tx pgx.Tx, run execution.Run, aut
 		return "", err
 	}
 	body = boundedText(body, maxMessageBody)
-	// 小助手的成功回复里可能带草稿块：拆成正文 + 一条 ACTION_PROPOSAL 草稿卡（对齐 HiFox）。
+	// 小助手的成功回复里可能带草稿块：拆成正文 + 一条 ACTION_PROPOSAL 草稿卡。
 	var proposal *conversations.ProposalPayload
 	if author == AuthorAgent && run.State == execution.StateSucceeded {
 		builtin, err := assistantAgent(ctx, tx, run.AgentID)
@@ -78,7 +78,7 @@ func FinalizeConversation(ctx context.Context, tx pgx.Tx, run execution.Run, aut
 		}
 		messageID = id
 	}
-	// 指派会话：运行成功且 Agent 没有自己设置等待状态时，交给人验收（参照 HiFox，见 task_tools.go）。
+	// 指派会话：运行成功且 Agent 没有自己设置等待状态时，交给人验收（见 task_tools.go）。
 	if err := onAssignmentRunSucceeded(ctx, tx, run); err != nil {
 		return "", err
 	}
@@ -157,7 +157,7 @@ func assistantAgent(ctx context.Context, tx pgx.Tx, agentID string) (bool, error
 	return builtin, err
 }
 
-// proposalSummary 是草稿卡消息的正文（列表预览与通知用），与 HiFox 的「已生成：」一致。
+// proposalSummary 是草稿卡消息的正文（列表预览与通知用），以「已生成：」开头。
 func proposalSummary(proposal conversations.ProposalPayload) string {
 	name := ""
 	switch {

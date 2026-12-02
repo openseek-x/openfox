@@ -32,7 +32,7 @@ import type { SectionProps } from "./BasicSections";
 
 // 阶段 5c · Agent 设置抽屉的技能区块：列出已装配技能，从本空间技能里添加（最多 20 个）、移除。
 // 装配不随配置版本固定，下一次 Run 起生效；没有编辑权限时只读（服务端的 Agent 编辑权限判断是最终依据）。
-// 阶段 9d-1 · 「添加技能」改成来源菜单（复测 D30，照 HiFox）：市场 / 空间技能（下一级）/ 手动创建 / 上传 / URL / Runtime。
+// 阶段 9d-1 · 「添加技能」改成来源菜单（复测 D30）：市场 / 空间技能（下一级）/ 手动创建 / 上传 / URL / Runtime。
 // 后四项先进入 Agent 所在空间的技能库（对话框原有行为），成功后自动装配到当前 Agent，受 20 个上限约束。
 
 type SourceDialog = "create" | "upload" | "url" | "runtime";

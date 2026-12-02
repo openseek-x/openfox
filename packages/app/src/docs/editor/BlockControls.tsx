@@ -288,7 +288,7 @@ export function BlockControls({
             onClick={() => (menuOpen ? closeMenu() : openMenu())}
             className="flex size-5 items-center justify-center rounded text-fg-secondary hover:bg-surface-hover"
           >
-            <Icon name="hifox-more-square" size={14} />
+            <Icon name="ellipsis" size={14} />
           </button>
           <button
             type="button"

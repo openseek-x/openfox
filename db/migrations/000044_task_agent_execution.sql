@@ -1,4 +1,4 @@
--- 任务指派给 Agent 自动执行（参照 HiFox）与 Agent 任务工具。
+-- 任务指派给 Agent 自动执行与 Agent 任务工具。
 --
 -- 仅扩展（expand-only）：
 --   - conversations.origin：USER（默认，原有会话）/ TASK_ASSIGNMENT（指派触发自动创建）。

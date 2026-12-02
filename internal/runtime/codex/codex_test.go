@@ -345,7 +345,7 @@ func TestInstalledCodexCapabilityProbe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 未配置版本名单时不按版本拦截（与 HiFox 一致），是否可运行只取决于登录状态。
+	// 未配置版本名单时不按版本拦截，是否可运行只取决于登录状态。
 	if report.Version == "" || report.Executable == "" || !report.SupportsJSONEvents ||
 		report.Runnable != (report.Login == domainruntime.LoginLoggedIn) {
 		t.Fatalf("incomplete installed Codex report: %#v", report)

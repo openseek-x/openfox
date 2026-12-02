@@ -23,7 +23,7 @@ import (
 	"openfox/internal/runtime"
 )
 
-// 阶段 10d · 会话产物：Agent 用发布工具 openfox_publish_artifact 主动交付文件（照 HiFox：回复里写本地路径不算交付）。
+// 阶段 10d · 会话产物：Agent 用发布工具 openfox_publish_artifact 主动交付文件（回复里写本地路径不算交付）。
 // 工具在电脑端本地执行：解析路径、校验、读取、上传到中心，不把文件读取转发给中心。
 //
 // 允许目录（符号链接解析后必须仍在其中之一）：

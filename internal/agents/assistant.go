@@ -13,7 +13,7 @@ import (
 	"openfox/internal/tenancy"
 )
 
-// 首页「小助手」：每个成员在组织内一个内置的私有 Agent（对齐 HiFox 的 builtinKind = assistant）。
+// 首页「小助手」：每个成员在组织内一个内置的私有 Agent（builtinKind = assistant）。
 // 第一次选 Runtime 时创建，之后切换 Runtime 只追加配置版本；不出现在目录和空间 Agent 列表里，
 // 也不能通过通用的修改接口改名、改可见性或归档。
 const (

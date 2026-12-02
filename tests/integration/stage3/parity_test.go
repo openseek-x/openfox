@@ -7,7 +7,7 @@ import (
 )
 
 // S01: the UI reset patch must preserve unrelated values and persist across sessions.
-func TestHiFoxThemeResetAcrossSessions(t *testing.T) {
+func TestThemeResetAcrossSessions(t *testing.T) {
 	env := newS3Env(t)
 	user := env.newUser()
 	first := env.client(user)
@@ -38,7 +38,7 @@ func TestHiFoxThemeResetAcrossSessions(t *testing.T) {
 }
 
 // S05: exercise existing authorization, persistence, validation and version contract.
-func TestHiFoxTaskTypeIcon(t *testing.T) {
+func TestTaskTypeIcon(t *testing.T) {
 	env := newS3Env(t)
 	owner := env.owner()
 	var taskType struct {

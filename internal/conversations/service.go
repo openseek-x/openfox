@@ -352,7 +352,7 @@ func (s Service) PostMessage(ctx context.Context, tx pgx.Tx, organizationID, con
 	}
 	runMentions := input.Mentions
 	if assistant {
-		// 小助手的 1:1 会话不需要 @，每条消息都交给助手执行（与 HiFox 一致）。
+		// 小助手的 1:1 会话不需要 @，每条消息都交给助手执行。
 		runMentions = []Mention{{AgentID: conversation.AgentID}}
 	}
 	if conversation.CrewID != "" {

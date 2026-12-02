@@ -1,4 +1,4 @@
--- Optional controlled samples for hifox-batch2.spec.ts, disposable databases only.
+-- Optional controlled samples for batch2.spec.ts, disposable databases only.
 -- Detector execution and signed heartbeat persistence are verified by Go tests;
 -- these deliberately mixed statuses exercise the real API/browser read chain.
 \set ON_ERROR_STOP on

@@ -22,7 +22,7 @@ import { AgentAvatar } from "../../../agents/AgentAvatar";
 import { ViewIconPicker, type ViewIconValue } from "../../../views/ViewIcon";
 import { useQuickCommandTargets } from "./queries";
 
-// 阶段 9f · 新建 / 编辑快捷指令表单（字段与 HiFox 一致）。目标值编码为 "agent:<id>" / "crew:<id>"。
+// 阶段 9f · 新建 / 编辑快捷指令表单。目标值编码为 "agent:<id>" / "crew:<id>"。
 
 export interface QuickCommandDraft {
   name: string;

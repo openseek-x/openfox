@@ -71,7 +71,7 @@ async function openRelations(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByRole("dialog", { name: "选择要关联的任务" });
 }
 
-describe("HiFox 指派入口", () => {
+describe("指派入口", () => {
   it.each([null, []])(
     "工作流状态为 %j 时仍能打开任务详情和评论框",
     async (statuses) => {
@@ -254,7 +254,7 @@ describe("HiFox 指派入口", () => {
   });
 });
 
-describe("HiFox 关注者多选", () => {
+describe("关注者多选", () => {
   it("人员和 Agent 即点即存，弹层保持打开，自身关注按钮同步，关闭重开保持结果", async () => {
     const user = userEvent.setup();
     let list: TaskFollower[] = [];
@@ -340,7 +340,7 @@ describe("HiFox 关注者多选", () => {
   });
 });
 
-describe("HiFox 关联任务", () => {
+describe("关联任务", () => {
   it("移除关联同时刷新动态，最后一条移除后隐藏空区块", async () => {
     const user = userEvent.setup();
     let linked = true;

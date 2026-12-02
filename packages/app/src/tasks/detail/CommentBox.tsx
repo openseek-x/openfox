@@ -205,7 +205,7 @@ export function CommentBox({
       }
       const timeline = keys.taskSub(orgId, task.id, "timeline");
       if (replyToId) {
-        // HiFox updates the topic immediately. The activity tab keeps the task
+        // The topic updates immediately. The activity tab keeps the task
         // snapshot until the timeline is opened/refreshed again.
         const roots = [...timeline, "roots"];
         const author = people.find((p) => p.id === saved.author_user_id);
@@ -692,7 +692,7 @@ export function CommentBox({
           <IconButton
             ref={quickAnchor}
             label={t("quickReplies.menuLabel")}
-            icon={<Icon name="hifox-clipboard-task" />}
+            icon={<Icon name="clipboard-check" />}
             size="28"
             disabled={readOnly || send.isPending}
             aria-haspopup="dialog"
@@ -729,7 +729,7 @@ export function CommentBox({
             }
             onClick={() => submit()}
           >
-            <Icon name="hifox-arrow-up" size={16} />
+            <Icon name="arrow-up" size={16} />
           </button>
         </PromptInputActions>
         {quickOpen && (

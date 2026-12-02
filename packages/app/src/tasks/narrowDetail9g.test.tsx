@@ -551,7 +551,7 @@ describe("窄布局 · 只读空间", () => {
   });
 });
 
-describe("HiFox 会话卡片与宽栏", () => {
+describe("会话卡片与宽栏", () => {
   it("动态按创建时间插入真实摘要，原会话跳转保留 ID", async () => {
     mockWidth(600);
     const user = userEvent.setup();

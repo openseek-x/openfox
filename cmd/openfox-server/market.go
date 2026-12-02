@@ -17,7 +17,7 @@ import (
 )
 
 // marketCommand 处理 `openfox-server market import --dir <目录> [--prune] [--dry-run]`：
-// 把 HiFox 格式的数据目录导入市场目录。数据库连接与存储目录沿用 serve 的配置
+// 把市场数据目录导入市场目录。数据库连接与存储目录沿用 serve 的配置
 // （OPENFOX_DATABASE_URL_FILE、OPENFOX_STORAGE_ROOT）；写入以 openfox_migrator 身份进行。
 func marketCommand(args []string) error {
 	if len(args) == 0 || args[0] != "import" {
@@ -25,7 +25,7 @@ func marketCommand(args []string) error {
 	}
 	flags := flag.NewFlagSet("market import", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
-	dir := flags.String("dir", "", "directory with the market data (HiFox format)")
+	dir := flags.String("dir", "", "directory with the market data")
 	prune := flags.Bool("prune", false, "delete skills and templates that are not in the data")
 	dryRun := flags.Bool("dry-run", false, "parse and compare only; write nothing")
 	if err := flags.Parse(args[1:]); err != nil {
@@ -64,7 +64,7 @@ func marketCommand(args []string) error {
 		return fmt.Errorf("connect database: %w", err)
 	}
 	defer conn.Close(context.Background())
-	report, err := market.Import(ctx, conn, storage, data, market.ImportOptions{Source: "hifox", Prune: *prune, DryRun: *dryRun})
+	report, err := market.Import(ctx, conn, storage, data, market.ImportOptions{Prune: *prune, DryRun: *dryRun})
 	if err != nil {
 		return err
 	}

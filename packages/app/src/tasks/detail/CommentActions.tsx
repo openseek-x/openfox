@@ -157,7 +157,7 @@ export function CommentMenu({
       >
         {writable && comment.can_edit && (
           <>
-            <MenuItem icon={<Icon name="hifox-pencil" />} onSelect={onEdit}>
+            <MenuItem icon={<Icon name="pencil" />} onSelect={onEdit}>
               {t("tasks.detail.editComment")}
             </MenuItem>
             <MenuSeparator />
@@ -167,9 +167,7 @@ export function CommentMenu({
           <>
             <MenuItem
               icon={
-                <Icon
-                  name={isResolution ? "rotate-ccw" : "hifox-circle-check"}
-                />
+                <Icon name={isResolution ? "rotate-ccw" : "circle-check"} />
               }
               onSelect={() => change.mutate(!isResolution)}
             >
@@ -195,13 +193,13 @@ export function CommentMenu({
           <>
             <MenuSeparator />
             <MenuItem
-              icon={<Icon name="hifox-file-plus" />}
+              icon={<Icon name="file-plus" />}
               onSelect={() => create(false)}
             >
               {t("tasks.detail.createFromComment")}
             </MenuItem>
             <MenuItem
-              icon={<Icon name="hifox-file-input" />}
+              icon={<Icon name="file-input" />}
               onSelect={() => create(true)}
             >
               {t("tasks.detail.createSubFromComment")}
