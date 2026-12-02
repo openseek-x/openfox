@@ -80,7 +80,7 @@ export function AgentAvatar({
           {spec.value}
         </span>
       ) : (
-        <Icon name="bot" size={glyphSize[size] ?? 18} />
+        <Icon name="robot-head" size={glyphSize[size] ?? 18} />
       )}
       {locked && (
         <span
@@ -277,7 +277,7 @@ export function AvatarPicker({
                 value.kind === "icon" && "bg-surface-active",
               )}
             >
-              <Icon name="bot" />
+              <Icon name="robot-head" />
             </button>
             {AVATAR_MOODS.map((mood) => (
               <button

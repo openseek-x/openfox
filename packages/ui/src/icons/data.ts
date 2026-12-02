@@ -420,6 +420,7 @@ export const iconData = {
   "refresh": lucide["refresh-cw"],
   "refresh-cw": lucide["refresh-cw"],
   "repeat": lucide["repeat"],
+  "robot-head": strokeIcon('<path d="M12 6V3h3"/><rect x="2.5" y="7" width="19" height="14" rx="6" fill="currentColor" fill-opacity=".14"/><path d="M8.5 12v3m7-3v3"/>'),
   "rocket": lucide["rocket"],
   "rotate-ccw": lucide["rotate-ccw"],
   "rotate-cw": lucide["rotate-cw"],

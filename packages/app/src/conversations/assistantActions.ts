@@ -6,7 +6,7 @@ export type AssistantAction = NonNullable<
 
 export const assistantActions = {
   create_agent: {
-    icon: "bot",
+    icon: "robot-head",
     label: "chat.assistant.capabilities.createAgent",
     hint: "chat.assistant.capabilities.createAgentDesc",
     placeholder: "chat.assistant.capabilities.agentPlaceholder",
