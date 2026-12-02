@@ -779,11 +779,16 @@ func (s *stack) waitNewRunDone(conversation, previous string) runRow {
 	return row
 }
 
-// expectReleasedOnce 断言该 Run 的容量预留恰好释放一次、电脑与组织计数回到 0。
-func (s *stack) expectReleasedOnce(runID, deviceID string) {
+// expectReleasedOnce 断言该 Run 的容量预留恰好释放一次。
+func (s *stack) expectReleasedOnce(runID string) {
 	s.t.Helper()
 	s.expect("1", `SELECT count(*)::text FROM openfox.capacity_reservations WHERE run_id = $1::uuid AND status = 'RELEASED'`, runID)
 	s.expect("0", `SELECT count(*)::text FROM openfox.capacity_reservations WHERE run_id = $1::uuid AND status <> 'RELEASED'`, runID)
+}
+
+// expectCapacityIdle 检查电脑和组织均无占用。
+func (s *stack) expectCapacityIdle(deviceID string) {
+	s.t.Helper()
 	s.expect("0", `SELECT reserved_slots::text FROM openfox.physical_devices WHERE id = $1::uuid`, deviceID)
 	s.expect("0", `SELECT reserved_slots::text FROM openfox.organization_capacity WHERE organization_id = $1::uuid`, s.org)
 }

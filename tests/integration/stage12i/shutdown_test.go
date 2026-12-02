@@ -133,7 +133,8 @@ func TestCenterGracefulStopWithRunningRun(t *testing.T) {
 			t.Fatalf("run = %+v\n%s", final, e.diagnostics())
 		}
 		e.expectReply(conversation, "OK")
-		e.expectReleasedOnce(run.ID, e.device.ID)
+		e.expectReleasedOnce(run.ID)
+		e.expectCapacityIdle(e.device.ID)
 		e.expect("0", `SELECT count(*)::text FROM openfox.run_reconciliation_cases WHERE run_id = $1::uuid`, run.ID)
 		// 设备事件从 1 连续上报；中心生成的终态事件使用独立的高位区间。
 		e.expect("true", `SELECT (count(*) = count(DISTINCT sequence) AND min(sequence) = 1 AND max(sequence) = count(*))::text FROM openfox.run_events WHERE run_id = $1::uuid AND sequence <= $2`, run.ID, reconciliation.MaxDeviceEventSequence)
@@ -170,7 +171,8 @@ func TestCenterGracefulStopWithRunningRun(t *testing.T) {
 			t.Fatalf("evidence = %s", got)
 		}
 		e.expect("1", `SELECT count(*)::text FROM openfox.execution_outbox WHERE kind = 'run.finished' AND aggregate_id = $1::uuid`, run.ID)
-		e.expectReleasedOnce(run.ID, e.device.ID)
+		e.expectReleasedOnce(run.ID)
+		e.expectCapacityIdle(e.device.ID)
 		// 停机前已上传的事件仍在；没有自动重试；对话恢复可输入。
 		if !e.outputStored(run.ID, "gate step one") {
 			t.Fatal("events uploaded before the outage were lost")
@@ -229,7 +231,8 @@ func TestDaemonGracefulStopWithRunningRun(t *testing.T) {
 	if !strings.Contains(summary, "DAEMON_SHUTDOWN") {
 		t.Fatalf("run summary = %q", summary)
 	}
-	e.expectReleasedOnce(run.ID, e.device.ID)
+	e.expectReleasedOnce(run.ID)
+	e.expectCapacityIdle(e.device.ID)
 	e.expect("0", `SELECT count(*)::text FROM openfox.run_reconciliation_cases WHERE run_id = $1::uuid`, run.ID)
 	if row := e.journalRow(e.device, run.ID); row.State != "FINISHED" {
 		t.Fatalf("journal = %+v", row)
@@ -293,7 +296,8 @@ func TestDatabaseOutageReadinessAndRecovery(t *testing.T) {
 	if run.State != "SUCCEEDED" {
 		t.Fatalf("run after recovery = %+v\n%s", run, s.diagnostics())
 	}
-	e.expectReleasedOnce(run.ID, e.device.ID)
+	e.expectReleasedOnce(run.ID)
+	e.expectCapacityIdle(e.device.ID)
 	t.Logf("恢复后 %s 电脑在线；新消息 %s 内派发并成功（Run=%s）", online.Round(10*time.Millisecond), time.Since(begin).Round(10*time.Millisecond), run.State)
 	if s.server.exited() || e.daemon.exited() {
 		t.Fatal("center or daemon exited")
