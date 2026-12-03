@@ -419,7 +419,7 @@ async function mockApp(
       },
     },
     [org + "/market/catalog"]: {
-      source: "hifox",
+      source: "import",
       catalog_version: "1",
       imported_at: "2026-10-01T00:00:00Z",
       categories: [],

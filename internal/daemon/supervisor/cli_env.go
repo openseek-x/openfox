@@ -36,7 +36,7 @@ func prepareRunCLITokenFile(stateDir, scope, runID, token string) (string, func(
 	return path, cleanup, nil
 }
 
-// buildCLISection 生成注入给 Agent 的精简 OpenFox CLI 使用说明（对齐 HiFox 体验）。
+// buildCLISection 生成注入给 Agent 的精简 OpenFox CLI 使用说明。
 func buildCLISection(runContext RunContext, cliReady bool) string {
 	if !cliReady {
 		return ""

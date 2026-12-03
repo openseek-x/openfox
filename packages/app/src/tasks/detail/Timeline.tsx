@@ -469,7 +469,7 @@ function ResolvedCard({
         }
         className="group flex w-full items-center gap-2.5 px-4 py-2 text-left text-caption text-fg-muted hover:bg-surface-hover"
       >
-        {!expanded && <Icon name="hifox-circle-check" size={14} />}
+        {!expanded && <Icon name="circle-check" size={14} />}
         <span className="min-w-0 flex-1 truncate">
           {expanded
             ? t("tasks.detail.collapseThread")

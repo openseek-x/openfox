@@ -312,7 +312,7 @@ export function DocxPreviewViewer({
           {editable && onSelect && (
             <IconButton
               label={t("artifacts.browser.region")}
-              icon={<Icon name="hifox-scan-eye" size={14} />}
+              icon={<Icon name="scan-eye" size={14} />}
               active={regionsActive}
               aria-pressed={regionsActive}
               size="28"

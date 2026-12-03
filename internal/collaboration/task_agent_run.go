@@ -11,7 +11,7 @@ import (
 	"openfox/internal/membership"
 )
 
-// 阶段 10b · 指派时选择运行对话（参照 HiFox「选择运行对话」）：
+// 阶段 10b · 指派时选择运行对话：
 //   - reuse（默认）：沿用该任务 + Agent 现有的打开状态指派会话，worker 在里面发「请处理任务 …」；
 //   - new：在同一个任务写事务里把现有的打开状态指派会话降级为普通会话（origin = USER），
 //     worker 处理 ASSIGNED 事件时找不到旧会话，就新建一个，之后的运行都在新会话里进行。

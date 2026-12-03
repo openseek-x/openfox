@@ -32,7 +32,7 @@ import {
 import { useTaskConversations } from "./TaskConversations";
 
 // 阶段 9g · 窄宽度（< 720px，例如任务全页旁开 AI 面板）的任务详情：
-// 不渲染右栏，改为标题上方的「召唤 Agent + 会话标签」和标题下方的属性按钮行（照 HiFox 并排对话布局）。
+// 不渲染右栏，改为标题上方的「召唤 Agent + 会话标签」和标题下方的属性按钮行（并排对话布局）。
 
 /** 会话标签最多直接显示几个，其余收进「+N」菜单。 */
 const MAX_TABS = 2;

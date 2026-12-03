@@ -3,7 +3,7 @@ package collaboration
 // 阶段 3a：空间估时。刻度规则、任务估时校验、估时设置修改（可选批量转换）与转换预览。
 //
 // 存储：tasks.estimate numeric(14,2)，点数刻度存点数，time 刻度存秒；NULL = 未估时。
-// 固定档位刻度的点数与 HiFox 一致（tShirt XS=1 S=2 M=3 L=5 XL=8，扩展 XXL=13 XXXL=21）。
+// 固定档位刻度的点数（tShirt XS=1 S=2 M=3 L=5 XL=8，扩展 XXL=13 XXXL=21）。
 
 import (
 	"context"

@@ -85,7 +85,7 @@ function StatusIcon({ status, icon }: { status: StepStatus; icon: IconName }) {
   if (status === "interrupted")
     return (
       <Icon
-        name="hifox-circle-stop"
+        name="circle-stop"
         size={16}
         className="shrink-0 text-fg-secondary"
       />
@@ -887,7 +887,7 @@ export function WriteRow({ step }: { step: StepView }) {
     <div>
       <StepHeader
         status={status}
-        icon="hifox-file-plus"
+        icon="file-plus"
         label={t(`steps.write.${status}`)}
         detail={step.path ? baseName(step.path) : undefined}
         expanded={open}
@@ -1344,8 +1344,8 @@ export function TurnSummaryRow({
             state === "failed"
               ? "triangle-alert"
               : state === "cancelled"
-                ? "hifox-circle-stop"
-                : "hifox-circle-check"
+                ? "circle-stop"
+                : "circle-check"
           }
           size={16}
           className={state === "done" ? "text-accent" : undefined}

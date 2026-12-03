@@ -16,7 +16,7 @@ import {
 import { useOpenTaskPage, useTaskPageId, useTaskPanel } from "../../navigation";
 
 /**
- * 阶段 10b · 快捷指令「插入到输入框」（照 HiFox）：只填进输入框，不发送。
+ * 阶段 10b · 快捷指令「插入到输入框」：只填进输入框，不发送。
  * - 任务全页已打开并排会话 X（?view=chat&conversationId=X）：追加到 X 的草稿（已有内容时空一行），聚焦输入框，不新建会话；
  * - 没有打开的会话：按快捷指令的目标建挂在该任务上的 SHARED 会话（参数同 run.ts），不发消息，
  *   把提示词写进新会话的草稿，打开 /o/<org>/tasks/<id>?view=chat&conversationId=<新会话> 并聚焦输入框。

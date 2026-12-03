@@ -81,35 +81,35 @@ const STATUS_META: Partial<Record<DisplayStatus, StatusMeta>> = {
   WORKING: {
     label: "chat.status.WORKING",
     tone: "success",
-    icon: "hifox-grid-spinner",
+    icon: "loader",
   },
   QUEUED: {
     label: "chat.status.QUEUED",
     tone: "neutral",
-    icon: "hifox-queue-clock",
+    icon: "list-restart",
   },
   WAITING: {
     label: "chat.status.WAITING",
     tone: "warning",
-    icon: "hifox-hand",
+    icon: "hand",
   },
-  REVIEW: { label: "chat.status.REVIEW", tone: "info", icon: "hifox-scan-eye" },
+  REVIEW: { label: "chat.status.REVIEW", tone: "info", icon: "scan-eye" },
   ERROR: {
     label: "chat.status.ERROR",
     tone: "danger",
-    icon: "hifox-alert-circle",
+    icon: "circle-alert",
   },
   DONE: {
     label: "chat.status.DONE",
     tone: "info",
-    icon: "hifox-circle-check",
+    icon: "circle-check",
   },
   DISCARDED: {
     label: "tasks.detail.discardedMark",
     tone: "muted",
-    icon: "hifox-ban",
+    icon: "ban",
   },
-  ABORTED: { label: "chat.status.ABORTED", tone: "muted", icon: "hifox-ban" },
+  ABORTED: { label: "chat.status.ABORTED", tone: "muted", icon: "ban" },
 };
 
 export function statusMeta(status: DisplayStatus): StatusMeta | null {

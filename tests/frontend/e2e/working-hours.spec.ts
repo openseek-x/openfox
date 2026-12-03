@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 test.skip(
-  process.env.OPENFOX_HIFOX_A04_E2E !== "1",
+  process.env.OPENFOX_A04_E2E !== "1",
   "isolated A04 fixtures required",
 );
 const org = "00000000-0000-0000-0000-0000000000a1",

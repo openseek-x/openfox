@@ -190,7 +190,7 @@ function EmptyFolder({ location }: { location: DocLocation }) {
   const actions = useDocActions();
   return (
     <div className="flex flex-col items-start gap-4 py-16">
-      <Icon name="hifox-empty-library" size={90} />
+      <Icon name="library" size={90} />
       <div className="flex flex-col gap-2">
         <h2 className="text-body font-medium">{t("docs.emptyTitle")}</h2>
         <p className="max-w-md text-body-sm text-fg-muted">

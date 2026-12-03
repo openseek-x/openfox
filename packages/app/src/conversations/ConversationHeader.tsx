@@ -229,7 +229,7 @@ function SessionSwitcher({
         className="max-h-[360px] w-72 overflow-y-auto"
       >
         <MenuItem
-          icon={<Icon name="hifox-new-chat" />}
+          icon={<Icon name="square-pen" />}
           onSelect={() => {
             setOpen(false);
             navigate(newChatPath(orgId, { type: "agent", id: agentId }));
@@ -386,7 +386,7 @@ export function ConversationHeader({
             }
           : {
               key: "complete",
-              icon: "hifox-circle-check",
+              icon: "circle-check",
               label: t("chat.header.complete"),
               disabled: !owner || running,
               onSelect: () =>
@@ -397,14 +397,14 @@ export function ConversationHeader({
             },
         {
           key: "convert",
-          icon: "hifox-file-plus",
+          icon: "file-plus",
           label: t("chat.header.convertToTask"),
           disabled: !owner || hasTask || running,
           onSelect: () => convert.mutate(conversation.id),
         },
         {
           key: "bind",
-          icon: "hifox-file-input",
+          icon: "file-input",
           label: t("chat.header.bindTask"),
           disabled: !owner || hasTask || running,
           onSelect: () => setBinding(true),
@@ -511,13 +511,13 @@ export function ConversationHeader({
           onClick={() => taskParam.open(conversation.task!.display_id)}
           className="ml-1 flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-caption text-fg-secondary hover:bg-control-hover"
         >
-          <Icon name="hifox-clipboard-task" size={12} className="text-accent" />
+          <Icon name="clipboard-check" size={12} className="text-accent" />
           {conversation.task.display_id.toUpperCase()}
         </button>
       )}
       <IconButton
         label={t("chat.header.newSession")}
-        icon={<Icon name="hifox-new-chat" size={16} />}
+        icon={<Icon name="square-pen" size={16} />}
         size="28"
         variant="ghost"
         onClick={() =>
@@ -570,7 +570,7 @@ export function ConversationHeader({
         )}
         icon={
           <Icon
-            name="hifox-star"
+            name="star"
             size={16}
             className={isFavorite ? "text-warning" : undefined}
           />
@@ -592,7 +592,7 @@ export function ConversationHeader({
         title={t("chat.header.settings")}
         className="flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-body-sm text-fg-secondary hover:bg-control-hover"
       >
-        <Icon name="hifox-settings-sliders" size={14} className="shrink-0" />
+        <Icon name="sliders-horizontal" size={14} className="shrink-0" />
         <span className="sr-only whitespace-nowrap @2xl:not-sr-only">
           {t("chat.header.settings")}
         </span>

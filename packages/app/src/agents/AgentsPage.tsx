@@ -270,7 +270,7 @@ export function AgentsPage({ space }: { space?: AgentsPageSpace } = {}) {
         </div>
       ) : entries.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center">
-          <Icon name="hifox-empty-robot" size={64} />
+          <Icon name="bot" size={64} />
           <p className="text-body font-medium">
             {t("agents.directory.emptyTitle")}
           </p>

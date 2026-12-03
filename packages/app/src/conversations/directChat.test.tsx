@@ -156,7 +156,7 @@ describe("human direct chat", () => {
       ).toBe(true),
     );
   });
-  it("rejects self chat on send, matching the HiFox draft entry", async () => {
+  it("rejects self chat on send, matching the draft entry", async () => {
     open(
       (c) =>
         c.path === base && c.method === "POST"

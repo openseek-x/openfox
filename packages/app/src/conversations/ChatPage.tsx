@@ -164,9 +164,7 @@ function ExistingConversation({
   if (!conversation)
     return (
       <PageState
-        icon={
-          <Icon name="hifox-alert-circle" size={28} className="text-danger" />
-        }
+        icon={<Icon name="circle-alert" size={28} className="text-danger" />}
         title={
           isApiError(query.error) && query.error.status === 404
             ? t("chat.page.notFound")
@@ -517,7 +515,7 @@ export function ConversationLayout({
         onOpenSettings={onOpenSettings}
         empty={
           <div className="flex flex-col items-center gap-3 text-center">
-            <Icon name="hifox-bot" size={32} className="text-fg-muted" />
+            <Icon name="bot" size={32} className="text-fg-muted" />
             <p className="text-body text-fg-secondary">
               {t("chat.page.readyEmpty", {
                 title: conversationTitle(conversation) ?? t("chat.untitled"),

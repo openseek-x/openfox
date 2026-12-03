@@ -6,13 +6,13 @@ export type AssistantAction = NonNullable<
 
 export const assistantActions = {
   create_agent: {
-    icon: "hifox-robot-head",
+    icon: "robot-head",
     label: "chat.assistant.capabilities.createAgent",
     hint: "chat.assistant.capabilities.createAgentDesc",
     placeholder: "chat.assistant.capabilities.agentPlaceholder",
   },
   create_task: {
-    icon: "hifox-task-list",
+    icon: "list-checks",
     label: "chat.assistant.capabilities.createTask",
     hint: "chat.assistant.capabilities.createTaskDesc",
     placeholder: "chat.assistant.capabilities.taskPlaceholder",

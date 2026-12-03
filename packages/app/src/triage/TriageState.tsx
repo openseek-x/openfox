@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn, Icon } from "@openfox/ui";
 
 export function TriageIcon({ size = 16 }: { size?: number }) {
-  return <Icon name="hifox-arrow-left-right" size={size} />;
+  return <Icon name="arrow-left-right" size={size} />;
 }
 export function QueueIllustration() {
   return <Icon name="layers" size={96} />;

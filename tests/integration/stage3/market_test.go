@@ -405,7 +405,7 @@ func TestMarketImportAndRead(t *testing.T) {
 	for _, category := range catalog.Categories {
 		counts[category.ID] = [2]int{category.SkillCount, category.TemplateCount}
 	}
-	if catalog.Source != "hifox" || catalog.CatalogVersion != "2026-01-01.1" || catalog.ImportedAt == nil || catalog.Counts.Skills != 3 || catalog.Counts.Templates != 2 ||
+	if catalog.Source != "import" || catalog.CatalogVersion != "2026-01-01.1" || catalog.ImportedAt == nil || catalog.Counts.Skills != 3 || catalog.Counts.Templates != 2 ||
 		len(catalog.Categories) != 3 || counts["productivity"] != [2]int{2, 1} || counts["writing"] != [2]int{2, 1} || counts["empty"] != [2]int{0, 0} {
 		t.Fatalf("catalog = %+v counts %v", catalog, counts)
 	}

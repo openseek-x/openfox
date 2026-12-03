@@ -14,7 +14,7 @@ import (
 	"openfox/internal/membership"
 )
 
-// 收件箱对齐 HiFox：通知按任务（无任务时按对话）聚合成组，组落在三个分区之一。
+// 收件箱：通知按任务（无任务时按对话）聚合成组，组落在三个分区之一。
 // 分区由 cleared_at / snoozed_until 推导，不另存状态：
 //   - inbox：未清理，且没有稍后处理或稍后时间已到
 //   - later：未清理，稍后时间晚于当前时间
@@ -38,7 +38,7 @@ const (
 	InboxImportanceOther   InboxImportance = "other"
 )
 
-// InboxSpaceMode 对应 HiFox 空间筛选的「是 / 不是」。
+// InboxSpaceMode 对应空间筛选的「是 / 不是」。
 type InboxSpaceMode string
 
 const (

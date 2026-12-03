@@ -129,7 +129,7 @@
 | 格式与类型检查 | `pnpm lint`（`set -o pipefail`） | 通过，退出码 0 |
 | 生产构建 | `pnpm build` | 构建完成并输出 `dist`，产物时间晚于本轮测试开始时间；未取到退出码 |
 
-**真实后端复验（非模拟，部分覆盖）**：在本任务 worktree 的开发服务（代理到临时夹具后端）上，用夹具账号登录后打开组织 Agent 页，浅色 1440×900、深色 1440×900、浅色 680×800（DPR 均为 1）下，Agent 卡片显示「离线 · Unnamed device」，根级与主区横向溢出为 0；680px 下页头高 44px，三个按钮均 28px 高、不折行。截图见 `.hifox-task/evidence/live-*.png`。
+**真实后端复验（非模拟，部分覆盖）**：在本任务 worktree 的开发服务（代理到临时夹具后端）上，用夹具账号登录后打开组织 Agent 页，浅色 1440×900、深色 1440×900、浅色 680×800（DPR 均为 1）下，Agent 卡片显示「离线 · Unnamed device」，根级与主区横向溢出为 0；680px 下页头高 44px，三个按钮均 28px 高、不折行。截图见任务私有目录下的 `evidence/live-*.png`。
 
 **未复验项**：
 
@@ -159,5 +159,5 @@
 | 单元与组件测试 | `pnpm exec vitest run packages/i18n/ packages/app/src/shell/ packages/app/src/conversations/` | **通过**（58 文件全过） |
 | 格式、Lint 与类型检查 | `pnpm lint` | **通过**（退出码 0） |
 | Web 生产构建 | `pnpm build` | **通过**（退出码 0） |
-| OPE-24 Playwright E2E（`SIMULATED`） | `OPENFOX_WEB_PORT=4203 OPE24_CAPTURE_DIR=.hifox-task/evidence pnpm exec playwright test tests/frontend/e2e/ope24-ui-optimization.spec.ts` | **通过**（5/5，7.6s） |
+| OPE-24 Playwright E2E（`SIMULATED`） | `OPENFOX_WEB_PORT=4203 OPE24_CAPTURE_DIR=<任务私有目录>/evidence pnpm exec playwright test tests/frontend/e2e/ope24-ui-optimization.spec.ts` | **通过**（5/5，7.6s） |
 | 真实后端视觉与交互复验（4193 → 18094） | Playwright 连接 `http://127.0.0.1:4193`，覆盖 1440×900 浅色/深色与 680×800 窄屏抽屉（DPR=1） | **通过**（`dy=1px`，点击「+」正常弹出选人浮层，浅/深/窄屏溢出均为 `[0, 0]`） |

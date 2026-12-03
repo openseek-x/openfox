@@ -30,7 +30,7 @@ const searchBox = (name: string) => screen.findByRole("textbox", { name });
 afterEach(() => localStorage.clear());
 
 describe("表情选择器", () => {
-  it("没有最近使用时推荐区是原来的 12 个，分类名照 HiFox", async () => {
+  it("没有最近使用时推荐区是原来的 12 个", async () => {
     renderPanel("zh-CN");
     expect(texts(await category("最近使用"))).toEqual(SUGGESTED_EMOJIS);
     const nav = screen.getByRole("tablist", { name: "表情分类" });

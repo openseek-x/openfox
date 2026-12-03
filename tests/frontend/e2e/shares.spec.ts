@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 test.skip(
-  process.env.OPENFOX_HIFOX_BATCH5_E2E !== "1",
+  process.env.OPENFOX_BATCH5_E2E !== "1",
   "requires the isolated batch 5 fixture and test encryption key",
 );
 const org = "00000000-0000-0000-0000-0000000000a1";

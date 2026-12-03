@@ -1,7 +1,7 @@
 package collaboration
 
-// 阶段 3a：推荐任务类型模板（后端常量，参考 HiFox 的 recommended presets）。
-// 名称与描述为英文默认值，界面按 key 翻译；Purposes 是适用的空间用途（HiFox 的 13 个推荐分类映射到 14 个用途）。
+// 阶段 3a：推荐任务类型模板（后端常量，recommended presets）。
+// 名称与描述为英文默认值，界面按 key 翻译；Purposes 是适用的空间用途（13 个推荐分类映射到 14 个用途）。
 
 // TaskTypeTemplate 是一个推荐任务类型。
 type TaskTypeTemplate struct {
@@ -20,7 +20,7 @@ var templatePurposeOrder = []string{
 	"data_science", "other",
 }
 
-// HiFox 推荐分类 → 空间用途。
+// 推荐分类 → 空间用途。
 var (
 	purposeEngineering  = []string{"software_development", "product_management", "data_science"}
 	purposeMarketing    = []string{"marketing"}
@@ -53,7 +53,7 @@ func purposes(groups ...[]string) []string {
 	return result
 }
 
-// TaskTypeTemplates 是全部推荐模板，顺序与 HiFox 一致。
+// TaskTypeTemplates 是全部推荐模板，顺序固定。
 var TaskTypeTemplates = []TaskTypeTemplate{
 	{Key: "task", Name: "Task", Description: "Track general tasks and follow-up tasks", Icon: "check-square", Color: "#64748B",
 		Purposes: append([]string(nil), templatePurposeOrder...)},

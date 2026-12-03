@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Opt in only against a disposable local database. These tests use the real API.
 test.skip(
-  process.env.OPENFOX_HIFOX_BATCH3_E2E !== "1",
+  process.env.OPENFOX_BATCH3_E2E !== "1",
   "requires the isolated batch 3 fixture database",
 );
 const org = "00000000-0000-0000-0000-0000000000a1";

@@ -15,7 +15,7 @@ import (
 	"openfox/internal/membership"
 )
 
-// 小助手高风险确认条与执行结果卡（对齐 HiFox 的 action_proposal / action_executed）：
+// 小助手高风险确认条与执行结果卡（action_proposal / action_executed）：
 // 常规操作由 Agent 通过 openfox CLI 自主执行并由服务端自动生成 ACTION_EXECUTED 结果摘要卡；
 // 仅高风险/不可逆操作允许输出一个 ```openfox-action 确认块，由中心拆成只读 ACTION_PROPOSAL 确认条，
 // 用户点击确认或取消后由服务端执行并追加 ACTION_EXECUTED 消息。
@@ -460,7 +460,7 @@ func AppendAgentMessage(ctx context.Context, tx pgx.Tx, conversationID, agentID,
 	return id, nil
 }
 
-// AssistantSession 是小助手会话选择器里的一项（对齐 HiFox 的 session_picker）。
+// AssistantSession 是小助手会话选择器里的一项（session_picker）。
 // Title 为空时取第一条用户消息的开头，仍为空则前端显示「无标题会话」。
 type AssistantSession struct {
 	ID         string     `json:"id"`

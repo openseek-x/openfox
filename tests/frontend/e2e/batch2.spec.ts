@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Run only with the disposable DB plus hifox-batch2-fixture.sql. No route mocks.
+// Run only with the disposable DB plus batch2-fixture.sql. No route mocks.
 test.skip(
-  process.env.OPENFOX_HIFOX_BATCH2_E2E !== "1",
+  process.env.OPENFOX_BATCH2_E2E !== "1",
   "requires the isolated batch 2 fixture database",
 );
 const org = "00000000-0000-0000-0000-0000000000a1";

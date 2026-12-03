@@ -14,7 +14,7 @@ import (
 	"openfox/internal/execution"
 )
 
-// 任务绑定运行的中心侧逻辑（参照 HiFox）：
+// 任务绑定运行的中心侧逻辑：
 //   - Context 下发任务上下文（RunTask）；
 //   - 指派会话的运行开始时，把「待办」任务改到工作流开始状态；成功结束时把会话设为「等待人工验收」；
 //   - 设备工具接口 CallTool：task_view / task_comment / task_start / conversation_state，只作用于本次运行绑定的任务，
@@ -180,7 +180,7 @@ func onAssignmentRunStarted(ctx context.Context, tx pgx.Tx, run execution.Run) e
 	if err != nil || !assignment {
 		return err
 	}
-	// 新一轮开始时清掉上一轮留下的等待状态（参照 HiFox：新消息清除旧状态），本轮结束时再按结果设置。
+	// 新一轮开始时清掉上一轮留下的等待状态（新消息清除旧状态），本轮结束时再按结果设置。
 	if _, err := tx.Exec(ctx, `
 		UPDATE openfox.conversations SET handoff = 'NONE', version = version + 1, updated_at = clock_timestamp()
 		 WHERE organization_id = openfox_private.current_organization_id() AND id = $1::uuid AND handoff <> 'NONE'`,

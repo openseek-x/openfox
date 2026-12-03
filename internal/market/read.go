@@ -44,7 +44,7 @@ func likePattern(q string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
 }
 
-// 目录里存放的分类与精选包保持 HiFox 的结构（camelCase），读取时转成契约字段。
+// 目录里存放的分类与精选包保持导入数据的结构（camelCase），读取时转成契约字段。
 type catalogCategory struct {
 	ID            string `json:"id"`
 	Name          Text   `json:"name"`

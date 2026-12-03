@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { deviceRegistration } from "./fixtures/deviceRegistration";
 import { expect, test, type Page } from "@playwright/test";
 test.skip(
-  process.env.OPENFOX_HIFOX_R06_E2E !== "1",
+  process.env.OPENFOX_R06_E2E !== "1",
   "requires isolated R06 fixture and ephemeral key",
 );
 const org = "00000000-0000-0000-0000-0000000000a1",
