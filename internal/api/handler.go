@@ -228,7 +228,7 @@ func NewWithDispatch(auth identity.Service, pool *postgres.Pool, secureCookies b
 	h.registerExportRoutes(mux)
 	h.registerBetaFeatureRoutes(mux)
 	h.registerGetStartedRoutes(mux)
-	return mux
+	return h.runTokenGuardMiddleware(mux)
 }
 
 type loginRequest struct {
@@ -478,9 +478,16 @@ func (h *Handler) authenticate(r *http.Request) (authContext, error) {
 	if token == "" {
 		return authContext{}, identity.ErrSessionNotFound
 	}
-	// 个人访问令牌只通过 Authorization 头传递，不接受 cookie；令牌请求不需要 CSRF。
+	// 个人访问令牌与 Run 执行期令牌只通过 Authorization 头传递，不接受 cookie；令牌请求不需要 CSRF。
 	if !viaCookie && identity.IsPersonalAccessToken(token) {
 		principal, err := h.auth.AuthenticatePersonalAccessToken(r.Context(), token)
+		if err != nil {
+			return authContext{}, err
+		}
+		return authContext{principal: principal}, nil
+	}
+	if !viaCookie && identity.IsRunExecutionToken(token) {
+		principal, err := h.auth.AuthenticateRunExecutionToken(r.Context(), token)
 		if err != nil {
 			return authContext{}, err
 		}

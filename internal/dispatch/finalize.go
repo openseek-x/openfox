@@ -3,6 +3,7 @@ package dispatch
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -77,6 +78,25 @@ func FinalizeConversation(ctx context.Context, tx pgx.Tx, run execution.Run, aut
 			body = summary
 		}
 		messageID = id
+	}
+	// 服务端可信操作回执：本 Run 若通过 CLI 真实执行了写操作，自动追加一条结构化 ACTION_EXECUTED 摘要卡。
+	if author == AuthorAgent && run.State == execution.StateSucceeded {
+		receipts, err := LoadRunActionReceipts(ctx, tx, run.ID)
+		if err != nil {
+			return "", err
+		}
+		if len(receipts) > 0 {
+			executed := BuildExecutedPayloadFromReceipts(receipts)
+			encoded, err := json.Marshal(executed)
+			if err != nil {
+				return "", err
+			}
+			summary := conversations.ExecutedSummaryText(executed)
+			if _, err := conversations.AppendAgentMessage(ctx, tx, run.ConversationID, run.AgentID,
+				conversations.MessageKindExecuted, summary, encoded); err != nil {
+				return "", err
+			}
+		}
 	}
 	// 指派会话：运行成功且 Agent 没有自己设置等待状态时，交给人验收（见 task_tools.go）。
 	if err := onAssignmentRunSucceeded(ctx, tx, run); err != nil {
@@ -157,19 +177,18 @@ func assistantAgent(ctx context.Context, tx pgx.Tx, agentID string) (bool, error
 	return builtin, err
 }
 
-// proposalSummary 是草稿卡消息的正文（列表预览与通知用），以「已生成：」开头。
+// proposalSummary 是高风险确认条消息的正文（列表预览与通知用）。
 func proposalSummary(proposal conversations.ProposalPayload) string {
-	name := ""
-	switch {
-	case proposal.Agent != nil:
-		name = proposal.Agent.Name
-	case proposal.Task != nil:
-		name = proposal.Task.Title
+	if proposal.Confirmation != nil {
+		if proposal.Confirmation.Summary != "" {
+			return "待确认：" + proposal.Confirmation.Summary
+		}
+		name := strings.TrimSpace(proposal.Confirmation.Identifier + " " + proposal.Confirmation.Name)
+		if name != "" {
+			return "待确认：" + name
+		}
 	}
-	if name == "" {
-		return "已生成草稿"
-	}
-	return "已生成：" + name
+	return "待确认高风险操作"
 }
 
 // notificationFor 决定终态通知的类型与摘要：失败的 Run 发 RUN_FAILED，摘要取失败原因

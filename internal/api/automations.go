@@ -144,6 +144,11 @@ func (h *Handler) createAutomation(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		result, err = h.automationService().Create(ctx, tx, spaceID, automations.Actor{UserID: call.selected.Actor.UserID}, input)
+		if err == nil {
+			recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+				Action: "create_automation", ResourceType: "automation", SpaceID: spaceID, ResourceID: result.Automation.ID, Name: result.Automation.Title,
+			})
+		}
 		return err
 	})
 	if err != nil {
@@ -223,6 +228,11 @@ func (h *Handler) updateAutomation(w http.ResponseWriter, r *http.Request) {
 		}
 		var err error
 		result, err = h.automationService().Update(ctx, tx, spaceID, automationID, automations.Actor{UserID: call.selected.Actor.UserID}, input)
+		if err == nil {
+			recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+				Action: "update_automation", ResourceType: "automation", SpaceID: spaceID, ResourceID: result.Automation.ID, Name: result.Automation.Title,
+			})
+		}
 		return err
 	})
 	if err != nil {
@@ -269,6 +279,11 @@ func (h *Handler) runAutomation(w http.ResponseWriter, r *http.Request) {
 		}
 		var err error
 		run, err = h.automationService().RunManually(ctx, tx, call.organizationID, spaceID, automationID, call.requester())
+		if err == nil {
+			recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+				Action: "run_automation", ResourceType: "automation", SpaceID: spaceID, ResourceID: automationID, Name: run.Status,
+			})
+		}
 		return err
 	})
 	if err != nil {

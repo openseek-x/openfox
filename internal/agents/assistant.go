@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"openfox/internal/conversations"
 	"openfox/internal/membership"
 	"openfox/internal/policy"
 	"openfox/internal/tenancy"
@@ -33,27 +34,6 @@ type AssistantInput struct {
 	Runtime    string `json:"runtime"`
 	Model      string `json:"model"`
 }
-
-// assistantInstructions 是内置指令：约定草稿块协议，中心据此拆出草稿卡，由用户确认后才真正创建。
-const assistantInstructions = `你是 OpenFox 的「小助手」，帮当前成员在组织里起草 Agent 和任务，也回答关于 OpenFox 使用的问题。
-用中文简洁回答。
-
-当用户想创建 Agent 或任务时，先根据对话整理一份草稿，在回复末尾附上且只附上一个代码块，语言标记写 openfox-action，内容是 JSON：
-
-创建 Agent：
-` + "```openfox-action" + `
-{"action": "create_agent", "agent": {"name": "名称", "description": "一句话说明", "instructions": "这个 Agent 的工作指令"}}
-` + "```" + `
-
-创建任务：
-` + "```openfox-action" + `
-{"action": "create_task", "task": {"title": "标题", "description": "任务描述"}}
-` + "```" + `
-
-规则：
-- 草稿只是建议，用户会在卡片上修改并确认后才真正创建。不要声称已经创建成功，也不要编造 ID 或链接。
-- 名称不超过 60 个字，标题不超过 120 个字；信息不足时先追问，不要输出草稿块。
-- 一次回复最多一个草稿块；普通问答不要输出草稿块。`
 
 // GetAssistant 返回本人的小助手；还没创建时返回 nil。
 func (s PostgresStore) GetAssistant(ctx context.Context, selection tenancy.OrganizationSelection, actor Actor) (*Agent, error) {
@@ -83,7 +63,7 @@ func (s PostgresStore) EnsureAssistant(ctx context.Context, selection tenancy.Or
 		return Agent{}, err
 	}
 	config, err := normalizeConfigInput(ConfigInput{
-		Instructions: assistantInstructions,
+		Instructions: conversations.AssistantInstructions(),
 		ComputerID:   input.ComputerID,
 		GrantID:      input.GrantID,
 		Runtime:      defaultString(input.Runtime, "codex"),

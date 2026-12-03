@@ -187,6 +187,8 @@ runs migrations implicitly.
 - [000174_device_workflow_permission.sql](000174_device_workflow_permission.sql)
 - [000175_default_device_max_runs.sql](000175_default_device_max_runs.sql)
 - [000176_agent_report_comment_attachments.sql](000176_agent_report_comment_attachments.sql)
+- [000177_run_execution_cli.sql](000177_run_execution_cli.sql)
+- [000178_run_execution_token_tenant_context.sql](000178_run_execution_token_tenant_context.sql)
 <!-- /migration-index -->
 
 ## 迁移设计与运维记录
@@ -1216,3 +1218,20 @@ ALTER TABLE openfox.attachments ALTER COLUMN uploaded_by SET NOT NULL;
 ```
 
 正式报告评论本身保留（旧版本把它当作普通智能体评论显示），新增列闲置即可。
+
+## 000177 · Run 执行期 CLI 令牌与可信操作回执
+
+先应用 `000177_run_execution_cli.sql`，再升级中心、执行端与 CLI。脚本只做纯扩展（expand-only）：
+
+- `openfox.runs.execution_token_hash` 保存单次 Run 运行期短生命周期 CLI 令牌（`ofx_run_`）的 SHA-256 哈希，仅在 `RUNNING` 且租约未过期时有效，Run 结束、取消或失租后自动失效；
+- `openfox.run_action_receipts` 记录 Run 通过 CLI 执行的真实写操作回执（受标准租户 RLS 隔离），供 Run 终态自动生成可信 `ACTION_EXECUTED` 结果摘要卡；
+- `openfox_private.authenticate_run_execution_token(bytea)` 为最小权限 `SECURITY DEFINER` 认证函数。
+
+回退旧版本时新列、新表与函数闲置即可，无需迁移数据或降级表结构。
+
+## 000178 · Run 令牌认证在组织上下文内校验成员资格
+
+`000177` 的认证函数以 `openfox_migrator` 身份执行。`openfox.runs` 对它开放了只读策略，`openfox.organization_members` 却受 FORCE RLS 约束且只按当前租户上下文放行；认证发生在建立租户上下文之前，导致有效 Run 的令牌也查不到行，CLI 返回 401。
+
+`000178_run_execution_token_tenant_context.sql` 只替换 `openfox_private.authenticate_run_execution_token(bytea)` 的函数体：先按令牌哈希定位 `RUNNING` 且租约有效的 Run，在函数内安装该组织的 `organization_worker` 上下文，校验发起人凭据与成员资格后立即清除上下文。返回列、执行授权和调用方式不变，不新增表、列或策略，不改写数据。应用该迁移后无需重启即可生效；回退旧版本应用时函数照常可用。
+

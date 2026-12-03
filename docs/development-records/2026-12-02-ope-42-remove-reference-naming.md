@@ -158,3 +158,33 @@
 | `go test -count=1 ./internal/platform/migrations/... ./internal/invitations/...` | 通过 |
 
 本轮只改迁移文件、迁移 README 两行和本记录，没有 Go 代码、配置或前端改动，未重跑全量 `make check` 与前端校验。
+
+## 10. 合入最新 develop（OPE-40 已发布 v0.1.23）
+
+- 背景：PR #50（OPE-40）合入 develop 后，develop 为 `b38afce9c069dd7e8b5ba08104e8d65e5def683b`，PR #51 分支停在 `0182eca`，GitHub 显示 `CONFLICTING`。
+- 做法：在分支上执行 `git merge --no-ff origin/develop`，没有 rebase，也没有 force push。共同祖先为 `2a67d39`。
+- 冲突：只有 `internal/conversations/assistant.go`（1 处）和 `internal/dispatch/finalize.go`（2 处），都是 OPE-42 的注释清理与 OPE-40 的实质改动重叠。处理原则是每处取 develop 一侧，完整保留 OPE-40 的代码，再去掉其中的参考产品名称：
+  - `assistant.go`：保留 OPE-40 的高风险确认条与执行结果卡说明，删掉「对齐 … 的」字样。
+  - `finalize.go` 第 1 处：保留 OPE-40 新增的服务端操作回执逻辑（`LoadRunActionReceipts`、`BuildExecutedPayloadFromReceipts`、追加 `ACTION_EXECUTED` 摘要卡），指派验收注释删掉「参照 …」。
+  - `finalize.go` 第 2 处：`proposalSummary` 的注释取 OPE-40 版本（「高风险确认条消息的正文」）。
+- 同口径清理 OPE-40 新带入的旧名称：`internal/daemon/supervisor/cli_env.go` 的 `buildCLISection` 注释，以及 OPE-40 开发记录中的私有证据目录路径。两处都只改注释或文档文字。
+- 与 develop 的差异：三个 Go 文件相对 `origin/develop` 只有注释差异。Run 级 CLI、Run 令牌认证、操作回执、助手卡片相关代码与 develop 一致。
+- 迁移：`db/migrations/*.sql` 共 178 个文件，按原路径与 `origin/develop` 逐字一致（`git diff origin/develop -- 'db/migrations/*.sql'` 为空），000177、000178 未改动。迁移 README 保留 OPE-42 原有的中性化改动。
+
+### 10.1 验证
+
+| 命令 | 结果 |
+|---|---|
+| `go build ./...` | 通过 |
+| `go vet ./...` | 通过 |
+| `make check-contracts` | `migration manifest valid: 178 files` |
+| `go test ./internal/conversations/... ./internal/dispatch/... ./internal/daemon/supervisor/... ./internal/identity/... ./internal/api/... ./internal/agents/...` | 全部通过 |
+| `go test ./cmd/... ./internal/runtime/...` | 全部通过 |
+| `pnpm lint`（prettier、eslint、typecheck） | 通过 |
+| `vitest run packages/app/src/conversations packages/app/src/agents packages/ui` | 84 个文件、684 项通过 |
+| `pnpm test` | 通过 |
+| `pnpm build` | 通过 |
+| `git diff --check origin/develop` | 无输出 |
+| 旧名称扫描 `git grep -Iic 'hi.\?fox'`、`git ls-files \| grep -i 'hi.\?fox'` | 剩余命中都是第 9 节登记的例外（已发布迁移 7 个文件的注释、000105 文件名、README 中引用它的 2 行）和本记录 |
+
+本轮没有配置、SQL 或迁移变更。需要 PostgreSQL 的集成测试（含 `tests/integration/wp19/ope40_run_cli_test.go`）未在本地运行，以 PR CI 结果为准。

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -14,16 +15,23 @@ import (
 	"openfox/internal/membership"
 )
 
-// 小助手草稿卡（action_proposal / action_executed）：
-// 助手在回复里输出一个 ```openfox-action 代码块，中心写回结果时把它拆成一条
-// ACTION_PROPOSAL 消息；用户在卡片上确认或取消，确认后追加一条 ACTION_EXECUTED 消息。
+// 小助手高风险确认条与执行结果卡（action_proposal / action_executed）：
+// 常规操作由 Agent 通过 openfox CLI 自主执行并由服务端自动生成 ACTION_EXECUTED 结果摘要卡；
+// 仅高风险/不可逆操作允许输出一个 ```openfox-action 确认块，由中心拆成只读 ACTION_PROPOSAL 确认条，
+// 用户点击确认或取消后由服务端执行并追加 ACTION_EXECUTED 消息。
 const (
 	MessageKindText     = "TEXT"
 	MessageKindProposal = "ACTION_PROPOSAL"
 	MessageKindExecuted = "ACTION_EXECUTED"
 
-	ActionCreateAgent = "create_agent"
-	ActionCreateTask  = "create_task"
+	// ActionCreateAgent / ActionCreateTask 仅用于用户消息的 assistant_action 快捷意图提示与 CLI 执行回执，不再生成表单草稿卡。
+	ActionCreateAgent       = "create_agent"
+	ActionCreateTask        = "create_task"
+	ActionDeleteTask        = "delete_task"
+	ActionArchiveAgent      = "archive_agent"
+	ActionCompleteIteration = "complete_iteration"
+	ActionDeleteIteration   = "delete_iteration"
+	ActionDeleteAutomation  = "delete_automation"
 
 	ProposalPending   = "pending"
 	ProposalConfirmed = "confirmed"
@@ -31,6 +39,43 @@ const (
 
 	BuiltinAssistant = "ASSISTANT"
 )
+
+// IsHighRiskProposalAction 判断动作是否属于高风险/不可逆确认动作。
+func IsHighRiskProposalAction(action string) bool {
+	switch action {
+	case ActionDeleteTask, ActionArchiveAgent, ActionCompleteIteration, ActionDeleteIteration, ActionDeleteAutomation:
+		return true
+	default:
+		return false
+	}
+}
+
+// AssistantInstructions 返回内置「小助手」的最新系统指令（由派发层动态注入，避免存量账号固化旧指令）。
+func AssistantInstructions() string {
+	return `你是 OpenFox 的「小助手」，帮当前成员在组织里自主完成查询、创建与管理 Agent、任务、迭代、自动化、专项和小队等操作，也回答关于 OpenFox 使用的问题。
+用中文简洁、直接地回答。
+
+## 1. 常规操作（低/中风险）：直接通过 openfox CLI 自主执行
+当前运行环境已经为你配置好 ` + "`openfox`" + ` CLI 凭据与默认组织/空间。所有查询、创建与编辑操作一律直接执行 ` + "`openfox`" + ` 命令完成，**不要**要求用户填表或弹出选择框：
+- 查询类：` + "`openfox space list`" + `、` + "`openfox member list`" + `、` + "`openfox agent targets`" + `、` + "`openfox agent list`" + `、` + "`openfox task list`" + `、` + "`openfox task meta`" + `、` + "`openfox iteration list`" + `、` + "`openfox automation list`" + `、` + "`openfox project list`" + `、` + "`openfox crew list`" + `、` + "`openfox search`" + `（全部支持 ` + "`--output json`" + `）。
+- 创建/编辑类（可逆操作）：直接调用 ` + "`openfox agent create/update`" + `、` + "`openfox task create/update/comment/run`" + `、` + "`openfox iteration create/update/start/tasks/config`" + `、` + "`openfox automation create/update/run`" + `、` + "`openfox project create/update`" + `、` + "`openfox crew create/update`" + `。
+- 创建 Agent 前，先运行 ` + "`openfox agent targets --output json`" + ` 获取可用的电脑与 Runtime；如缺少关键信息（例如用户未说明想创建什么样的 Agent 或任务），先用纯文字简短追问，不要胡乱猜测，也不要输出表单块。
+- CLI 执行成功后，中心会自动在对话中附加可信的结果摘要卡（带资源直达链接）；你在文字里简洁汇报做了什么与关键参数即可，不要编造未实际创建的 ID 或链接。
+
+## 2. 高风险或不可逆操作：仅使用只读确认条
+以下高风险操作严禁直接执行，必须先用 CLI 查清目标 ID、编号与影响范围，然后在回复末尾附上且只附上一个 ` + "`openfox-action`" + ` 代码块，等待用户点击确认按钮后由系统执行：
+- 删除任务（` + "`delete_task`" + `）、归档 Agent（` + "`archive_agent`" + `）、完成迭代（` + "`complete_iteration`" + `）、删除迭代（` + "`delete_iteration`" + `）、删除自动化（` + "`delete_automation`" + `）。
+
+高风险确认块格式（JSON）：
+` + "```openfox-action" + `
+{"action": "delete_task", "confirmation": {"space_id": "空间UUID", "target_id": "资源UUID", "identifier": "OPE-12", "name": "资源名称", "summary": "删除任务 OPE-12", "impact": "任务将移入回收站，未开始运行将被取消"}}
+` + "```" + `
+完成迭代时可额外带 ` + "`move_unfinished_to`" + `（` + "`backlog`" + ` / ` + "`next`" + ` / ` + "`target`" + `）与 ` + "`target_iteration_id`" + `，并在 ` + "`impact`" + ` 中写明未完成任务的去向。
+- 一次回复最多一个 ` + "`openfox-action`" + ` 代码块；普通问答和已通过 CLI 执行完成的常规操作严禁输出 ` + "`openfox-action`" + ` 代码块。
+
+## 3. 禁止自主执行的控制面极高危操作
+删除或停用空间、移除或解绑电脑、增删组织成员或调整成员角色、管理个人访问令牌、查看或重置 Webhook 签名密钥，一律不得执行，只向用户说明在设置页手动操作。`
+}
 
 var (
 	ErrProposalNotFound = errors.New("conversations: action proposal not found")
@@ -125,34 +170,48 @@ func (s Service) RetryAssistantRun(ctx context.Context, tx pgx.Tx, orgID, conver
 	return err
 }
 
-// AgentDraft / TaskDraft 是模型给出的草稿字段，确认时用户可以修改。
-type AgentDraft struct {
-	Name         string `json:"name"`
-	Description  string `json:"description,omitempty"`
-	Instructions string `json:"instructions,omitempty"`
-}
-
-type TaskDraft struct {
-	Title       string `json:"title"`
-	Description string `json:"description,omitempty"`
+// ConfirmationDraft 描述高风险/不可逆操作的只读确认摘要与目标标识；确认执行时服务端会再次鉴权并校验目标存在。
+type ConfirmationDraft struct {
+	SpaceID           string `json:"space_id,omitempty"`
+	TargetID          string `json:"target_id"`
+	Identifier        string `json:"identifier,omitempty"`
+	Name              string `json:"name"`
+	Summary           string `json:"summary,omitempty"`
+	Impact            string `json:"impact,omitempty"`
+	MoveUnfinishedTo  string `json:"move_unfinished_to,omitempty"`
+	TargetIterationID string `json:"target_iteration_id,omitempty"`
 }
 
 type ProposalPayload struct {
-	Action string      `json:"action"`
-	Status string      `json:"status"`
-	Agent  *AgentDraft `json:"agent,omitempty"`
-	Task   *TaskDraft  `json:"task,omitempty"`
+	Action       string             `json:"action"`
+	Status       string             `json:"status"`
+	Risk         string             `json:"risk,omitempty"`
+	Confirmation *ConfirmationDraft `json:"confirmation,omitempty"`
 }
 
-// ExecutedPayload 记录草稿执行的结果，前端据此渲染「Agent 已就绪」或「任务已创建」卡片。
+// ExecutedAction 是服务端验证过的单条资源执行回执（支持一次 Run 执行多项 CLI 操作合并展示）。
+type ExecutedAction struct {
+	Action       string            `json:"action"`
+	ResourceType string            `json:"resource_type"`
+	SpaceID      string            `json:"space_id,omitempty"`
+	ResourceID   string            `json:"resource_id"`
+	Identifier   string            `json:"identifier,omitempty"`
+	Name         string            `json:"name"`
+	Meta         map[string]string `json:"meta,omitempty"`
+}
+
+// ExecutedPayload 记录执行结果：既支持确认卡片单条执行，也支持 CLI 自主执行的一组服务端可信回执。
 type ExecutedPayload struct {
-	Action     string `json:"action"`
-	ProposalID string `json:"proposal_id"`
-	SpaceID    string `json:"space_id"`
-	AgentID    string `json:"agent_id,omitempty"`
-	TaskID     string `json:"task_id,omitempty"`
-	Identifier string `json:"identifier,omitempty"`
-	Name       string `json:"name"`
+	Action       string           `json:"action"`
+	ResourceType string           `json:"resource_type,omitempty"`
+	ProposalID   string           `json:"proposal_id,omitempty"`
+	SpaceID      string           `json:"space_id,omitempty"`
+	AgentID      string           `json:"agent_id,omitempty"`
+	TaskID       string           `json:"task_id,omitempty"`
+	ResourceID   string           `json:"resource_id,omitempty"`
+	Identifier   string           `json:"identifier,omitempty"`
+	Name         string           `json:"name"`
+	Actions      []ExecutedAction `json:"actions,omitempty"`
 }
 
 // Proposal 是锁定后的待处理草稿。
@@ -165,44 +224,54 @@ type Proposal struct {
 
 var actionBlock = regexp.MustCompile("(?s)```openfox-action[ \\t]*\\r?\\n(.*?)\\r?\\n?```")
 
-// SplitAssistantReply 从助手回复里取出第一个合法的草稿块，返回去掉该块后的正文。
-// 草稿来自模型输出，属于不可信数据：只保留白名单字段并按长度限界；不合法时原样保留正文。
+// SplitAssistantReply 从助手回复里取出第一个合法的高风险确认块，返回去掉该块后的正文。
+// 模型输出属于不可信数据：只接受白名单内的高风险确认动作并按长度限界；不合法或非高风险动作时原样保留正文。
 func SplitAssistantReply(body string) (string, *ProposalPayload) {
 	match := actionBlock.FindStringSubmatchIndex(body)
 	if match == nil {
 		return body, nil
 	}
 	var raw struct {
-		Action string      `json:"action"`
-		Agent  *AgentDraft `json:"agent"`
-		Task   *TaskDraft  `json:"task"`
+		Action       string             `json:"action"`
+		Confirmation *ConfirmationDraft `json:"confirmation"`
 	}
 	if err := json.Unmarshal([]byte(body[match[2]:match[3]]), &raw); err != nil {
 		return body, nil
 	}
-	payload := ProposalPayload{Action: raw.Action, Status: ProposalPending}
-	switch raw.Action {
-	case ActionCreateAgent:
-		if raw.Agent == nil {
-			return body, nil
-		}
-		draft := AgentDraft{
-			Name:         boundDraft(raw.Agent.Name, 255, false),
-			Description:  boundDraft(raw.Agent.Description, 2000, true),
-			Instructions: boundDraft(raw.Agent.Instructions, 20000, true),
-		}
-		payload.Agent = &draft
-	case ActionCreateTask:
-		if raw.Task == nil {
-			return body, nil
-		}
-		draft := TaskDraft{
-			Title:       boundDraft(raw.Task.Title, 500, false),
-			Description: boundDraft(raw.Task.Description, 10000, true),
-		}
-		payload.Task = &draft
-	default:
+	if !IsHighRiskProposalAction(raw.Action) || raw.Confirmation == nil {
 		return body, nil
+	}
+	targetID := strings.TrimSpace(raw.Confirmation.TargetID)
+	spaceID := strings.TrimSpace(raw.Confirmation.SpaceID)
+	if !membership.ValidateUUID(targetID) || (spaceID != "" && !membership.ValidateUUID(spaceID)) {
+		return body, nil
+	}
+	targetIter := strings.TrimSpace(raw.Confirmation.TargetIterationID)
+	if targetIter != "" && !membership.ValidateUUID(targetIter) {
+		targetIter = ""
+	}
+	moveTo := strings.ToLower(strings.TrimSpace(raw.Confirmation.MoveUnfinishedTo))
+	if moveTo != "" && moveTo != "backlog" && moveTo != "next" && moveTo != "target" {
+		moveTo = ""
+	}
+	draft := ConfirmationDraft{
+		SpaceID:           spaceID,
+		TargetID:          targetID,
+		Identifier:        boundDraft(raw.Confirmation.Identifier, 64, false),
+		Name:              boundDraft(raw.Confirmation.Name, 255, false),
+		Summary:           boundDraft(raw.Confirmation.Summary, 500, false),
+		Impact:            boundDraft(raw.Confirmation.Impact, 1000, true),
+		MoveUnfinishedTo:  moveTo,
+		TargetIterationID: targetIter,
+	}
+	if draft.Name == "" {
+		draft.Name = draft.Identifier
+	}
+	payload := ProposalPayload{
+		Action:       raw.Action,
+		Status:       ProposalPending,
+		Risk:         "high",
+		Confirmation: &draft,
 	}
 	text := strings.TrimSpace(body[:match[0]] + body[match[1]:])
 	return text, &payload
@@ -293,9 +362,9 @@ func (s Service) ResolveProposal(ctx context.Context, tx pgx.Tx, proposal Propos
 	if err != nil {
 		return Message{}, err
 	}
-	summary := "草稿已取消"
+	summary := "操作已取消"
 	if executed != nil {
-		summary = "已生成：" + executed.Name
+		summary = "已确认执行：" + strings.TrimSpace(executed.Identifier+" "+executed.Name)
 	}
 	result, err := tx.Exec(ctx, `
 		UPDATE openfox.messages
@@ -315,10 +384,7 @@ func (s Service) ResolveProposal(ctx context.Context, tx pgx.Tx, proposal Propos
 	if executed == nil {
 		return s.loadMessage(ctx, tx, "", proposal.MessageID)
 	}
-	body := "已创建 Agent：" + executed.Name
-	if executed.Action == ActionCreateTask {
-		body = "已创建任务：" + strings.TrimSpace(executed.Identifier+" "+executed.Name)
-	}
+	body := ExecutedSummaryText(*executed)
 	encoded, err := json.Marshal(executed)
 	if err != nil {
 		return Message{}, err
@@ -328,6 +394,35 @@ func (s Service) ResolveProposal(ctx context.Context, tx pgx.Tx, proposal Propos
 		return Message{}, err
 	}
 	return s.loadMessage(ctx, tx, "", id)
+}
+
+// ExecutedSummaryText 生成 ACTION_EXECUTED 消息的纯文本摘要（用于列表预览与通知）。
+func ExecutedSummaryText(executed ExecutedPayload) string {
+	if len(executed.Actions) > 1 {
+		return "已执行 " + strconv.Itoa(len(executed.Actions)) + " 项操作"
+	}
+	target := strings.TrimSpace(executed.Identifier + " " + executed.Name)
+	switch executed.Action {
+	case ActionCreateAgent:
+		return "已创建 Agent：" + executed.Name
+	case ActionCreateTask:
+		return "已创建任务：" + target
+	case ActionDeleteTask:
+		return "已删除任务：" + target
+	case ActionArchiveAgent:
+		return "已归档 Agent：" + executed.Name
+	case ActionCompleteIteration:
+		return "已完成迭代：" + executed.Name
+	case ActionDeleteIteration:
+		return "已删除迭代：" + executed.Name
+	case ActionDeleteAutomation:
+		return "已删除自动化：" + executed.Name
+	default:
+		if target != "" {
+			return "已执行：" + target
+		}
+		return "操作已完成"
+	}
 }
 
 // LoadMessage 按 ID 读取当前组织里的一条消息（调用方负责可见性检查）。
