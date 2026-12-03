@@ -1,11 +1,14 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Dialog } from "@openfox/ui";
 import type { BotMembers, BotRun, BotRunFilter } from "@openfox/api";
 import { useApi } from "../context";
 import { useSpaces } from "../agents/queries";
 import { useOrgPeople, personName } from "../tasks/queries";
-import { botError, botKey, useBotAction } from "./queries";
+import { conversationPath } from "../conversations/ChatPanel";
+import { directChatPath } from "../conversations/DirectChat";
+import { botError, botKey, botPath, useBotAction } from "./queries";
 import { control, MembersInput } from "./BotForm";
 type Props = { org: string; id: string };
 export function BotGrants({ org, id }: Props) {
@@ -132,6 +135,7 @@ export function BotRuns({ org, id }: Props) {
     retry: false,
   });
   const selectedRun = detail.data;
+  const conversation = selectedRun?.conversation;
   const actor = (key: string) => {
     const person = people.data?.find((person) => person.id === key);
     return person ? personName(person) : key;
@@ -243,6 +247,21 @@ export function BotRuns({ org, id }: Props) {
               </p>
             ))}
             {!selectedRun.access.length && <p>没有空间访问记录</p>}
+            {conversation && (
+              <Link
+                className="inline-flex underline"
+                to={
+                  conversation.kind === "bot"
+                    ? botPath(org, conversation.bot_id, conversation.id)
+                    : conversation.kind === "direct"
+                      ? directChatPath(org, conversation.id)
+                      : conversationPath(org, conversation.id)
+                }
+                onClick={() => setSelected(undefined)}
+              >
+                打开关联对话
+              </Link>
+            )}
           </div>
         </Dialog>
       )}

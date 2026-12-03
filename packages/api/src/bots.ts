@@ -112,7 +112,7 @@ export function createBotsApi(http: HttpClient) {
           })
         ).runs,
       run: (org: string, id: string, run: string) =>
-        http.request<BotRun>(
+        http.request<Schema["BotRunDetail"]>(
           path(org, id) + "/runs/" + encodeURIComponent(run),
         ),
     },

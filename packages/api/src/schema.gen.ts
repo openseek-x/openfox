@@ -14261,6 +14261,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BotRunDetail: components["schemas"]["BotRun"] & {
+            /** @description 当前成员可打开的原始对话 */
+            conversation?: {
+                /** @enum {string} */
+                kind: "bot";
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                bot_id: string;
+            } | {
+                /** @enum {string} */
+                kind: "direct" | "space";
+                /** Format: uuid */
+                id: string;
+            };
+        };
         BotMessage: {
             /** Format: uuid */
             id: string;
@@ -23808,7 +23824,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BotRun"];
+                    "application/json": components["schemas"]["BotRunDetail"];
                 };
             };
             default: components["responses"]["Error"];

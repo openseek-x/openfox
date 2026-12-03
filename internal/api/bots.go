@@ -61,7 +61,7 @@ func (h *Handler) registerBotRoutes(mux *http.ServeMux) {
 				if route.admin && !catalog.Admin {
 					return bots.ErrForbidden
 				}
-				result, err = route.operation(botRequest{catalog, call, tx, r, w})
+				result, err = route.operation(botRequest{catalog, call, tx, r.WithContext(ctx), w})
 				return err
 			})
 			if err != nil {
@@ -225,7 +225,7 @@ func (req botRequest) runs() (any, error) {
 		if len(items) == 0 {
 			return nil, bots.ErrForbidden
 		}
-		return items[0], nil
+		return req.catalog.RunDetail(req.request.Context(), req.tx, items[0], req.call.requester())
 	}
 	return map[string]any{"runs": items}, nil
 }
