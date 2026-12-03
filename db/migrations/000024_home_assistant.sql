@@ -1,4 +1,4 @@
--- 首页「小助手」：expand-only，内置助手与对话内草稿卡。
+-- 首页「小助手」：expand-only，对齐 HiFox 的内置助手与对话内草稿卡。
 -- 1. agents.builtin_kind：标记内置助手（目前只有 ASSISTANT）。每个成员在一个组织内最多一个，
 --    必须是本人私有的 Agent；内置助手不参与“同空间 Agent 名称唯一”，避免多人的“小助手”互相冲突。
 -- 2. conversations.title / archived_at：会话重命名与归档，已有会话均为空（无标题、未归档）。
@@ -26,7 +26,7 @@ CREATE UNIQUE INDEX agents_space_name_unique_next
 DROP INDEX openfox.agents_space_name_unique;
 ALTER INDEX openfox.agents_space_name_unique_next RENAME TO agents_space_name_unique;
 
--- 会话标题与归档（会话选择器：重命名、归档 / 恢复）。归档只是从列表收起，不改 lifecycle。
+-- 会话标题与归档（HiFox 的会话选择器：重命名、归档 / 恢复）。归档只是从列表收起，不改 lifecycle。
 ALTER TABLE openfox.conversations
     ADD COLUMN title text,
     ADD COLUMN archived_at timestamptz;

@@ -1,7 +1,7 @@
 -- 阶段 3b「迭代与调度器」：空间迭代设置、迭代表、任务所属迭代、迭代文档链接、调度候选查询。
 --
 -- 仅扩展（expand-only）：
---   - spaces：迭代设置——模式 manual（Jira）/ automatic（Linear）、时长 1–8 周、冷却 0–3 周、
+--   - spaces：迭代设置（与 HiFox 一致）——模式 manual（Jira）/ automatic（Linear）、时长 1–8 周、冷却 0–3 周、
 --     起始星期、时区、自动创建的未来迭代数（1,2,3,4,6,8,10,12,15）、按状态自动加入（已开始 / 已完成）、
 --     下一个迭代编号与自动模式下一个迭代的开始日期。是否启用沿用 000033 的 iterations_enabled。
 --   - iterations：每个空间的迭代。status: planned → active → completed，或 canceled；同一空间最多一个 active

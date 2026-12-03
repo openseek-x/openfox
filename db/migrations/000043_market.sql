@@ -1,9 +1,9 @@
--- 阶段 5d「市场」：平台自建的技能与 Agent 模板目录（数据来自外部市场导入），以及空间技能与市场版本的关联。
+-- 阶段 5d「市场」：平台自建的技能与 Agent 模板目录（数据格式兼容 HiFox 市场），以及空间技能与市场版本的关联。
 --
 -- 仅扩展（expand-only）：
 --   - 市场目录是全平台共用的只读数据，不属于任何组织，所以这几张表不开 RLS：
 --     应用角色 openfox_app 只有 SELECT；写入只由导入工具（openfox-server market import，以 openfox_migrator 身份）完成。
---   - market_catalog：单行（id = 1），目录版本、摘要、来源、分类与精选包（jsonb，结构同导入数据的 catalog）。
+--   - market_catalog：单行（id = 1），目录版本、摘要、来源、分类与精选包（jsonb，结构同 HiFox catalog）。
 --   - market_skills：市场技能（skill_id 为来源方 ID，如 skillhub.ake.dev-god），一个技能只保留当前版本；
 --     多语言字段（name / description / tags）为 {"zh-Hans": …, "en": …} 结构；图标为 https 地址或空。
 --     file_count / total_bytes 与文件清单一致（≤ 100 个、≤ 5 MB，与 5c 空间技能相同上限）。

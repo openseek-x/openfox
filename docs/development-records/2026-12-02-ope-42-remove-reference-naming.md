@@ -10,7 +10,7 @@
 
 已确认的决策（1A 2A 3A 4A）：
 
-1. 历史迁移照改：7 个迁移只改注释，000105 改文件名。已部署的数据库在升级前执行一段修复 SQL（见第 6 节）。
+1. ~~历史迁移照改：7 个迁移只改注释，000105 改文件名。~~ 已在第 9 节撤回：已发布的历史迁移按 `v0.1.22` 逐字节保留，不改文件名，也不需要执行修复 SQL（见第 6 节）。
 2. 市场导入的来源默认值改为 `import`。
 3. 文档保留原意，改成中性说法（「参考产品」、直接描述行为）。迁移 README 的小节标题只保留条目编号。
 4. 删除没有任何引用的迁移重编号映射表 JSON。
@@ -25,9 +25,9 @@
 | 测试 | 42 个 e2e 用例和 7 个 SQL 夹具去掉前缀；2 个 Go 测试文件和 4 个测试函数改名；环境变量改为 `OPENFOX_<X>_E2E`，例如 `OPENFOX_BATCH6_E2E` |
 | 市场导入 | `ImportOptions.Source` 的默认值从旧名改为 `import`；CLI 不再显式传入 Source；契约描述同步修改，并执行 `pnpm gen:api` |
 | 注释与文档 | 约 150 行改为直接描述行为或使用中性说法 |
-| 迁移 | 000021、024、033、034、043、044、087 改注释；000105 改为 `000105_reasoning_and_git_defaults.sql`，SQL 内容不变 |
+| 迁移 | 第 9 节已撤回：000021、024、033、034、043、044、087 及 000105（原名 `000105_hifox_reasoning_and_git_defaults.sql`）与 `v0.1.22` 逐字节一致 |
 
-验收：`git grep -Iic 'hi.\?fox'` 与 `git ls-files | grep -ic 'hi.\?fox'` 的结果都是 0，与改动前的 306 行、53 个文件名相比已清零。
+验收：`git grep -Iic 'hi.\?fox'` 与 `git ls-files | grep -ic 'hi.\?fox'` 的结果都是 0，与改动前的 306 行、53 个文件名相比已清零。第 9 节撤回迁移改动后，例外是已发布迁移本身：7 个迁移文件共 9 行注释、000105 的文件名，以及迁移 README 中引用该文件名的 2 行（本记录除外）。
 
 | 命令 | 结果 |
 |---|---|
@@ -56,65 +56,9 @@
 
 ## 6. SQL 与迁移
 
-没有新增迁移，也没有修改任何 SQL 语句，只改了注释和 000105 的文件名。迁移执行器（`internal/platform/migrations/runner.go` 中的 `ValidateHistory`）会校验已执行迁移的文件名和 sha256，所以**已部署的数据库必须在升级前执行一次**下面的 SQL；全新数据库不需要。
+无新增迁移、无 SQL 语句改动，**不需要执行任何修复 SQL**。
 
-执行顺序：备份 → 以超级用户执行本 SQL → 部署新版本 → `openfox-server migrate --check` / `--apply`。
-
-```sql
--- OPE-42：迁移注释与文件名清理后，修正已部署数据库 openfox_meta.schema_migrations 中的 8 行记录。
--- 适用：已执行过这些迁移的数据库（测试服务器、本地集成库等）；全新数据库不需要执行。
--- 时机：部署本版本、执行 openfox-server migrate --apply 之前；以超级用户或 openfox_meta 属主身份执行一次。
--- 幂等：按迁移编号 + 新旧 checksum 匹配，重复执行结果不变；某行存在但 checksum 既非旧值也非新值时整体回滚。
--- 回滚：退回旧版本代码前，把 filename / checksum_sha256 恢复为旧值（旧 checksum 见每条 IN 列表中的第一个值）。
-\set ON_ERROR_STOP on
-BEGIN;
-DO $$
-BEGIN
-    IF EXISTS (
-        SELECT 1 FROM openfox_meta.schema_migrations m
-          JOIN (VALUES
-            (21, '2956e35078f7407d78b20245c39fa6a59c51e199ef4f1eac697c39f776de1cb4', '2abe7b3817692918b04968e89efab77172f8a5155cb2c4cecdc4980e25a784ff'),
-            (24, '822d3432660e382de91086d994de285a28d20319385fff28506b9bb0b61c605d', '7db4e608fd605f959e5d4ff34a4c2ec795eb327a86b6c6d1b8abc1a4b4f47497'),
-            (33, '5b166c3ab97b3b19088f07d1e8965c6f28defa69e02117d90520785ca4733b64', '24a4aefde8547179a6eb97932a8e3ad6998c6dd6586d489cd8e9da1aa6640a4b'),
-            (34, '262ad3ad7844f2fedd0c200226883d2e8f2ef551b970bb541d0babbfacb89537', '1f198e137736cb85c0c633c431ba368fddc8f7eec7efdc421334b15e726e84f9'),
-            (43, 'e647879c069af66dcee4e8df159929042dfc714c6644f549b2c957156dced8fb', '5f567f17110272ce390ff41ee987b8f5942e18b69d4a71e64d2852d2361c3ccc'),
-            (44, '5dcc6f6a8969e28dc9e5423b42aa85fbcfceea1372df993df612ac2f4e0ac97f', '2ac23cc2b890282ba012a8a51d4bea4935387146ce10d7ba8900a9c52a1ff466'),
-            (87, 'f9879ac135c6982448202fb7b9dabf5377f586df25e7874c90d224a02336f89d', '4bc95b28e49d01737c4907cb25008baf63e7978e6544bb2c2d28e2682fd0156f'),
-            (105, 'dc2cc770338a9e650f9e0a9c992c6f838a4f6e4e2b29f227f2262b5ea2466fc9', 'dc2cc770338a9e650f9e0a9c992c6f838a4f6e4e2b29f227f2262b5ea2466fc9')
-          ) AS v(num, old_sum, new_sum) ON m.migration_number = v.num
-         WHERE m.checksum_sha256 NOT IN (v.old_sum, v.new_sum)
-    ) THEN
-        RAISE EXCEPTION '迁移记录的 checksum 与预期不符，已回滚';
-    END IF;
-END $$;
-UPDATE openfox_meta.schema_migrations
-   SET filename = '000021_home_inbox.sql', checksum_sha256 = '2abe7b3817692918b04968e89efab77172f8a5155cb2c4cecdc4980e25a784ff'
- WHERE migration_number = 21 AND checksum_sha256 IN ('2956e35078f7407d78b20245c39fa6a59c51e199ef4f1eac697c39f776de1cb4', '2abe7b3817692918b04968e89efab77172f8a5155cb2c4cecdc4980e25a784ff');
-UPDATE openfox_meta.schema_migrations
-   SET filename = '000024_home_assistant.sql', checksum_sha256 = '7db4e608fd605f959e5d4ff34a4c2ec795eb327a86b6c6d1b8abc1a4b4f47497'
- WHERE migration_number = 24 AND checksum_sha256 IN ('822d3432660e382de91086d994de285a28d20319385fff28506b9bb0b61c605d', '7db4e608fd605f959e5d4ff34a4c2ec795eb327a86b6c6d1b8abc1a4b4f47497');
-UPDATE openfox_meta.schema_migrations
-   SET filename = '000033_space_settings.sql', checksum_sha256 = '24a4aefde8547179a6eb97932a8e3ad6998c6dd6586d489cd8e9da1aa6640a4b'
- WHERE migration_number = 33 AND checksum_sha256 IN ('5b166c3ab97b3b19088f07d1e8965c6f28defa69e02117d90520785ca4733b64', '24a4aefde8547179a6eb97932a8e3ad6998c6dd6586d489cd8e9da1aa6640a4b');
-UPDATE openfox_meta.schema_migrations
-   SET filename = '000034_iterations.sql', checksum_sha256 = '1f198e137736cb85c0c633c431ba368fddc8f7eec7efdc421334b15e726e84f9'
- WHERE migration_number = 34 AND checksum_sha256 IN ('262ad3ad7844f2fedd0c200226883d2e8f2ef551b970bb541d0babbfacb89537', '1f198e137736cb85c0c633c431ba368fddc8f7eec7efdc421334b15e726e84f9');
-UPDATE openfox_meta.schema_migrations
-   SET filename = '000043_market.sql', checksum_sha256 = '5f567f17110272ce390ff41ee987b8f5942e18b69d4a71e64d2852d2361c3ccc'
- WHERE migration_number = 43 AND checksum_sha256 IN ('e647879c069af66dcee4e8df159929042dfc714c6644f549b2c957156dced8fb', '5f567f17110272ce390ff41ee987b8f5942e18b69d4a71e64d2852d2361c3ccc');
-UPDATE openfox_meta.schema_migrations
-   SET filename = '000044_task_agent_execution.sql', checksum_sha256 = '2ac23cc2b890282ba012a8a51d4bea4935387146ce10d7ba8900a9c52a1ff466'
- WHERE migration_number = 44 AND checksum_sha256 IN ('5dcc6f6a8969e28dc9e5423b42aa85fbcfceea1372df993df612ac2f4e0ac97f', '2ac23cc2b890282ba012a8a51d4bea4935387146ce10d7ba8900a9c52a1ff466');
-UPDATE openfox_meta.schema_migrations
-   SET filename = '000087_direct_chat_inbox_notifications.sql', checksum_sha256 = '4bc95b28e49d01737c4907cb25008baf63e7978e6544bb2c2d28e2682fd0156f'
- WHERE migration_number = 87 AND checksum_sha256 IN ('f9879ac135c6982448202fb7b9dabf5377f586df25e7874c90d224a02336f89d', '4bc95b28e49d01737c4907cb25008baf63e7978e6544bb2c2d28e2682fd0156f');
-UPDATE openfox_meta.schema_migrations
-   SET filename = '000105_reasoning_and_git_defaults.sql', checksum_sha256 = 'dc2cc770338a9e650f9e0a9c992c6f838a4f6e4e2b29f227f2262b5ea2466fc9'
- WHERE migration_number = 105 AND checksum_sha256 IN ('dc2cc770338a9e650f9e0a9c992c6f838a4f6e4e2b29f227f2262b5ea2466fc9', 'dc2cc770338a9e650f9e0a9c992c6f838a4f6e4e2b29f227f2262b5ea2466fc9');
-COMMIT;
-```
-
-回滚：退回旧版本代码前，把这 8 行的 filename 和 checksum_sha256 恢复为旧值（旧 checksum 是每条 IN 列表中的第一个值；000105 的 checksum 不变，只需恢复旧文件名）。
+本分支最初改过 7 个迁移的注释和 000105 的文件名，并为已部署数据库准备了一段 `schema_migrations` 修复 SQL。第 9 节已把这 8 个文件恢复为 `v0.1.22` 的原名和原内容，已部署数据库的台账（176 条）无需任何改动即可通过 `ValidateHistory`，那段修复 SQL 作废，**不得执行**。
 
 ## 7. 剩余风险与后续
 
@@ -195,3 +139,22 @@ COMMIT;
 
 - W01–W04 的浏览器像素对比和 D01/D02 的 macOS 安装包补验需要测试侧执行。
 - W06 五条用例与界面的不同步是已有问题，需另开任务修用例。
+
+## 9. 返修：恢复已发布的历史迁移（任务评论 657bd945）
+
+- 退回依据：线上版本 `v0.1.22`，台账 176 条。PR #51（被测 `3958b3e`）只有 168/176 个历史文件按原路径匹配：000021、000024、000033、000034、000043、000044、000087 因注释改动导致 SHA-256 不符，000105 因改名无法按原名校验。
+- 修复：用 `git checkout v0.1.22 -- <path>` 恢复上述 7 个文件；把 `000105_reasoning_and_git_defaults.sql` 用 `git mv` 改回 `000105_hifox_reasoning_and_git_defaults.sql`，并从 `v0.1.22` 检出原内容，仓库里只保留原名这一份。迁移 README 中引用 000105 的 2 行（索引链接、发布说明）同步改回原名，避免链接失效。README 其余中性化改动保留。
+- 未做：未改任何台账，未执行线上或测试库 SQL。第 6 节的修复 SQL 作废。
+- 决策：已发布的迁移是不可变历史，按原文保留；这些文件中残留的参考产品名称作为第 2 节验收的例外。
+
+### 9.1 验证
+
+| 命令 | 结果 |
+|---|---|
+| 按 `v0.1.22` 全部 176 个 `db/migrations/*.sql` 的原路径，逐个比较 `git show v0.1.22:<path>` 与工作区文件的 SHA-256 | 176/176 匹配，0 不匹配，0 缺失 |
+| 同一脚本比较修复提交中的 blob（`git show <修复提交>:<path>`） | 176/176 匹配，结果见任务评论与 PR |
+| `ls db/migrations/000105*` | 只有 `000105_hifox_reasoning_and_git_defaults.sql` 一份 |
+| `make check-contracts` | `migration manifest valid: 176 files` |
+| `go test -count=1 ./internal/platform/migrations/... ./internal/invitations/...` | 通过 |
+
+本轮只改迁移文件、迁移 README 两行和本记录，没有 Go 代码、配置或前端改动，未重跑全量 `make check` 与前端校验。
