@@ -653,6 +653,20 @@ func (h *DeviceManagementHandler) authenticateUser(r *http.Request) (userAuthCon
 	if token == "" {
 		return userAuthContext{}, identity.ErrSessionNotFound
 	}
+	if !viaCookie && identity.IsPersonalAccessToken(token) {
+		principal, err := h.userAuth.AuthenticatePersonalAccessToken(r.Context(), token)
+		if err != nil {
+			return userAuthContext{}, err
+		}
+		return userAuthContext{principal: principal}, nil
+	}
+	if !viaCookie && identity.IsRunExecutionToken(token) {
+		principal, err := h.userAuth.AuthenticateRunExecutionToken(r.Context(), token)
+		if err != nil {
+			return userAuthContext{}, err
+		}
+		return userAuthContext{principal: principal}, nil
+	}
 	principal, err := h.userAuth.AuthenticateSession(r.Context(), token)
 	if err != nil {
 		return userAuthContext{}, err

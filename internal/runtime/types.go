@@ -119,6 +119,10 @@ type RunRequest struct {
 	WorkingDirectory              string
 	Environment                   map[string]string
 	EnvironmentAllowlist          []string
+	// CLIEnvironment 与 CLIPathDir 仅由 Daemon 在中心签发 Run 执行令牌后注入（OPE-40），
+	// 用于让子进程内的 openfox CLI 自动完成鉴权与默认组织/空间解析，不受 Agent 自定义环境变量白名单污染。
+	CLIEnvironment map[string]string
+	CLIPathDir     string
 	// Args 是追加给 Runtime CLI 的参数（例如 Codex 的 `-c key=value` 配置覆盖）。
 	// 调用方负责按白名单筛选；适配器只接受自己认识的形式。
 	Args []string

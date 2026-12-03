@@ -151,6 +151,8 @@ type Lease struct {
 	RenewMillis     int64           `json:"renew_interval_ms"`
 	CancelRequested bool            `json:"cancel_requested"`
 	Challenge       string          `json:"challenge,omitempty"`
+	// ExecutionToken 仅在 Start 授予 RUNNING 租约时下发一次（ofx_run_），供 Daemon 注入 Runtime 调用 openfox CLI。
+	ExecutionToken string `json:"execution_token,omitempty"`
 }
 
 // RunContext 是设备准备执行所需的最小上下文快照。
@@ -161,6 +163,10 @@ type RunContext struct {
 	ActorID                 string                  `json:"actor_id,omitempty"`
 	AutomationOrigin        bool                    `json:"automation_origin,omitempty"`
 	SocialTools             bool                    `json:"social_tools,omitempty"`
+	// IsAssistant 标识本次运行的 Agent 是否为内置「小助手」，Daemon 据此决定注入完整管理类 CLI 指引还是空间协作指引。
+	IsAssistant bool   `json:"is_assistant,omitempty"`
+	SpaceName   string `json:"space_name,omitempty"`
+	SpacePrefix string `json:"space_prefix,omitempty"`
 	// CrewDelegate 仅在 Run 是小队对话里队长（且不是委派产生的运行）时为 true，才声明 crew_delegate 工具。
 	CrewDelegate       bool                            `json:"crew_delegate,omitempty"`
 	MCPServers         []mcpconnect.RunServer          `json:"mcp_servers,omitempty"`

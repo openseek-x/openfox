@@ -419,6 +419,10 @@ func (h *Handler) createTask(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
+		recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+			Action: "create_task", ResourceType: "task", SpaceID: task.SpaceID, ResourceID: task.ID, Identifier: task.DisplayID, Name: task.Title,
+			Meta: map[string]string{"status": task.StatusName, "priority": task.Priority},
+		})
 		return idempotency.Complete(ctx, tx, claim, task.ID)
 	})
 	if err != nil {
@@ -538,6 +542,12 @@ func (h *Handler) updateTask(w http.ResponseWriter, r *http.Request) {
 		}
 		var err error
 		task, err = service.UpdateTask(ctx, tx, call.organizationID, spaceID, taskID, call.selected.Actor, update)
+		if err == nil {
+			recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+				Action: "update_task", ResourceType: "task", SpaceID: task.SpaceID, ResourceID: task.ID, Identifier: task.DisplayID, Name: task.Title,
+				Meta: map[string]string{"status": task.StatusName, "priority": task.Priority},
+			})
+		}
 		return err
 	})
 	if err != nil {

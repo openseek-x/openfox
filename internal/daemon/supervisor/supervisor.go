@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -647,7 +648,8 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 	}
 	runContext.Prompt = attachmentNote + runContext.Prompt
 	r.prepSubstep(prepRuntime, adapter.Name())
-	if _, err := client.Start(ctx, offer.OrganizationID, offer.RunID, offer.Generation); err != nil {
+	startLease, err := client.Start(ctx, offer.OrganizationID, offer.RunID, offer.Generation)
+	if err != nil {
 		if errorCode(err) == "CANCEL_REQUESTED" {
 			return r.prepareFailed(ctx, "CANCELED", "canceled before start")
 		}
@@ -655,6 +657,36 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 	}
 	// 已取得启动许可：此后的失败只能通过结果上报，不能再走 prepare-failed。
 	_ = config.Journal.Mark(local, offer.RunID, offer.Generation, JournalRunning, "")
+
+	var cliEnv map[string]string
+	var cliPathDir string
+	cliReady := false
+	var scope string
+	if runContext.ActorID != "" && runContext.ConversationID != "" && runContext.AgentID != "" && runContext.OrganizationID != "" {
+		scope = strings.Join([]string{runContext.OrganizationID, runContext.SpaceID, runContext.AgentID, runContext.ConversationID, runContext.TaskID, runContext.ActorID, fmt.Sprint(runContext.ConfigVersion)}, "/")
+	}
+	if startLease.ExecutionToken != "" && client.BaseURL != "" &&
+		runContext.Runtime != runtimepolicy.CodeBuddy && runContext.Runtime != runtimepolicy.Hermes && runContext.Runtime != runtimepolicy.Gemini {
+		settings.secrets = append(settings.secrets, startLease.ExecutionToken)
+		r.redact = newRedactor(append(settings.secrets, mcp.secrets...))
+		stateDir := filepath.Dir(config.Journal.Path())
+		tokenPath, cleanupTokenFile, tokenErr := prepareRunCLITokenFile(stateDir, scope, offer.RunID, startLease.ExecutionToken)
+		if tokenErr != nil {
+			r.logger.Warn("supervisor_cli_token_file_failed", "error", r.redact.text(tokenErr.Error()))
+		} else if tokenPath != "" {
+			defer cleanupTokenFile()
+			cliEnv = map[string]string{
+				"OPENFOX_SERVER":     client.BaseURL,
+				"OPENFOX_ORG":        runContext.OrganizationID,
+				"OPENFOX_SPACE":      runContext.SpaceID,
+				"OPENFOX_TOKEN_FILE": tokenPath,
+			}
+			if executable, execErr := os.Executable(); execErr == nil && executable != "" {
+				cliPathDir = filepath.Dir(executable)
+			}
+			cliReady = true
+		}
+	}
 
 	timeout := time.Duration(runContext.RunTimeoutSeconds) * time.Second
 	if timeout <= 0 || timeout > runtime.MaxRunTimeout {
@@ -685,15 +717,14 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 		tools, toolCall, browserSection = withBrowserTools(config.Browser, browserRun, runContext, tools, toolCall)
 		artifactSection += browserSection
 	}
+	if cliReady {
+		artifactSection += buildCLISection(runContext, true)
+	}
 	if runContext.Runtime == "codex" {
 		args, _ := sanitizeCustomArgs(r.supervisor.DeviceSettings().Settings.CodexArgs)
 		settings.args = append(args, settings.args...)
 	}
 	p := r.supervisor.DeviceSettings().Settings
-	var scope string
-	if runContext.ActorID != "" && runContext.ConversationID != "" && runContext.AgentID != "" && runContext.OrganizationID != "" {
-		scope = strings.Join([]string{runContext.OrganizationID, runContext.SpaceID, runContext.AgentID, runContext.ConversationID, runContext.TaskID, runContext.ActorID, fmt.Sprint(runContext.ConfigVersion)}, "/")
-	}
 	// 阶段 12b：在 Runtime 进程启动之前记录基线提交，运行结束后据此只读统计新增提交与改动影响。
 	// 取不到（无仓库、空仓库、查询失败）时基线为空，摘要标为 NO_BASELINE 或“无仓库”。
 	gitBaseline := ""
@@ -719,7 +750,7 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 		ReasoningEffort:   runContext.ReasoningEffort,
 		CollaborationMode: runContext.CollaborationMode,
 		WorkingDirectory:  workspace.Path, Timeout: timeout,
-		Environment: settings.environment, EnvironmentAllowlist: settings.allowlist, Args: settings.args, Skills: skills,
+		Environment: settings.environment, EnvironmentAllowlist: settings.allowlist, CLIEnvironment: cliEnv, CLIPathDir: cliPathDir, Args: settings.args, Skills: skills,
 		RequireTools: runContext.FileComments, Tools: tools, ToolCall: toolCall, ArtifactDirectory: artifactDir, MCPServers: mcp.servers, MCPSecrets: mcp.secrets,
 	})
 	if err != nil {

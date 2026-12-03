@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"openfox/internal/collaboration"
+	"openfox/internal/dispatch"
 	"openfox/internal/policy"
 )
 
@@ -165,6 +166,12 @@ func (h *Handler) createProject(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		item, err = service.CreateProject(ctx, tx, call.organizationID, call.selected.Actor, collaboration.ProjectInput(input))
+		if err == nil {
+			recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+				Action: "create_project", ResourceType: "project", SpaceID: input.SpaceID, ResourceID: item.ID, Name: item.Name,
+				Meta: map[string]string{"status": item.Status},
+			})
+		}
 		return err
 	})
 	if err != nil {
@@ -195,7 +202,18 @@ func (h *Handler) updateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.projectCall(w, r, true, projectWrite, func(ctx context.Context, tx pgx.Tx, service collaboration.Service, call taskCall, projectID string) (any, error) {
-		return service.UpdateProject(ctx, tx, call.organizationID, call.selected.Actor, projectID, collaboration.ProjectPatch(input))
+		item, err := service.UpdateProject(ctx, tx, call.organizationID, call.selected.Actor, projectID, collaboration.ProjectPatch(input))
+		if err == nil {
+			spaceID := ""
+			if len(item.Spaces) > 0 {
+				spaceID = item.Spaces[0].ID
+			}
+			recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+				Action: "update_project", ResourceType: "project", SpaceID: spaceID, ResourceID: item.ID, Name: item.Name,
+				Meta: map[string]string{"status": item.Status},
+			})
+		}
+		return item, err
 	})
 }
 

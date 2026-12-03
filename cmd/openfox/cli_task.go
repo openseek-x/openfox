@@ -144,7 +144,7 @@ func (c *cli) printTask(task map[string]any) {
 
 func (c *cli) runTask(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return usageError("usage: openfox task <list|get|create|update|comment|run>")
+		return usageError("usage: openfox task <list|get|create|update|delete|comment|run|meta>")
 	}
 	switch args[0] {
 	case "list":
@@ -155,10 +155,14 @@ func (c *cli) runTask(ctx context.Context, args []string) error {
 		return ignoreHelp(c.taskCreate(ctx, args[1:]))
 	case "update":
 		return ignoreHelp(c.taskUpdate(ctx, args[1:]))
+	case "delete":
+		return ignoreHelp(c.taskDelete(ctx, args[1:]))
 	case "comment":
 		return ignoreHelp(c.taskComment(ctx, args[1:]))
 	case "run":
 		return ignoreHelp(c.taskRun(ctx, args[1:]))
+	case "meta":
+		return ignoreHelp(c.taskMeta(ctx, args[1:]))
 	}
 	return usageError("unknown task command %q", args[0])
 }
@@ -168,7 +172,7 @@ func (c *cli) taskList(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("task list", flag.ContinueOnError)
 	cf.register(fs, true)
 	pf.register(fs)
-	spaceRef := fs.String("space", "", "space prefix or id (required)")
+	spaceRef := fs.String("space", "", "space prefix or id (default: OPENFOX_SPACE)")
 	var statuses, assignees, labels, priorities stringList
 	fs.Var(&statuses, "status", "status name or id; repeatable (any of)")
 	fs.Var(&assignees, "assignee", "user:<id|me>, agent:<id|name>, crew:<id> or none; repeatable (any of)")
@@ -176,19 +180,20 @@ func (c *cli) taskList(ctx context.Context, args []string) error {
 	fs.Var(&priorities, "priority", "NONE|LOWEST|LOW|NORMAL|HIGH|URGENT; repeatable (any of)")
 	mine := fs.Bool("mine", false, "only tasks assigned to me (same as --assignee user:me)")
 	q := fs.String("q", "", "keyword in title or description")
-	usage := "openfox task list --space <prefix|id> [--status s] [--assignee a] [--mine] [--label l] [--priority p] [--q text] [--limit n] [--cursor c] [--all]"
+	usage := "openfox task list [--space <prefix|id>] [--status s] [--assignee a] [--mine] [--label l] [--priority p] [--q text] [--limit n] [--cursor c] [--all]"
 	positional, err := c.parsePaged(fs, cf, pf, usage, args)
 	if err != nil {
 		return err
 	}
-	if len(positional) != 0 || *spaceRef == "" {
+	space := c.defaultSpace(*spaceRef)
+	if len(positional) != 0 || space == "" {
 		return usageError("usage: %s", usage)
 	}
 	session, err := c.open(ctx, cf, true)
 	if err != nil {
 		return err
 	}
-	spaceID, err := session.resolveSpace(ctx, *spaceRef)
+	spaceID, err := session.resolveSpace(ctx, space)
 	if err != nil {
 		return err
 	}
@@ -272,17 +277,20 @@ func (c *cli) taskGet(ctx context.Context, args []string) error {
 
 // taskFields 是 create/update 共用的任务字段 flag。
 type taskFields struct {
-	title, description, status, priority, start, due string
-	assignees, labels                                stringList
+	title, description, descriptionFile, status, priority, start, due, iteration, project string
+	assignees, labels                                                                     stringList
 }
 
 func (tf *taskFields) register(fs *flag.FlagSet) {
 	fs.StringVar(&tf.title, "title", "", "task title")
 	fs.StringVar(&tf.description, "description", "", "task description")
+	fs.StringVar(&tf.descriptionFile, "description-file", "", "read task description from file")
 	fs.StringVar(&tf.status, "status", "", "status name or id")
 	fs.StringVar(&tf.priority, "priority", "", "NONE|LOWEST|LOW|NORMAL|HIGH|URGENT")
 	fs.StringVar(&tf.start, "start", "", "start date YYYY-MM-DD")
 	fs.StringVar(&tf.due, "due", "", "due date YYYY-MM-DD")
+	fs.StringVar(&tf.iteration, "iteration", "", "iteration id, number or name (or none on update)")
+	fs.StringVar(&tf.project, "project", "", "project id or name (or none on update)")
 	fs.Var(&tf.assignees, "assignee", "user:<id|me>, agent:<id|name> or crew:<id>; repeatable")
 	fs.Var(&tf.labels, "label", "label name or id; repeatable")
 }
@@ -304,8 +312,34 @@ func (tf *taskFields) apply(ctx context.Context, s *cliSession, spaceID string, 
 		}
 		body["title"] = tf.title
 	}
-	if set["description"] {
-		body["description"] = tf.description
+	if set["description"] || set["description-file"] {
+		text, err := s.readTextOrFile(tf.description, tf.descriptionFile)
+		if err != nil {
+			return err
+		}
+		body["description"] = text
+	}
+	if set["iteration"] {
+		if clearable && strings.EqualFold(tf.iteration, "none") {
+			body["iteration_id"] = nil
+		} else {
+			iter, err := s.resolveIteration(ctx, spaceID, tf.iteration)
+			if err != nil {
+				return err
+			}
+			body["iteration_id"] = field(iter, "id")
+		}
+	}
+	if set["project"] {
+		if clearable && strings.EqualFold(tf.project, "none") {
+			body["project_id"] = nil
+		} else {
+			proj, err := s.resolveProject(ctx, tf.project)
+			if err != nil {
+				return err
+			}
+			body["project_id"] = field(proj, "id")
+		}
 	}
 	if set["status"] {
 		id, err := s.resolveStatus(ctx, tf.status)
@@ -369,30 +403,28 @@ func (c *cli) taskCreate(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("task create", flag.ContinueOnError)
 	cf.register(fs, true)
 	tf.register(fs)
-	spaceRef := fs.String("space", "", "space prefix or id (required)")
-	typeID := fs.String("type", "", "task type id (default: the space default type)")
+	spaceRef := fs.String("space", "", "space prefix or id (default: OPENFOX_SPACE)")
+	typeRef := fs.String("type", "", "task type name or id (default: the space default type)")
 	parent := fs.String("parent", "", "parent task display id or UUID")
 	key := fs.String("idempotency-key", "", "Idempotency-Key (default: generated)")
-	usage := "openfox task create --space <prefix|id> --title <text> [--description t] [--status s] [--priority p] [--assignee a] [--label l] [--start d] [--due d] [--parent OPEN-1] [--idempotency-key k]"
+	usage := "openfox task create [--space <prefix|id>] --title <text> [--description t | --description-file f] [--type t] [--status s] [--priority p] [--assignee a] [--label l] [--iteration i] [--project p] [--start d] [--due d] [--parent OPEN-1] [--idempotency-key k]"
 	positional, err := c.parse(fs, cf, usage, args)
 	if err != nil {
 		return err
 	}
-	if len(positional) != 0 || *spaceRef == "" || strings.TrimSpace(tf.title) == "" {
+	space := c.defaultSpace(*spaceRef)
+	if len(positional) != 0 || space == "" || strings.TrimSpace(tf.title) == "" {
 		return usageError("usage: %s", usage)
 	}
 	idemKey, err := c.idempotencyKey(*key)
 	if err != nil {
 		return err
 	}
-	if *typeID != "" && !uuidPattern.MatchString(*typeID) {
-		return usageError("--type must be a task type id")
-	}
 	session, err := c.open(ctx, cf, true)
 	if err != nil {
 		return err
 	}
-	spaceID, err := session.resolveSpace(ctx, *spaceRef)
+	spaceID, err := session.resolveSpace(ctx, space)
 	if err != nil {
 		return err
 	}
@@ -400,11 +432,15 @@ func (c *cli) taskCreate(ctx context.Context, args []string) error {
 	if err := tf.apply(ctx, session, spaceID, visited(fs), body, false); err != nil {
 		return err
 	}
-	if *typeID != "" {
-		body["type_id"] = *typeID
+	if *typeRef != "" {
+		resolvedTypeID, err := session.resolveTaskType(ctx, spaceID, *typeRef)
+		if err != nil {
+			return err
+		}
+		body["type_id"] = resolvedTypeID
 	}
 	if *parent != "" {
-		parentTask, err := session.loadTask(ctx, *parent, *spaceRef)
+		parentTask, err := session.loadTask(ctx, *parent, space)
 		if err != nil {
 			return err
 		}
@@ -424,14 +460,14 @@ func (c *cli) taskUpdate(ctx context.Context, args []string) error {
 	tf.register(fs)
 	spaceRef := fs.String("space", "", "space prefix or id (only needed when the task is given as a UUID)")
 	expected := fs.Int("version", 0, "expected task version (default: the current version, read just before updating)")
-	usage := "openfox task update <OPEN-12> [--title t] [--description t] [--status s] [--priority p] [--assignee a|none] [--label l|none] [--start d|none] [--due d|none] [--version n]"
+	usage := "openfox task update <OPEN-12> [--title t] [--description t | --description-file f] [--status s] [--priority p] [--assignee a|none] [--label l|none] [--iteration i|none] [--project p|none] [--start d|none] [--due d|none] [--version n]"
 	positional, err := c.parse(fs, cf, usage, args)
 	if err != nil {
 		return err
 	}
 	set := visited(fs)
 	changed := false
-	for _, name := range []string{"title", "description", "status", "priority", "start", "due", "assignee", "label"} {
+	for _, name := range []string{"title", "description", "description-file", "status", "priority", "start", "due", "assignee", "label", "iteration", "project"} {
 		changed = changed || set[name]
 	}
 	if len(positional) != 1 || !changed {
@@ -441,7 +477,7 @@ func (c *cli) taskUpdate(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	task, err := session.loadTask(ctx, positional[0], *spaceRef)
+	task, err := session.loadTask(ctx, positional[0], c.defaultSpace(*spaceRef))
 	if err != nil {
 		return err
 	}
@@ -502,16 +538,26 @@ func (c *cli) taskComment(ctx context.Context, args []string) error {
 		})
 	case "add":
 		text := fs.String("body", "", "comment text (default: read from stdin)")
+		bodyFile := fs.String("body-file", "", "read comment text from file")
 		replyTo := fs.String("reply-to", "", "reply to this comment id")
 		key := fs.String("idempotency-key", "", "client_comment_id (default: generated)")
-		positional, err := c.parsePaged(fs, cf, pf, "openfox task comment add <OPEN-12> [--body text] [--reply-to id] [--idempotency-key k]", args[1:])
+		positional, err := c.parsePaged(fs, cf, pf, "openfox task comment add <OPEN-12> [--body text | --body-file f] [--reply-to id] [--idempotency-key k]", args[1:])
 		if err != nil {
 			return err
 		}
 		if len(positional) != 1 {
-			return usageError("usage: openfox task comment add <OPEN-12> [--body text]")
+			return usageError("usage: openfox task comment add <OPEN-12> [--body text | --body-file f]")
 		}
-		content, err := c.readBody(*text, visited(fs)["body"])
+		set := visited(fs)
+		var content string
+		if set["body-file"] {
+			content, err = c.readTextOrFile("", *bodyFile)
+			if err == nil && strings.TrimSpace(content) == "" {
+				err = usageError("body file is empty")
+			}
+		} else {
+			content, err = c.readBody(*text, set["body"])
+		}
 		if err != nil {
 			return err
 		}
@@ -523,7 +569,7 @@ func (c *cli) taskComment(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		task, err := session.loadTask(ctx, positional[0], *spaceRef)
+		task, err := session.loadTask(ctx, positional[0], c.defaultSpace(*spaceRef))
 		if err != nil {
 			return err
 		}
@@ -587,77 +633,102 @@ func (c *cli) taskRun(ctx context.Context, args []string) error {
 	})
 }
 
-func (c *cli) runAgent(ctx context.Context, args []string) error {
-	if len(args) == 0 {
-		return usageError("usage: openfox agent <list|get>")
-	}
+func (c *cli) taskDelete(ctx context.Context, args []string) error {
 	cf := &commonFlags{}
-	fs := flag.NewFlagSet("agent "+args[0], flag.ContinueOnError)
+	fs := flag.NewFlagSet("task delete", flag.ContinueOnError)
 	cf.register(fs, true)
-	spaceRef := fs.String("space", "", "space prefix or id (required)")
-	switch args[0] {
-	case "list":
-		archived := fs.Bool("include-archived", false, "include archived agents")
-		positional, err := c.parse(fs, cf, "openfox agent list --space <prefix|id> [--include-archived]", args[1:])
-		if err != nil {
-			return ignoreHelp(err)
-		}
-		if len(positional) != 0 || *spaceRef == "" {
-			return usageError("usage: openfox agent list --space <prefix|id>")
-		}
-		session, err := c.open(ctx, cf, true)
-		if err != nil {
-			return err
-		}
-		spaceID, err := session.resolveSpace(ctx, *spaceRef)
-		if err != nil {
-			return err
-		}
-		query := url.Values{}
-		if *archived {
-			query.Set("include_archived", "true")
-		}
-		body, err := session.get(ctx, session.orgPath("spaces/"+spaceID+"/agents"), query)
-		if err != nil {
-			return err
-		}
-		return session.render(body, func(value map[string]any) {
-			var rows [][]string
-			for _, a := range objectsAt(value, "agents") {
-				rows = append(rows, []string{field(a, "id"), field(a, "name"), field(a, "kind"), field(a, "visibility"), field(a, "online")})
-			}
-			c.printTable([]string{"ID", "NAME", "KIND", "VISIBILITY", "ONLINE"}, rows)
-		})
-	case "get":
-		positional, err := c.parse(fs, cf, "openfox agent get <id|name> --space <prefix|id>", args[1:])
-		if err != nil {
-			return ignoreHelp(err)
-		}
-		if len(positional) != 1 || *spaceRef == "" {
-			return usageError("usage: openfox agent get <id|name> --space <prefix|id>")
-		}
-		session, err := c.open(ctx, cf, true)
-		if err != nil {
-			return err
-		}
-		spaceID, err := session.resolveSpace(ctx, *spaceRef)
-		if err != nil {
-			return err
-		}
-		agentID, err := session.resolveAgent(ctx, spaceID, positional[0])
-		if err != nil {
-			return err
-		}
-		body, err := session.get(ctx, session.orgPath("spaces/"+spaceID+"/agents/"+agentID), nil)
-		if err != nil {
-			return err
-		}
-		return session.render(body, func(a map[string]any) {
-			c.printPairs([][2]string{{"id", field(a, "id")}, {"name", field(a, "name")}, {"kind", field(a, "kind")},
-				{"visibility", field(a, "visibility")}, {"online", field(a, "online")}, {"description", field(a, "description")}})
-		})
+	spaceRef := fs.String("space", "", "space prefix or id (only needed when the task is given as a UUID)")
+	expected := fs.Int("version", 0, "expected task version (default: current version)")
+	usage := "openfox task delete <OPEN-12> [--space s] [--version n]"
+	positional, err := c.parse(fs, cf, usage, args)
+	if err != nil {
+		return err
 	}
-	return usageError("unknown agent command %q", args[0])
+	if len(positional) != 1 {
+		return usageError("usage: %s", usage)
+	}
+	session, err := c.open(ctx, cf, true)
+	if err != nil {
+		return err
+	}
+	task, err := session.loadTask(ctx, positional[0], c.defaultSpace(*spaceRef))
+	if err != nil {
+		return err
+	}
+	version := task.version
+	if visited(fs)["version"] {
+		version = fmt.Sprint(*expected)
+	}
+	_, err = session.call(ctx, cliclient.Request{
+		Method: http.MethodDelete,
+		Path:   session.taskPath(task, ""),
+		Query:  url.Values{"version": {version}},
+	})
+	if err != nil {
+		return err
+	}
+	payload, _ := json.Marshal(map[string]any{"deleted": true, "id": task.id, "display_id": field(task.value, "display_id")})
+	return session.render(payload, func(map[string]any) {
+		fmt.Fprintf(c.stdout, "Task %s deleted.\n", field(task.value, "display_id"))
+	})
+}
+
+func (c *cli) taskMeta(ctx context.Context, args []string) error {
+	cf := &commonFlags{}
+	fs := flag.NewFlagSet("task meta", flag.ContinueOnError)
+	cf.register(fs, true)
+	spaceRef := fs.String("space", "", "space prefix or id (default: OPENFOX_SPACE)")
+	usage := "openfox task meta [--space <prefix|id>]"
+	positional, err := c.parse(fs, cf, usage, args)
+	if err != nil {
+		return err
+	}
+	space := c.defaultSpace(*spaceRef)
+	if len(positional) != 0 || space == "" {
+		return usageError("usage: %s", usage)
+	}
+	session, err := c.open(ctx, cf, true)
+	if err != nil {
+		return err
+	}
+	spaceID, err := session.resolveSpace(ctx, space)
+	if err != nil {
+		return err
+	}
+	statusesRaw, err := session.get(ctx, session.orgPath("task-statuses"), nil)
+	if err != nil {
+		return err
+	}
+	typesRaw, err := session.get(ctx, session.orgPath("spaces/"+spaceID+"/task-types"), nil)
+	if err != nil {
+		return err
+	}
+	labelsRaw, err := session.get(ctx, session.orgPath("labels"), url.Values{"scope": {"picker"}, "space_id": {spaceID}})
+	if err != nil {
+		return err
+	}
+	stObj, _ := decodeObject(statusesRaw)
+	tyObj, _ := decodeObject(typesRaw)
+	lbObj, _ := decodeObject(labelsRaw)
+	combined, _ := json.Marshal(map[string]any{
+		"space_id":   spaceID,
+		"statuses":   stObj["statuses"],
+		"task_types": tyObj["task_types"],
+		"labels":     lbObj["labels"],
+	})
+	return session.render(combined, func(value map[string]any) {
+		var rows [][]string
+		for _, s := range objectsAt(value, "statuses") {
+			rows = append(rows, []string{"status", field(s, "id"), field(s, "name"), field(s, "category")})
+		}
+		for _, t := range objectsAt(value, "task_types") {
+			rows = append(rows, []string{"type", field(t, "id"), field(t, "name"), ""})
+		}
+		for _, l := range objectsAt(value, "labels") {
+			rows = append(rows, []string{"label", field(l, "id"), field(l, "name"), field(l, "color")})
+		}
+		c.printTable([]string{"KIND", "ID", "NAME", "DETAIL"}, rows)
+	})
 }
 
 func (c *cli) runSearch(ctx context.Context, args []string) error {

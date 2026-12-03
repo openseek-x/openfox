@@ -14146,6 +14146,8 @@ export interface components {
             renew_interval_ms: number;
             cancel_requested: boolean;
             challenge?: string;
+            /** @description 仅在 start 接口返回的一次性 Run 执行令牌（ofx_run_...），供本机 CLI 在本次运行期间调用中心 API。 */
+            execution_token?: string;
         };
         DispatchGeneration: {
             generation: number;
@@ -20213,28 +20215,8 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
-        /** @description 用户在草稿卡上编辑后的字段；按草稿 action 取用（create_agent / create_task） */
-        AssistantProposalConfirmRequest: {
-            /** Format: uuid */
-            space_id?: string;
-            description?: string;
-            name?: string;
-            instructions?: string;
-            /** Format: uuid */
-            computer_id?: string;
-            /** Format: uuid */
-            grant_id?: string;
-            runtime?: string;
-            model?: string;
-            visibility?: components["schemas"]["AgentVisibility"];
-            title?: string;
-            /** Format: uuid */
-            assignee_user_id?: string;
-            /** @description 创建任务时是否立即启动所选 Agent；未传时保留原有的指派启动行为。 */
-            start_working?: boolean;
-            /** Format: uuid */
-            executor_agent_id?: string;
-        };
+        /** @description 确认高风险操作（极简只读确认条无表单/选择框字段，传空对象 {} 即可；服务端按已锁定的目标鉴权并执行） */
+        AssistantProposalConfirmRequest: Record<string, never>;
         /** @description consumed_at 为空时不输出 */
         Invitation: {
             /** Format: uuid */
@@ -21543,7 +21525,7 @@ export interface components {
             assistant_action?: "create_task" | "create_agent";
             /** @enum {string} */
             kind: "TEXT" | "ACTION_PROPOSAL" | "ACTION_EXECUTED" | "REFERENCE";
-            /** @description 草稿或执行结果结构化数据；REFERENCE输出省略payload，使用按权限派生的reference */
+            /** @description 极简高风险确认条或执行结果结构化数据（ACTION_PROPOSAL 仅含高风险 confirmation；ACTION_EXECUTED 含单条字段及服务端可信回执数组 actions）；REFERENCE 输出省略 payload，使用按权限派生的 reference */
             payload?: {
                 [key: string]: unknown;
             };
@@ -21887,6 +21869,12 @@ export interface components {
             actor_id?: string;
             /** @description 当前运行的输入来自自动化，用于工作区存储分类 */
             automation_origin?: boolean;
+            /** @description 当前运行是否属于内置小助手（用于本机 CLI 上下文提示） */
+            is_assistant?: boolean;
+            /** @description 当前运行所属空间名称（用于本机 CLI 上下文提示） */
+            space_name?: string;
+            /** @description 当前运行所属空间任务编号前缀（用于本机 CLI 上下文提示） */
+            space_prefix?: string;
             space_tools?: {
                 /** @description 本次运行只能按请求创建一个任务 */
                 create_only?: boolean;

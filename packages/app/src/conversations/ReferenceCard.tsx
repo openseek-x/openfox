@@ -37,7 +37,7 @@ export function ReferenceCard({ message }: { message: ConversationMessage }) {
     </>
   );
   const style =
-    "flex max-w-full items-center gap-3 rounded-lg border border-border bg-surface-card px-4 py-3";
+    "flex max-w-full items-center gap-3 rounded-xl border border-line-soft bg-surface-canvas/70 px-4 py-3";
   return available && document && ref?.doc_kind === "doc" ? (
     <button
       type="button"

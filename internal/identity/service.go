@@ -91,6 +91,8 @@ type Principal struct {
 	CredentialVersion int64
 	// TokenID 只在个人访问令牌认证时有值；会话认证时为空。
 	TokenID string
+	// RunScope 只在 Run 执行期 CLI 令牌认证时有值；用于组织隔离、高风险护栏与操作回执。
+	RunScope *RunScope
 }
 
 func (s Service) Login(ctx context.Context, email, password string, clientKind ClientKind) (LoginResult, error) {

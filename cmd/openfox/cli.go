@@ -173,8 +173,9 @@ func runCLI(group string, args []string, deps cliDeps) error {
 func (c *cli) dispatch(ctx context.Context, group string, args []string) error {
 	table := map[string]func(context.Context, []string) error{
 		"auth": c.runAuth, "profile": c.runProfile, "org": c.runOrg, "me": c.runMe,
-		"space": c.runSpace, "task": c.runTask, "agent": c.runAgent, "search": c.runSearch,
-		"conversation": c.runConversation, "run": c.runRunGroup,
+		"space": c.runSpace, "member": c.runMember, "task": c.runTask, "agent": c.runAgent,
+		"iteration": c.runIteration, "automation": c.runAutomation, "project": c.runProject, "crew": c.runCrew,
+		"search": c.runSearch, "conversation": c.runConversation, "run": c.runRunGroup,
 	}
 	handler, ok := table[group]
 	if !ok {
@@ -330,6 +331,15 @@ func (c *cli) open(ctx context.Context, cf *commonFlags, needOrg bool) (*cliSess
 	}
 	token := strings.TrimSpace(c.getenv("OPENFOX_TOKEN"))
 	if token == "" {
+		if tokenFile := strings.TrimSpace(c.getenv("OPENFOX_TOKEN_FILE")); tokenFile != "" {
+			raw, readErr := os.ReadFile(tokenFile)
+			if readErr != nil {
+				return nil, failure(cliExitAuth, "NOT_LOGGED_IN", "failed to read OPENFOX_TOKEN_FILE: %v", readErr)
+			}
+			token = strings.TrimSpace(string(raw))
+		}
+	}
+	if token == "" {
 		if name == "" {
 			return nil, failure(cliExitAuth, "NOT_LOGGED_IN", "not logged in; run `openfox auth login` or set OPENFOX_TOKEN")
 		}
@@ -358,10 +368,10 @@ func (c *cli) open(ctx context.Context, cf *commonFlags, needOrg bool) (*cliSess
 	return session, nil
 }
 
-// newClient 校验令牌格式并创建客户端；明文 http 的远程地址给出警告。
+// newClient 校验令牌格式并创建客户端；支持个人访问令牌（ofx_pat_）与 Run 执行令牌（ofx_run_）。
 func (c *cli) newClient(server, token string) (*cliclient.Client, error) {
-	if !identity.IsPersonalAccessToken(token) {
-		return nil, errors.New("the token is not a personal access token (expected the ofx_pat_ prefix)")
+	if !identity.IsPersonalAccessToken(token) && !identity.IsRunExecutionToken(token) {
+		return nil, errors.New("the token is not a personal access token or run execution token (expected the ofx_pat_ or ofx_run_ prefix)")
 	}
 	client, err := cliclient.New(server, token, version)
 	if err != nil {
@@ -633,6 +643,25 @@ func resolveByName(items []map[string]any, nameKey, ref, what string) (string, e
 	}
 }
 
+func (c *cli) defaultSpace(flagValue string) string {
+	return firstNonEmpty(flagValue, c.getenv("OPENFOX_SPACE"))
+}
+
+// readTextOrFile 优先从 filePath 读取 UTF-8 文本（上限 64 KiB），否则返回 inline。
+func (c *cli) readTextOrFile(inline, filePath string) (string, error) {
+	if strings.TrimSpace(filePath) == "" {
+		return inline, nil
+	}
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return "", usageError("cannot read %q: %v", filePath, err)
+	}
+	if len(data) > maxStdinBytes {
+		return "", usageError("file %q is too large (limit 64 KiB)", filePath)
+	}
+	return string(data), nil
+}
+
 func (s *cliSession) resolveSpace(ctx context.Context, ref string) (string, error) {
 	if uuidPattern.MatchString(ref) {
 		return ref, nil
@@ -645,7 +674,112 @@ func (s *cliSession) resolveSpace(ctx context.Context, ref string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	return resolveByName(objectsAt(value, "spaces"), "prefix", ref, "space")
+	spaces := objectsAt(value, "spaces")
+	if id, err := resolveByName(spaces, "prefix", ref, "space"); err == nil {
+		return id, nil
+	}
+	return resolveByName(spaces, "name", ref, "space")
+}
+
+func (s *cliSession) resolveTaskType(ctx context.Context, spaceID, ref string) (string, error) {
+	if uuidPattern.MatchString(ref) {
+		return ref, nil
+	}
+	body, err := s.get(ctx, s.orgPath("spaces/"+spaceID+"/task-types"), nil)
+	if err != nil {
+		return "", err
+	}
+	value, err := decodeObject(body)
+	if err != nil {
+		return "", err
+	}
+	return resolveByName(objectsAt(value, "task_types"), "name", ref, "task type")
+}
+
+func (s *cliSession) resolveIteration(ctx context.Context, spaceID, ref string) (map[string]any, error) {
+	if uuidPattern.MatchString(ref) {
+		body, err := s.get(ctx, s.orgPath("spaces/"+spaceID+"/iterations/"+ref), nil)
+		if err != nil {
+			return nil, err
+		}
+		return decodeObject(body)
+	}
+	body, err := s.get(ctx, s.orgPath("spaces/"+spaceID+"/iterations"), url.Values{"limit": {"100"}})
+	if err != nil {
+		return nil, err
+	}
+	value, err := decodeObject(body)
+	if err != nil {
+		return nil, err
+	}
+	var matches []map[string]any
+	for _, item := range objectsAt(value, "iterations") {
+		if strings.EqualFold(field(item, "name"), ref) || field(item, "number") == ref {
+			matches = append(matches, item)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return nil, failure(cliExitNotFound, "ITERATION_NOT_FOUND", "iteration %q not found", ref)
+	case 1:
+		return matches[0], nil
+	default:
+		return nil, usageError("iteration %q is ambiguous; use its id", ref)
+	}
+}
+
+func (s *cliSession) resolveProject(ctx context.Context, ref string) (map[string]any, error) {
+	if uuidPattern.MatchString(ref) {
+		body, err := s.get(ctx, s.orgPath("projects/"+ref), nil)
+		if err != nil {
+			return nil, err
+		}
+		return decodeObject(body)
+	}
+	body, err := s.get(ctx, s.orgPath("projects"), url.Values{"limit": {"100"}})
+	if err != nil {
+		return nil, err
+	}
+	value, err := decodeObject(body)
+	if err != nil {
+		return nil, err
+	}
+	id, err := resolveByName(objectsAt(value, "projects"), "name", ref, "project")
+	if err != nil {
+		return nil, err
+	}
+	detail, err := s.get(ctx, s.orgPath("projects/"+id), nil)
+	if err != nil {
+		return nil, err
+	}
+	return decodeObject(detail)
+}
+
+func (s *cliSession) resolveAutomation(ctx context.Context, spaceID, ref string) (map[string]any, error) {
+	if uuidPattern.MatchString(ref) {
+		body, err := s.get(ctx, s.orgPath("spaces/"+spaceID+"/automations/"+ref), nil)
+		if err != nil {
+			return nil, err
+		}
+		return decodeObject(body)
+	}
+	body, err := s.get(ctx, s.orgPath("spaces/"+spaceID+"/automations"), nil)
+	if err != nil {
+		return nil, err
+	}
+	value, err := decodeObject(body)
+	if err != nil {
+		return nil, err
+	}
+	id, err := resolveByName(objectsAt(value, "automations"), "title", ref, "automation")
+	if err != nil {
+		return nil, err
+	}
+	detail, err := s.get(ctx, s.orgPath("spaces/"+spaceID+"/automations/"+id), nil)
+	if err != nil {
+		return nil, err
+	}
+	return decodeObject(detail)
 }
 
 func (s *cliSession) resolveStatus(ctx context.Context, ref string) (string, error) {
