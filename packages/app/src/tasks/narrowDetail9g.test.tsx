@@ -115,6 +115,7 @@ describe("任务详情 · 宽窄判断", () => {
 
   it("打开右侧 AI 对话分栏时（即使量到 900）：自动收起属性右栏为顶部紧凑胶囊，避免四栏挤压", async () => {
     mockWidth(900);
+    localStorage.setItem("openfox:task-ai-panel-layout", "split");
     renderAt(panel, conversations(["c9"]));
     await titleBox();
     expect(
@@ -125,6 +126,15 @@ describe("任务详情 · 宽窄判断", () => {
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("group", { name: "本任务会话" }),
+    ).toBeInTheDocument();
+  });
+
+  it("默认顶部页签全宽模式下（量到 900）：任务页保留完整属性右栏", async () => {
+    mockWidth(900);
+    renderAt(panel, conversations(["c9"]));
+    await titleBox();
+    expect(
+      await screen.findByRole("complementary", { name: "属性" }),
     ).toBeInTheDocument();
   });
 

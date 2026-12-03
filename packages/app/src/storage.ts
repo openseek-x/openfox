@@ -56,6 +56,8 @@ export const localKeys = {
   sidebarWidth: "openfox:chat-sidebar-width",
   artifactPanelWidth: "openfox:artifact-panel-width",
   taskAiPanelWidth: "openfox:task-ai-panel-width",
+  /** 任务详情 AI 面板排布：tabs（顶部页签全宽，默认）或 split（左右分栏） */
+  taskAiPanelLayout: "openfox:task-ai-panel-layout",
   /** 阶段 8f · 主导航布局模式：缺省为任务优先，值为 chat 时对话优先；按设备存，不按组织 */
   layoutMode: "openfox:layout-mode",
   onboarding: (orgId: string) => `openfox:onboarding:${orgId}`,

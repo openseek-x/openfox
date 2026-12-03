@@ -15,7 +15,7 @@
 3. **外壳与四大高频核心视图精修**：
    - **外壳与侧栏**：`OrgLayout.tsx` 拆出固定底栏修复全站左下角「进阶指引」裁切并弱化顶栏折叠按钮；`CreateTaskProvider.tsx` 侧栏 `+` 改为 `IconButton variant="primary"`；`ConversationItem.tsx` 重排为左侧 16px 头像 + 右侧淡彩状态胶囊；`SpaceTaskNav.tsx` 子级改为干净左竖引导线纯文字缩进。
    - **「我的任务」与看板**：`MyTasksPage.tsx` 合并为单行极简工具栏（保留 `sr-only` `<h1>`）并接入 `Chip` 空间筛选；`TaskWorkspace.tsx` 将 4 布局切换收敛为单图标菜单并统一工具栏 28px 按钮高度；`board/Card.tsx` 轻量化卡片微排版；`PriorityIcon.tsx` 重绘柔和告警紧急图标。
-   - **任务详情与分屏**：`TaskDetailView` 新增 `forceCompact`，在 `TaskPage.tsx` 打开 AI 对话分栏时自动折叠 300px 属性右栏消除四栏挤压（不影响抽屉与分拣台）；柔化类型胶囊与 22px 标题；`WideProperties.tsx` / `TaskConversations.tsx` 消除右栏与时间线“框套框”；`Timeline.tsx` 改用 `Avatar subtle`；`NarrowDetail.tsx` 收紧至 24px 轻胶囊。
+   - **任务详情与可折叠分屏**：`TaskPage.tsx` 升级为参考 Codex 的顶部单行「任务 › 会话」页签切换栏（默认全宽展示，点击顶部任务/会话页签秒切且保留完整属性右栏，`+` 可直接复用 `NewTaskConversation` 发起任务新会话），宽屏（≥920px）支持右上角一键切换「分栏视图 ↔ 全屏视图」并持久化至 `localKeys.taskAiPanelLayout`（`openfox:task-ai-panel-layout`）；仅在左右分栏时通过 `TaskDetailView` 的 `forceCompact` 自动折叠 300px 属性右栏消除四栏挤压（不影响抽屉与分拣台）；柔化类型胶囊与 22px 标题；`WideProperties.tsx` / `TaskConversations.tsx` 消除右栏与时间线“框套框”；`Timeline.tsx` 改用 `Avatar subtle`；`NarrowDetail.tsx` 收紧至 24px 轻胶囊。
    - **对话面板**：`ContextUsage.tsx` 新增 `compact` 模式并移入 `Composer` 底栏右侧紧凑环形指示器（悬停保留完整 Token、缓存命中率与上下文占比）；移除 `AgentTurn.tsx` 冗余 `[Agent]` 边框徽章。
 4. **全仓剩余页面与组件彻底收口（106 个 `packages/app/src` 文件）**：
    - 将全仓剩余业务页顶栏 `<header>`（含 `AutomationDetailPage`、`InboxPage`、`IterationDetailPage`、`IterationsPage`、`ProjectDetailPage`、`TrashPage`、`SpaceTasksPage`、`TaskPage`、`TriagePage`、`ViewEditorPage`、`ViewPage`、`DocsPage`、`AssistantPage`、`ConversationHeader`、`DirectChat` 等）统一迁入 `PageHeader`。
@@ -24,6 +24,6 @@
 ## 验证
 
 - `pnpm lint`：通过（退出码 0，Prettier + ESLint + 7 个工作区项目与 `tests/frontend` 类型检查）。
-- `pnpm exec vitest run packages/ui packages/app`：237/237 测试文件、2,401/2,401 用例全部通过。
+- `pnpm exec vitest run packages/i18n packages/ui packages/app`：238/238 测试文件、2,408/2,408 用例全部通过（含新增顶部任务/会话页签切换、多会话切换、新建会话、分栏/全屏切换持久化与宽右栏恢复单测）。
 - `pnpm build`：通过（退出码 0）。
-- `OPENFOX_WEB_PORT=4244 OPE24_CAPTURE_DIR=.hifox-task/evidence pnpm exec playwright test tests/frontend/e2e/ope24-ui-optimization.spec.ts`（模拟 API）：7/7 用例全过，浅/深色 1440×900 与窄屏 680/700/960px 多页截图（含我的任务、任务+AI 分栏、收件箱、迭代、分拣台、空间设置、外部应用集成）逐张目视核验无阻断项。
+- `OPENFOX_WEB_PORT=4245 OPE24_CAPTURE_DIR=.hifox-task/evidence pnpm exec playwright test tests/frontend/e2e/ope24-ui-optimization.spec.ts`（模拟 API）：7/7 用例全过，浅/深色 1440×900 与窄屏 680/700/900/960px 多页截图（含默认顶部「任务 › 会话」全宽对话视图、全宽任务视图、左右分栏视图、我的任务、收件箱、迭代、分拣台、空间设置、外部应用集成）逐张目视核验无阻断项。

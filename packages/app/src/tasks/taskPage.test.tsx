@@ -86,6 +86,7 @@ afterEach(() => {
 describe("任务全页", () => {
   it("AI 面板宽度独立持久化、受任务区最小宽度约束，关闭仍保留任务", async () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1160);
+    localStorage.setItem("openfox:task-ai-panel-layout", "split");
     localStorage.setItem("openfox:task-ai-panel-width", "520");
     const server = renderAt([panel], conversations());
     const handle = await screen.findByRole("separator", {
@@ -567,6 +568,116 @@ describe("对话记录与 AI 面板", () => {
   it("会话不存在：显示找不到，面板可关闭", async () => {
     renderAt([`${page}?view=chat&conversationId=nope`], conversations());
     expect(await screen.findByText("对话不存在或你没有访问权限")).toBeTruthy();
+  });
+
+  it("默认顶部任务/会话页签切换全宽展示，可切分栏并持久化偏好", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1280);
+    const user = userEvent.setup();
+    renderAt(
+      [panel],
+      conversations((call) => {
+        if (call.method === "GET" && call.path === `${o}/conversations`)
+          return json(200, {
+            conversations: call.query.get("task_id")
+              ? [
+                  summary("c9", {
+                    task_id: "task-1",
+                    status: "REVIEW",
+                    title: "方案讨论",
+                  }),
+                  summary("c10", {
+                    task_id: "task-1",
+                    status: "WORKING",
+                    title: "代码实现",
+                  }),
+                ]
+              : [],
+            next_cursor: null,
+          });
+        if (call.method === "GET" && call.path === `${o}/conversations/c9`)
+          return json(
+            200,
+            summary("c9", {
+              task_id: "task-1",
+              status: "REVIEW",
+              title: "方案讨论",
+            }),
+          );
+        if (call.method === "GET" && call.path === `${o}/conversations/c10`)
+          return json(
+            200,
+            summary("c10", {
+              task_id: "task-1",
+              status: "WORKING",
+              title: "代码实现",
+            }),
+          );
+        return undefined;
+      }),
+    );
+
+    const aside = await screen.findByRole("complementary", { name: "AI 面板" });
+    // 默认全宽顶部页签模式，不显示分栏拖动手柄
+    expect(
+      screen.queryByRole("separator", { name: "调整任务 AI 面板宽度" }),
+    ).not.toBeInTheDocument();
+    const chatTabs = within(aside).getByRole("tablist", {
+      name: "切换任务与会话",
+    });
+    expect(
+      within(chatTabs).getByRole("tab", { name: /OPEN-1/ }),
+    ).toHaveAttribute("aria-selected", "false");
+    expect(
+      within(chatTabs).getByRole("tab", { name: /方案讨论/ }),
+    ).toHaveAttribute("aria-selected", "true");
+
+    // 切到第二个会话页签
+    await user.click(
+      await within(chatTabs).findByRole("tab", { name: /代码实现/ }),
+    );
+    await waitFor(() =>
+      expect(where()).toBe(`${page}?view=chat&conversationId=c10`),
+    );
+
+    // 点击顶部任务页签切回全宽任务视图，会话页签保持在顶部
+    await user.click(within(chatTabs).getByRole("tab", { name: /OPEN-1/ }));
+    const taskSection = screen.getByRole("region", { name: "任务详情" });
+    const taskTabs = within(taskSection).getByRole("tablist", {
+      name: "切换任务与会话",
+    });
+    expect(
+      within(taskTabs).getByRole("tab", { name: /OPEN-1/ }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(
+      within(taskTabs).getByRole("tab", { name: /代码实现/ }),
+    ).toBeInTheDocument();
+
+    // 点击「分栏视图」进入左右分栏并持久化
+    await user.click(
+      within(taskSection).getByRole("button", { name: "分栏视图" }),
+    );
+    expect(localStorage.getItem("openfox:task-ai-panel-layout")).toBe("split");
+    expect(
+      await screen.findByRole("separator", { name: "调整任务 AI 面板宽度" }),
+    ).toBeInTheDocument();
+
+    // 点击「全屏视图」收起分栏回到顶部页签模式
+    await user.click(screen.getByRole("button", { name: "全屏视图" }));
+    expect(localStorage.getItem("openfox:task-ai-panel-layout")).toBe("tabs");
+    expect(
+      screen.queryByRole("separator", { name: "调整任务 AI 面板宽度" }),
+    ).not.toBeInTheDocument();
+
+    // 顶部「+」可直接打开「发起新对话」弹窗
+    await user.click(
+      within(screen.getByRole("complementary", { name: "AI 面板" })).getByRole(
+        "button",
+        { name: "创建新对话" },
+      ),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "发起新对话" }),
+    ).toBeInTheDocument();
   });
 });
 

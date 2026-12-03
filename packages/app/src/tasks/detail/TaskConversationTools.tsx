@@ -220,7 +220,7 @@ export function TaskConversationTools({
   );
 }
 
-function NewTaskConversation({
+export function NewTaskConversation({
   orgId,
   task,
   conversation: c,

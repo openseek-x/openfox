@@ -899,7 +899,7 @@ test("OPE-44 design system & split layout: light/dark MyTasks, auto-compact task
   await expectWindowFits(page);
   await snap(page, "ope44-light-mytasks-1440x900");
 
-  // 2. 浅色 1440x900：任务详情 + AI 对话分栏自动收起右栏 + 底栏紧凑上下文环
+  // 2. 浅色 1440x900：默认顶部「任务 › 会话」全宽切换视图 + 一键切换左右分栏
   await page.goto("/o/o1/tasks/OPENFOX-1234?view=chat&conversationId=c2");
   const aiPanel = page.getByRole("complementary", { name: "AI 面板" });
   await expect(aiPanel).toBeVisible();
@@ -909,6 +909,29 @@ test("OPE-44 design system & split layout: light/dark MyTasks, auto-compact task
       .first()
       .evaluate((el) => el.scrollHeight),
   ).toBeLessThanOrEqual(46);
+  await expect(
+    aiPanel.getByRole("tablist", { name: "切换任务与会话" }),
+  ).toBeVisible();
+  await expect(aiPanel.getByRole("button", { name: "分栏视图" })).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-light-task-chat-tabs-1440x900");
+
+  // 2b. 点击顶部任务页签：切回全宽任务详情并保留完整属性右栏
+  await aiPanel.getByRole("tab", { name: /OPENFOX-1234/ }).click();
+  await expect(page.getByRole("complementary", { name: "属性" })).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-light-task-tabs-taskview-1440x900");
+
+  // 2c. 点击「分栏视图」：进入左右分栏，自动收起属性右栏为顶部紧凑胶囊 + 底栏紧凑上下文环
+  await page.getByRole("button", { name: "分栏视图" }).click();
+  await expect(aiPanel).toBeVisible();
+  expect(
+    await aiPanel
+      .locator("header")
+      .first()
+      .evaluate((el) => el.scrollHeight),
+  ).toBeLessThanOrEqual(46);
+  await expect(aiPanel.getByRole("button", { name: "全屏视图" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "属性" })).toHaveCount(
     0,
   );
@@ -916,6 +939,13 @@ test("OPE-44 design system & split layout: light/dark MyTasks, auto-compact task
   await expect(page.locator('[data-context-usage="compact"]')).toBeVisible();
   await expectWindowFits(page);
   await snap(page, "ope44-light-task-chat-split-1440x900");
+
+  // 2d. 点击「全屏视图」：收起分栏回到顶部页签模式
+  await aiPanel.getByRole("button", { name: "全屏视图" }).click();
+  await expect(
+    aiPanel.getByRole("tablist", { name: "切换任务与会话" }),
+  ).toBeVisible();
+  await expectWindowFits(page);
 
   // 3. 窄屏 700x800：零横向溢出
   await page.setViewportSize({ width: 700, height: 800 });
