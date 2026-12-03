@@ -1,0 +1,141 @@
+package dispatch
+
+import (
+	"context"
+	"errors"
+	"github.com/jackc/pgx/v5"
+	"openfox/internal/conversations"
+	"openfox/internal/resourcepolicy"
+	"slices"
+	"strings"
+)
+
+func botDeviceContext(ctx context.Context, tx pgx.Tx, run dispatchRun) (RunContext, error) {
+	allowed, err := botRunAuthorized(ctx, tx, run)
+	if err != nil {
+		return RunContext{}, err
+	}
+	if !allowed {
+		return RunContext{}, ErrAuthorizationRevoked
+	}
+	snapshot, err := loadRunSnapshot(ctx, tx, run)
+	if err != nil {
+		return RunContext{}, err
+	}
+	result := RunContext{RunID: run.ID, Generation: run.Generation, OrganizationID: run.OrganizationID, ConversationID: run.ConversationID, BotID: run.BotID, ActorID: run.ActorID, Runtime: snapshot.Runtime, Model: snapshot.Model, ApprovalMode: snapshot.ApprovalMode, ReasoningEffort: snapshot.ReasoningEffort, CollaborationMode: snapshot.CollaborationMode, DirectoryMode: "NONE", RunTimeoutSeconds: 600}
+	err = tx.QueryRow(ctx, `SELECT instructions FROM openfox.bots WHERE organization_id=$1 AND id=$2`, run.OrganizationID, run.BotID).Scan(&result.Instructions)
+	if err != nil {
+		return RunContext{}, err
+	}
+	rows, err := tx.Query(ctx, `SELECT i.body FROM openfox.conversation_inputs i JOIN openfox.messages m ON m.organization_id=i.organization_id AND m.id=i.message_id WHERE i.organization_id=$1 AND i.run_id=$2 AND m.author_user_id=$3 ORDER BY m.seq LIMIT $4`, run.OrganizationID, run.ID, run.ActorID, MaxInputsPerRun)
+	if err != nil {
+		return RunContext{}, err
+	}
+	parts, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return RunContext{}, err
+	}
+	result.Prompt = strings.Join(parts, "\n\n")
+	// 历史仅带入同一成员明确交给当前 Bot 的输入，涉及空间数据时本轮重新鉴权。
+	historyRows, err := tx.Query(ctx, `SELECT m.seq,m.author_kind,m.body FROM openfox.messages m
+       JOIN openfox.conversation_inputs i ON i.organization_id=m.organization_id AND i.message_id=m.id
+       WHERE m.organization_id=$1 AND m.conversation_id=$2 AND i.target_bot_id=$3 AND m.author_user_id=$4
+       AND m.seq < (SELECT min(msg.seq) FROM openfox.conversation_inputs input JOIN openfox.messages msg
+         ON msg.organization_id=input.organization_id AND msg.id=input.message_id WHERE input.organization_id=$1 AND input.run_id=$5)
+       ORDER BY m.seq DESC LIMIT $6`, run.OrganizationID, run.ConversationID, run.BotID, run.ActorID, run.ID, MaxHistoryMessages)
+	if err != nil {
+		return RunContext{}, err
+	}
+	defer historyRows.Close()
+	bytesLeft := MaxHistoryBytes
+	for historyRows.Next() {
+		var message HistoryMessage
+		if err := historyRows.Scan(&message.Seq, &message.AuthorKind, &message.Body); err != nil {
+			return RunContext{}, err
+		}
+		if len(message.Body) > bytesLeft {
+			break
+		}
+		bytesLeft -= len(message.Body)
+		result.History = append(result.History, message)
+	}
+	if err := historyRows.Err(); err != nil {
+		return RunContext{}, err
+	}
+	slices.Reverse(result.History)
+	return result, nil
+}
+
+const botInvocationScope = `
+ FROM openfox.bots b
+ JOIN openfox.organizations o ON o.id=b.organization_id
+ JOIN openfox.conversations c ON c.organization_id=b.organization_id AND c.id=$2 AND (c.bot_id IS NULL OR c.owner_user_id=$3) AND c.lifecycle='OPEN'
+ JOIN openfox.organization_members m ON m.organization_id=b.organization_id AND m.user_id=$3 AND m.status='ACTIVE'
+ WHERE b.organization_id=openfox_private.current_organization_id() AND b.id=$1 AND b.deleted_at IS NULL
+ AND (b.ask_policy='all' OR EXISTS (SELECT FROM openfox.bot_members bm WHERE bm.organization_id=b.organization_id AND bm.bot_id=b.id AND bm.member_id=m.user_id))`
+
+func botRunAuthorized(ctx context.Context, tx pgx.Tx, run dispatchRun) (bool, error) {
+	if run.SpaceID != "" {
+		if _, err := (conversations.Service{}).AuthorizeInvocation(ctx, tx, run.OrganizationID, run.ConversationID, run.ActorID); err != nil {
+			return false, nil
+		}
+	}
+	var allowed bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 `+botInvocationScope+`
+ AND ($7 OR (o.bots_enabled AND b.status='active')) AND (b.device_id IS NULL OR b.device_id=$5)
+ AND EXISTS(SELECT FROM openfox.device_grants g WHERE g.organization_id=b.organization_id AND g.id=$4 AND g.device_id=$5 AND g.permission_version=$6 AND g.status='ACTIVE'
+ AND (g.scope='ORGANIZATION' OR (g.scope='PERSONAL' AND g.scope_user_id=m.user_id))))`, run.BotID, run.ConversationID, run.ActorID, run.GrantID, run.ComputerID, run.GrantVersion, run.StartedAt != nil).Scan(&allowed)
+	return allowed, err
+}
+
+func materializeBot(ctx context.Context, tx pgx.Tx, organizationID, chatID, botID, ownerBot string, batch []pendingInput, config resourcepolicy.Config) (int, int, error) {
+	actorID := batch[0].AuthorUserID
+	var spaceID *string
+	entry := "mention"
+	if ownerBot == "" {
+		chat, err := (conversations.Service{}).AuthorizeInvocation(ctx, tx, organizationID, chatID, actorID)
+		if errors.Is(err, conversations.ErrForbidden) || errors.Is(err, conversations.ErrNotFound) {
+			return 0, len(batch), rejectInputs(ctx, tx, chatID, batch, rejectAuthorization)
+		}
+		if err != nil {
+			return 0, 0, err
+		}
+		spaceID = &chat.SpaceID
+	} else if ownerBot == botID {
+		entry = "dm"
+	}
+	var runtimeName, model string
+	var deviceID *string
+	var direct bool
+	err := tx.QueryRow(ctx, `SELECT coalesce(nullif(b.runtime,''),'codex'),coalesce(nullif(b.model_config->>'model',''),'default'),b.device_id::text,c.bot_direct_chat_id IS NOT NULL`+botInvocationScope+` AND b.status='active' AND o.bots_enabled FOR SHARE OF b,m,o`, botID, chatID, actorID).Scan(&runtimeName, &model, &deviceID, &direct)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, len(batch), rejectInputs(ctx, tx, chatID, batch, rejectAuthorization)
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+	if direct {
+		entry = "mention"
+	}
+	var runID string
+	err = tx.QueryRow(ctx, `INSERT INTO openfox.runs (organization_id,space_id,conversation_id,bot_id,bot_entry,actor_id,computer_id,grant_id,grant_version,config_version,state,runtime,model,approval_mode,reasoning_effort,queue_expires_at)
+ SELECT g.organization_id,$8,$1,$2,$9,$3,g.device_id,g.id,g.permission_version,1,'QUEUED',$4,$5,'READ_ONLY','DEFAULT',clock_timestamp()+make_interval(hours=>$6)
+ FROM openfox.device_grants g JOIN openfox.physical_devices d ON d.id=g.device_id AND d.status='ACTIVE'
+ WHERE g.organization_id=openfox_private.current_organization_id() AND g.status='ACTIVE' AND ($7::uuid IS NULL OR g.device_id=$7)
+ AND (g.scope='ORGANIZATION' OR (g.scope='PERSONAL' AND g.scope_user_id=$3))
+ ORDER BY (g.scope='ORGANIZATION') DESC,d.last_seen_at DESC NULLS LAST,g.id LIMIT 1
+ RETURNING id::text`, chatID, botID, actorID, runtimeName, model, config.Policy.QueueTimeoutHours, deviceID, spaceID, entry).Scan(&runID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, len(batch), rejectInputs(ctx, tx, chatID, batch, rejectGrant)
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+	if _, err = (resourcepolicy.Store{}).SnapshotRunPolicy(ctx, tx, organizationID, runID); err != nil {
+		return 0, 0, err
+	}
+	if err = assignRunInputs(ctx, tx, chatID, runID, batch); err != nil {
+		return 0, 0, err
+	}
+	return 1, 0, nil
+}

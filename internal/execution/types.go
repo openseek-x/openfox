@@ -62,6 +62,7 @@ type Run struct {
 	ConversationID         string
 	TaskID                 string
 	AgentID                string
+	BotID                  string
 	ComputerID             string
 	GrantID                string
 	ConfigVersion          int64

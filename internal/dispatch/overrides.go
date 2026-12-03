@@ -23,6 +23,13 @@ type runSnapshot struct {
 // Context 与派发前核对共用这一处，保证设备执行的就是派发时核对过的配置。
 func loadRunSnapshot(ctx context.Context, tx pgx.Tx, run dispatchRun) (runSnapshot, error) {
 	var snapshot runSnapshot
+	if run.BotID != "" {
+		err := tx.QueryRow(ctx, `SELECT runtime,model,approval_mode,reasoning_effort FROM openfox.runs WHERE organization_id=openfox_private.current_organization_id() AND id=$1`, run.ID).Scan(&snapshot.Runtime, &snapshot.Model, &snapshot.ApprovalMode, &snapshot.ReasoningEffort)
+		snapshot.ConfigRuntime = snapshot.Runtime
+		snapshot.CollaborationMode = runtimepolicy.CollaborationFollowRuntime
+		return snapshot, err
+	}
+
 	err := tx.QueryRow(ctx, `
 		SELECT COALESCE(r.runtime, c.runtime), COALESCE(r.model, c.model),
 		       COALESCE(r.approval_mode, c.approval_mode), COALESCE(r.reasoning_effort, 'DEFAULT'), c.runtime, c.collaboration_mode

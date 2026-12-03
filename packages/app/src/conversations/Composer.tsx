@@ -1,3 +1,4 @@
+import type { OrganizationBot } from "@openfox/api";
 import { UnfinishedBrowserAnnotation } from "./browser/UnfinishedAnnotation";
 import {
   useEffect,
@@ -83,7 +84,9 @@ export interface ComposerSubmit {
   body: string;
   /** 待上传并随消息发送的文件（阶段 7c）；上传由调用方完成，失败时草稿与文件都保留 */
   files: File[];
-  mentions: Array<{ user_id: string } | { agent_id: string }>;
+  mentions: Array<
+    { user_id: string } | { agent_id: string } | { bot_id: string }
+  >;
 }
 
 type Picked = DraftMention;
@@ -97,6 +100,8 @@ type Picked = DraftMention;
  * 草稿（正文、已选提及、待发送附件）按 draftKey 隔离：切换会话时换成目标会话自己的草稿（阶段 10a）。
  */
 export function Composer({
+  bots = [],
+  botSpace,
   draftKey,
   orgId,
   agent,
@@ -120,6 +125,8 @@ export function Composer({
 }: {
   /** 草稿键：会话 ID，新会话用 newDraftKey；切换会话时输入框换成该键下的草稿 */
   draftKey: string;
+  bots?: OrganizationBot[];
+  botSpace?: string;
   /** 快捷回复需要组织 ID；缺省时快捷回复按钮禁用 */
   orgId?: string;
   agent: ComposerAgent;
@@ -434,6 +441,16 @@ export function Composer({
       ),
     })),
   ];
+  options.push(
+    ...bots.map((bot) => ({
+      value: "bot:" + bot.id,
+      label: bot.name,
+      keywords: bot.description,
+      description:
+        "组织级" + (botSpace && !bot.has_space_grant ? " · 未授权此空间" : ""),
+      icon: <Icon name="robot-head" size={18} />,
+    })),
+  );
   const mentionOptions = options.filter((option) =>
     `${option.label} ${option.keywords ?? ""}`
       .toLowerCase()
@@ -517,11 +534,13 @@ export function Composer({
 
   const insertMention = (value: string) => {
     if (!mention || disabled || sending) return;
-    const [kind, id] = value.split(":") as ["user" | "agent", string];
+    const [kind, id] = value.split(":") as [Picked["kind"], string];
     const name =
-      kind === "agent"
-        ? mentionAgents.find((item) => item.id === id)?.name
-        : people.find((person) => person.id === id)?.email;
+      kind === "bot"
+        ? bots.find((bot) => bot.id === id)?.name
+        : kind === "agent"
+          ? mentionAgents.find((item) => item.id === id)?.name
+          : people.find((person) => person.id === id)?.email;
     if (!name) return;
     const text = `@${name} `;
     pendingCaret.current = mention.start + text.length;

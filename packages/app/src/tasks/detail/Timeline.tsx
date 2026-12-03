@@ -58,8 +58,14 @@ export function activityText(
   activity: Pick<TimelineActivity, "kind" | "safe_diff" | "actor_name">,
   book: NameBook,
 ): string {
-  const actor = activity.actor_name || t("tasks.activity.someone");
   const d = activity.safe_diff ?? {};
+  const memberName = activity.actor_name || t("tasks.activity.someone");
+  const actor =
+    typeof d.bot_id === "string"
+      ? memberName +
+        " 通过 " +
+        (typeof d.bot_name === "string" ? d.bot_name : "Bot")
+      : memberName;
   const statusName = (id: unknown) =>
     book.statuses.find((s) => s.id === id)?.name ?? "—";
   const priority = (value: unknown) =>
@@ -602,6 +608,7 @@ function CommentContent({
     <div className="group relative">
       <div className="flex min-w-0 items-center gap-2 text-body-sm">
         <Author comment={c} book={book} size={topic ? 32 : 20} />
+        {c.author_bot_id && <Badge tone="neutral">通过 Bot 发起</Badge>}
         {c.author_kind === "AGENT" && (
           <Badge tone="neutral">{t("tasks.detail.agentTag")}</Badge>
         )}

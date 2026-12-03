@@ -106,6 +106,7 @@ type WorkspaceSelection struct {
 }
 
 type RunContext struct {
+	BotID                   string                  `json:"bot_id,omitempty"`
 	BrowserClientMessageIDs []string                `json:"browser_client_message_ids,omitempty"`
 	FileComments            bool                    `json:"file_comments,omitempty"`
 	Repositories            []reposource.Repository `json:"repositories,omitempty"`

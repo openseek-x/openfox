@@ -238,6 +238,7 @@ type pendingInput struct {
 	Teams                teamsInputBoundary
 	// TargetAgentID 是小队对话里这条输入的目标成员 Agent；空表示由会话绑定的 Agent 执行。
 	TargetAgentID string
+	TargetBotID   string
 	// Automatic 表示输入来自任务指派的自动触发（阶段 12d，G-02）：消息的 client_message_id 为
 	// task-assign:<事件 ID>，且该 ASSIGNED 事件确实属于本会话的任务与 Agent。人工 @ 与回复为 false。
 	Automatic bool
@@ -325,12 +326,12 @@ func (s Store) MaterializeInputs(ctx context.Context, tx pgx.Tx, organizationID 
 }
 
 func (s Store) materializeConversation(ctx context.Context, tx pgx.Tx, organizationID, conversationID string, config resourcepolicy.Config) (int, int, error) {
-	var lifecycle, agentID, crewID string
+	var lifecycle, agentID, botID, crewID string
 	var workspace *conversations.WorkspaceBinding
 	if err := tx.QueryRow(ctx, `
-		SELECT lifecycle, agent_id::text, COALESCE(crew_id::text, ''), workspace_selection FROM openfox.conversations
+		SELECT lifecycle, COALESCE(agent_id::text,''), COALESCE(bot_id::text,''), COALESCE(crew_id::text, ''), workspace_selection FROM openfox.conversations
 		 WHERE organization_id = openfox_private.current_organization_id() AND id = $1::uuid
-		 FOR UPDATE`, conversationID).Scan(&lifecycle, &agentID, &crewID, &workspace); err != nil {
+		 FOR UPDATE`, conversationID).Scan(&lifecycle, &agentID, &botID, &crewID, &workspace); err != nil {
 		return 0, 0, err
 	}
 	var active bool
@@ -364,10 +365,13 @@ func (s Store) materializeConversation(ctx context.Context, tx pgx.Tx, organizat
 		if len(batch) > 0 && (input.FileComments || inputs[0].FileComments) {
 			break
 		}
-		if input.Automatic != inputs[0].Automatic || input.AuthorUserID != actorID || target != runAgentID || conversations.AssistantRetrySourceRun(input.SourceEventID) != retryOf || input.TriggerKind != inputs[0].TriggerKind || !sameTime(input.RequestedStartAt, inputs[0].RequestedStartAt) || input.SlackIdentityID != inputs[0].SlackIdentityID || input.SlackIdentityVersion != inputs[0].SlackIdentityVersion || input.Telegram != inputs[0].Telegram || input.QQ != inputs[0].QQ || input.Discord != inputs[0].Discord || input.Teams != inputs[0].Teams {
+		if input.TargetBotID != inputs[0].TargetBotID || input.Automatic != inputs[0].Automatic || input.AuthorUserID != actorID || target != runAgentID || conversations.AssistantRetrySourceRun(input.SourceEventID) != retryOf || input.TriggerKind != inputs[0].TriggerKind || !sameTime(input.RequestedStartAt, inputs[0].RequestedStartAt) || input.SlackIdentityID != inputs[0].SlackIdentityID || input.SlackIdentityVersion != inputs[0].SlackIdentityVersion || input.Telegram != inputs[0].Telegram || input.QQ != inputs[0].QQ || input.Discord != inputs[0].Discord || input.Teams != inputs[0].Teams {
 			break
 		}
 		batch = append(batch, input)
+	}
+	if inputs[0].TargetBotID != "" {
+		return materializeBot(ctx, tx, organizationID, conversationID, inputs[0].TargetBotID, botID, batch, config)
 	}
 	agentID = runAgentID
 	reason, params, err := s.evaluate(ctx, tx, organizationID, conversationID, lifecycle, agentID, actorID, batch[0].Automatic)
@@ -496,24 +500,7 @@ func (s Store) materializeConversation(ctx context.Context, tx pgx.Tx, organizat
 	if err := snapshotRunGitSettings(ctx, tx, runID); err != nil {
 		return 0, 0, err
 	}
-	ids, sources := inputKeys(batch)
-	if _, err := tx.Exec(ctx, `
-		UPDATE openfox.conversation_inputs
-		   SET status = 'ASSIGNED', run_id = $2::uuid, assigned_at = clock_timestamp()
-		 WHERE organization_id = openfox_private.current_organization_id()
-		   AND id = ANY($1::uuid[]) AND status = 'PENDING'`, ids, runID); err != nil {
-		return 0, 0, err
-	}
-	if len(sources) > 0 {
-		if _, err := tx.Exec(ctx, `
-			UPDATE openfox.execution_triggers SET run_id = $2::uuid
-			 WHERE organization_id = openfox_private.current_organization_id()
-			   AND source_event_id = ANY($1::text[]) AND run_id IS NULL`, sources, runID); err != nil {
-			return 0, 0, err
-		}
-	}
-	payload, _ := json.Marshal(map[string]any{"conversation_id": conversationID, "inputs": len(batch)})
-	if err := enqueueOutbox(ctx, tx, "run.created", runID, string(payload)); err != nil {
+	if err := assignRunInputs(ctx, tx, conversationID, runID, batch); err != nil {
 		return 0, 0, err
 	}
 	if params.TaskGated {
@@ -524,6 +511,27 @@ func (s Store) materializeConversation(ctx context.Context, tx pgx.Tx, organizat
 		}
 	}
 	return 1, 0, nil
+}
+
+func assignRunInputs(ctx context.Context, tx pgx.Tx, conversationID, runID string, batch []pendingInput) error {
+	ids, sources := inputKeys(batch)
+	if _, err := tx.Exec(ctx, `
+		UPDATE openfox.conversation_inputs
+		   SET status = 'ASSIGNED', run_id = $2::uuid, assigned_at = clock_timestamp()
+		 WHERE organization_id = openfox_private.current_organization_id()
+		   AND id = ANY($1::uuid[]) AND status = 'PENDING'`, ids, runID); err != nil {
+		return err
+	}
+	if len(sources) > 0 {
+		if _, err := tx.Exec(ctx, `
+			UPDATE openfox.execution_triggers SET run_id = $2::uuid
+			 WHERE organization_id = openfox_private.current_organization_id()
+			   AND source_event_id = ANY($1::text[]) AND run_id IS NULL`, sources, runID); err != nil {
+			return err
+		}
+	}
+	payload, _ := json.Marshal(map[string]any{"conversation_id": conversationID, "inputs": len(batch)})
+	return enqueueOutbox(ctx, tx, "run.created", runID, string(payload))
 }
 
 type runParams struct {
@@ -714,7 +722,7 @@ func grantAllows(ctx context.Context, tx pgx.Tx, grantID, computerID, actorID, s
 func loadPendingInputs(ctx context.Context, tx pgx.Tx, conversationID string) ([]pendingInput, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT i.id::text, i.body, COALESCE(i.source_event_id, ''), COALESCE(m.author_user_id::text, dr.actor_id::text, ''),
-		       COALESCE(i.target_agent_id::text, ''), i.trigger_kind, i.requested_start_at,
+		       COALESCE(i.target_agent_id::text, ''),COALESCE(i.target_bot_id::text,''), i.trigger_kind, i.requested_start_at,
 		       COALESCE(si.identity_id::text,''), COALESCE(si.identity_version,0),
 		       COALESCE(ti.source_kind,''), COALESCE(ti.identity_id::text,''),
 		       COALESCE(ti.identity_version,0), COALESCE(ti.actor_version,0), COALESCE(ti.epoch_version,0),
@@ -758,7 +766,7 @@ func loadPendingInputs(ctx context.Context, tx pgx.Tx, conversationID string) ([
 	var items []pendingInput
 	for rows.Next() {
 		var item pendingInput
-		if err := rows.Scan(&item.ID, &item.Body, &item.SourceEventID, &item.AuthorUserID, &item.TargetAgentID, &item.TriggerKind, &item.RequestedStartAt, &item.SlackIdentityID, &item.SlackIdentityVersion,
+		if err := rows.Scan(&item.ID, &item.Body, &item.SourceEventID, &item.AuthorUserID, &item.TargetAgentID, &item.TargetBotID, &item.TriggerKind, &item.RequestedStartAt, &item.SlackIdentityID, &item.SlackIdentityVersion,
 			&item.Telegram.SourceKind, &item.Telegram.IdentityID, &item.Telegram.IdentityVersion, &item.Telegram.ActorVersion, &item.Telegram.EpochVersion,
 			&item.QQ.Source, &item.QQ.IdentityID, &item.QQ.EpochID, &item.QQ.IdentityVersion, &item.QQ.ActorVersion, &item.QQ.EpochVersion, &item.QQ.Generation,
 			&item.Discord.Source, &item.Discord.IdentityID, &item.Discord.EpochID, &item.Discord.IdentityVersion, &item.Discord.ActorVersion, &item.Discord.EpochVersion, &item.Discord.Generation,
@@ -929,7 +937,11 @@ func (s Store) OfferQueued(ctx context.Context, tx pgx.Tx, organizationID string
 		}
 		var expiresAt time.Time
 		reserveErr := withSavepoint(ctx, tx, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, `
+			if run.BotID != "" {
+				if _, err := tx.Exec(ctx, `SELECT openfox_private.reserve_bot_run($1,$2,$3,$4,$5)`, organizationID, run.ID, reservationID, offerID, int(config.OfferTTL.Seconds())); err != nil {
+					return err
+				}
+			} else if _, err := tx.Exec(ctx, `
 				SELECT openfox_private.dispatch_reserve_capacity($1::uuid, $2::uuid, $3::uuid, $4, $5::uuid, $6::uuid,
 				       $7::uuid, clock_timestamp() + make_interval(secs => $8))`,
 				organizationID, reservationID, run.ID, run.Generation, run.ComputerID, run.AgentID,
@@ -979,6 +991,9 @@ func (s Store) OfferQueued(ctx context.Context, tx pgx.Tx, organizationID string
 // runStillAuthorized 在派发、领取、取上下文、启动和续租时复核：授权版本未变、
 // 原始发起人仍可调用该对话、PERSONAL 授权仍属于发起人。
 func runStillAuthorized(ctx context.Context, tx pgx.Tx, organizationID string, run dispatchRun) (bool, error) {
+	if run.BotID != "" {
+		return botRunAuthorized(ctx, tx, run)
+	}
 	variantAllowed, err := variantRunAuthorized(ctx, tx, run)
 	if err != nil || !variantAllowed {
 		return false, err

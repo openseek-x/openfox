@@ -21,6 +21,7 @@ const (
 type AuthorKind string
 
 const (
+	AuthorBot    AuthorKind = "BOT"
 	AuthorAgent  AuthorKind = "AGENT"
 	AuthorSystem AuthorKind = "SYSTEM"
 )
@@ -36,6 +37,9 @@ func FinalizeConversation(ctx context.Context, tx pgx.Tx, run execution.Run, aut
 		 WHERE organization_id = openfox_private.current_organization_id()
 		   AND run_id = $1::uuid AND status = 'ASSIGNED'`, run.ID); err != nil {
 		return "", err
+	}
+	if author == AuthorAgent && run.BotID != "" {
+		author = AuthorBot
 	}
 	body = boundedText(body, maxMessageBody)
 	// 小助手的成功回复里可能带草稿块：拆成正文 + 一条 ACTION_PROPOSAL 草稿卡。
@@ -143,17 +147,24 @@ func insertTerminalMessage(ctx context.Context, tx pgx.Tx, run execution.Run, au
 	if err != nil {
 		return "", err
 	}
-	agentID := ""
+	agentID, botID := "", ""
+	if author == AuthorBot {
+		botID = run.BotID
+	}
 	if author == AuthorAgent {
 		agentID = run.AgentID
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO openfox.messages (
-			organization_id, id, conversation_id, seq, author_kind, author_agent_id, body
+			organization_id, id, conversation_id, seq, author_kind, author_agent_id, author_bot_id, body
 		) VALUES (openfox_private.current_organization_id(), $1::uuid, $2::uuid, $3, $4,
-		          NULLIF($5, '')::uuid, $6)`,
-		messageID, run.ConversationID, seq, string(author), agentID, body); err != nil {
+		          NULLIF($5, '')::uuid, NULLIF($7,'')::uuid, $6)`,
+		messageID, run.ConversationID, seq, string(author), agentID, body, botID); err != nil {
 		return "", err
+	}
+	if run.BotID != "" {
+		_, err := tx.Exec(ctx, `SELECT openfox_private.deliver_bot_direct_reply($1,$2)`, run.ID, messageID)
+		return messageID, err
 	}
 	if err := recordIMTerminalReplyRun(ctx, tx, messageID, run.ID); err != nil {
 		return "", err

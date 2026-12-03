@@ -49,19 +49,31 @@ func (h *Handler) runTokenGuardMiddleware(next *http.ServeMux) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if decision := checkRunTokenRoutePolicy(r.Method, r.URL.Path); decision != nil {
-			writeError(w, r, http.StatusForbidden, decision.code, decision.message)
+		principal, err := h.auth.AuthenticateRunExecutionToken(r.Context(), token)
+		if err != nil || principal.RunScope == nil {
+			writeError(w, r, 401, "UNAUTHENTICATED", "run execution token is invalid or expired")
 			return
 		}
-		// 组织隔离：若路径指定了组织，先校验令牌绑定组织是否一致。
-		if targetOrg := extractOrganizationIDFromPath(r.URL.Path); targetOrg != "" {
-			principal, err := h.auth.AuthenticateRunExecutionToken(r.Context(), token)
-			if err != nil {
-				writeError(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "run execution token is invalid or expired")
+		scope := principal.RunScope
+		targetOrg := extractOrganizationIDFromPath(r.URL.Path)
+		if scope.Bot {
+			_, pattern := next.Handler(r)
+			if !strings.EqualFold(targetOrg, scope.OrganizationID) || !botRouteAllowed(pattern, r.Method) || !botWriteFields(r, pattern) {
+				if err := h.logBotRouteDenial(r, principal); err != nil {
+					writeError(w, r, 500, "INTERNAL_ERROR", "request could not be completed")
+					return
+				}
+				writeError(w, r, 403, "BOT_ACCESS_DENIED", botAccessDenied)
 				return
 			}
-			if principal.RunScope == nil || !strings.EqualFold(principal.RunScope.OrganizationID, targetOrg) {
-				writeError(w, r, http.StatusForbidden, "RUN_TOKEN_FORBIDDEN", "run execution token is restricted to its own organization")
+			r = r.WithContext(context.WithValue(r.Context(), botPrincipalKey{}, principal))
+		} else {
+			if decision := checkRunTokenRoutePolicy(r.Method, r.URL.Path); decision != nil {
+				writeError(w, r, 403, decision.code, decision.message)
+				return
+			}
+			if targetOrg != "" && !strings.EqualFold(scope.OrganizationID, targetOrg) {
+				writeError(w, r, 403, "RUN_TOKEN_FORBIDDEN", "run execution token is restricted to its own organization")
 				return
 			}
 		}

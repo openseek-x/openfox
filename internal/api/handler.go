@@ -196,6 +196,7 @@ func NewWithDispatch(auth identity.Service, pool *postgres.Pool, secureCookies b
 	h.registerSkillRoutes(mux)
 	h.registerMarketRoutes(mux)
 	h.registerConversationRoutes(mux)
+	h.registerBotRoutes(mux)
 	h.registerBrowserRoutes(mux)
 	h.registerDirectChatRoutes(mux)
 	h.registerAttachmentRoutes(mux)

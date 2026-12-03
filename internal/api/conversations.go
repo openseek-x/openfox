@@ -675,7 +675,11 @@ func (h *Handler) runConversationTransaction(r *http.Request, selection tenancy.
 	selector := tenancy.OrganizationSelectorFunc(func(context.Context, string) (tenancy.OrganizationSelection, error) {
 		return selection, nil
 	})
-	return h.pool.RunForOrganization(r.Context(), selection.OrganizationID, tenancy.SourceUserRequest, selector, fn)
+	principal, bot := r.Context().Value(botPrincipalKey{}).(identity.Principal)
+	if !bot {
+		return h.pool.RunForOrganization(r.Context(), selection.OrganizationID, tenancy.SourceUserRequest, selector, fn)
+	}
+	return h.botDataTransaction(r, selection, principal, fn)
 }
 
 func conversationActor(auth authContext, role string, authorizationVersion uint64) conversations.Actor {

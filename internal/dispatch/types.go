@@ -157,6 +157,7 @@ type Lease struct {
 
 // RunContext 是设备准备执行所需的最小上下文快照。
 type RunContext struct {
+	BotID                   string                  `json:"bot_id,omitempty"`
 	BrowserClientMessageIDs []string                `json:"browser_client_message_ids,omitempty"`
 	FileComments            bool                    `json:"file_comments,omitempty"`
 	Repositories            []reposource.Repository `json:"repositories,omitempty"`
