@@ -93,7 +93,7 @@ export function ConversationRow({
         "relative flex w-full min-w-0 flex-col text-left text-body-sm transition-colors duration-100 motion-reduce:transition-none",
         compact
           ? "gap-0.5 rounded-lg px-2 py-1.5 hover:bg-surface-hover"
-          : "gap-2.5 rounded-xl border border-line-subtle/80 bg-surface-muted/45 p-3 hover:bg-surface-muted/70",
+          : "gap-2.5 rounded-[10px] border border-line-subtle/80 bg-surface-muted/45 p-3 hover:bg-surface-muted/70",
         active && "bg-surface-active",
       )}
     >

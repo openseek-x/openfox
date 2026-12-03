@@ -114,7 +114,7 @@ function SheetEditorContent({
           </Button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-line-default">
+      <div className="min-h-0 flex-1 overflow-auto rounded-[10px] border border-line-subtle bg-surface-card">
         <table className="border-collapse text-body">
           {editable && (
             <thead>

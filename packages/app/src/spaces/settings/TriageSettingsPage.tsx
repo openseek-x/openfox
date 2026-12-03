@@ -117,7 +117,7 @@ export function TriageSettingsPage({
         description={t("spaces.triage.settingsDescription")}
       />
       {!editable && (
-        <div className="rounded-xl border border-line-soft bg-surface-muted/50 px-4 py-3 text-body-sm text-fg-muted">
+        <div className="rounded-[10px] border border-line-subtle bg-surface-muted/50 px-4 py-3 text-body-sm text-fg-muted">
           {t("spaces.triage.readOnly")}
         </div>
       )}

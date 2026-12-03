@@ -623,7 +623,7 @@ function WorkspaceLauncher({
     .slice(0, 5);
   const shortcut = isMacPlatform() ? "⌘⇧\\" : "Ctrl+Shift+\\";
   const tileClass =
-    "group flex flex-col items-start gap-2.5 rounded-xl border border-line-subtle bg-surface-card p-3 text-left shadow-card transition-colors hover:border-line-strong hover:bg-surface-hover/50";
+    "group flex flex-col items-start gap-2.5 rounded-[10px] border border-line-subtle bg-surface-card p-3 text-left transition-colors hover:border-line-default hover:bg-surface-hover/50";
   return (
     <div className="@container/launcher flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-canvas/40 px-5 py-8">
       <div className="mx-auto flex w-full max-w-md flex-col gap-5">
@@ -707,7 +707,7 @@ function WorkspaceLauncher({
             <p className="px-0.5 text-caption font-medium text-fg-muted">
               {t("artifacts.workspace.recentArtifacts")}
             </p>
-            <ul className="overflow-hidden rounded-xl border border-line-subtle bg-surface-card shadow-card divide-y divide-line-subtle">
+            <ul className="overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card divide-y divide-line-subtle">
               {recent.map((item) => (
                 <li key={item.id}>
                   <button

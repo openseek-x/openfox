@@ -134,7 +134,7 @@ export function ChannelEvents({
           return (
             <div
               key={key}
-              className="rounded-xl border border-line-default bg-surface-card"
+              className="rounded-[10px] border border-line-subtle bg-surface-card"
             >
               <div className="flex min-h-16 items-center gap-4 px-4">
                 <button

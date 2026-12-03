@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useMatch, useParams, useSearchParams } from "react-router-dom";
 import { isApiError, type DirectChat, type DirectChatFile } from "@openfox/api";
 import { useI18n, useT } from "@openfox/i18n";
-import { Button, Icon, IconButton, cn } from "@openfox/ui";
+import { Button, Icon, IconButton, PageHeader, cn } from "@openfox/ui";
 import { PersonAvatar } from "../agents/AgentAvatar";
 import { useMe } from "../agents/queries";
 import {
@@ -396,10 +396,10 @@ export function DirectChatView({
   };
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line-default px-6">
-        <PersonAvatar name={chat.peer.name} size={28} />
-        <h1 className="text-title font-semibold">{chat.peer.name}</h1>
-      </header>
+      <PageHeader
+        leading={<PersonAvatar name={chat.peer.name} size={24} />}
+        title={chat.peer.name}
+      />
       <div
         ref={scroll}
         role="log"

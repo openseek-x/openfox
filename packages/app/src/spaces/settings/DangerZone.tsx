@@ -325,7 +325,7 @@ export function RetireDialog({
         </p>
       ) : openTasks > 0 ? (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line-default px-3 py-2.5">
+          <div className="flex items-center justify-between gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-3 py-2.5">
             <span className="text-body font-medium">
               {t("spaces.retire.unfinishedCount", { count: openTasks })}
             </span>

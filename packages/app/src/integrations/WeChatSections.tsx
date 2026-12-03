@@ -92,7 +92,7 @@ export function WeChatAgentsSection({
   if (query.isPending)
     return (
       <SettingsSection title={title} description={description}>
-        <Skeleton className="h-[72px] rounded-xl" />
+        <Skeleton className="h-[72px] rounded-[10px]" />
       </SettingsSection>
     );
   if (query.isError)
@@ -585,7 +585,7 @@ function ScanPanel({
     );
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className="rounded-xl border border-line-default p-3">
+      <div className="rounded-[10px] border border-line-subtle bg-surface-card p-3">
         <QRCode
           value={session.qr_content}
           label={t("integrations.wechat.dialog.qrLabel")}

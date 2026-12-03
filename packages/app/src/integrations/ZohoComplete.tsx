@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { isApiError, zohoApi } from "@openfox/api";
 import { useT, type Translate } from "@openfox/i18n";
-import { Button, Callout, Select } from "@openfox/ui";
+import { Button, Callout, Card, Select } from "@openfox/ui";
 import { useApi } from "../context";
 export function zohoErrorText(t: Translate, error: unknown) {
   const code = isApiError(error) ? error.code : "";
@@ -100,7 +100,7 @@ export function ZohoComplete({
             : "failed";
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface-app p-6">
-      <div className="flex w-full max-w-[560px] flex-col gap-4 rounded-xl border border-line-default bg-surface-card p-6">
+      <Card className="flex w-full max-w-[560px] flex-col gap-4 p-6">
         <h1 className="text-title font-medium">
           {t(
             personal
@@ -194,7 +194,7 @@ export function ZohoComplete({
         >
           {t("common.back")}
         </Link>
-      </div>
+      </Card>
     </main>
   );
 }

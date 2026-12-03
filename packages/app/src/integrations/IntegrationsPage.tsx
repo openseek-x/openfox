@@ -85,7 +85,7 @@ function EnabledCard({
   return (
     <Link
       to={`/o/${orgId}/settings/integrations/${provider.id}`}
-      className="flex items-center gap-2.5 rounded-xl border border-line-soft bg-surface-card p-3 shadow-card transition-[border-color,background-color] duration-150 hover:border-line-strong hover:bg-surface-hover/50 motion-reduce:transition-none"
+      className="flex items-center gap-2.5 rounded-[10px] border border-line-subtle bg-surface-card p-3 transition-[border-color,background-color] duration-150 hover:border-line-default hover:bg-surface-hover/60 motion-reduce:transition-none"
     >
       <ProviderIcon name={provider.name} size={28} />
       <div className="flex min-w-0 flex-1 flex-col">
@@ -129,7 +129,7 @@ function ProviderCard({ orgId, card }: { orgId: string; card: Card }) {
       <div
         aria-disabled="true"
         data-testid={`provider-${card.key}`}
-        className="flex h-[60px] items-center gap-3 rounded-xl border border-line-soft bg-surface-card px-4 opacity-60"
+        className="flex h-[60px] items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 opacity-60"
       >
         {body}
         <Badge tone="muted">{t("integrations.comingSoon")}</Badge>
@@ -139,7 +139,7 @@ function ProviderCard({ orgId, card }: { orgId: string; card: Card }) {
     <Link
       to={`/o/${orgId}/settings/integrations/${provider.id}`}
       data-testid={`provider-${card.key}`}
-      className="flex h-[60px] items-center gap-3 rounded-xl border border-line-soft bg-surface-card px-4 shadow-card transition-[border-color,background-color] duration-150 hover:border-line-strong hover:bg-surface-hover/50 motion-reduce:transition-none"
+      className="flex h-[60px] items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 transition-[border-color,background-color] duration-150 hover:border-line-default hover:bg-surface-hover/60 motion-reduce:transition-none"
     >
       {body}
       <Icon name="chevron-right" className="text-fg-muted" />

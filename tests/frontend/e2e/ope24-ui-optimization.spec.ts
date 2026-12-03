@@ -16,9 +16,25 @@ const space = {
   my_role: "OWNER",
   can_manage: true,
   status: "active",
+  retired_at: null,
+  position: null,
+  icon: null,
+  purpose: "software_development",
+  multi_assignee: false,
+  estimation: {
+    scale: "notUsed",
+    extended: false,
+    allow_zero: false,
+    count_unestimated: false,
+  },
+  member_count: 1,
+  task_type_count: 1,
+  label_count: 0,
+  task_count: 2,
   version: 1,
   default_view_id: null,
   created_at: "2026-10-01T00:00:00Z",
+  updated_at: "2026-10-01T00:00:00Z",
   features: {
     views: true,
     projects: true,
@@ -431,6 +447,190 @@ async function mockApp(
     },
     [org + "/market/skills"]: { items: [], total: 0, next_cursor: null },
     [org + "/get-started"]: { score: 0, total: 60, categories: [] },
+    [org + "/spaces/s1/iteration-settings"]: {
+      enabled: true,
+      mode: "manual",
+      duration_weeks: 2,
+      start_day: 1,
+      cooldown_weeks: 0,
+      upcoming_count: 1,
+      auto_archive: false,
+      auto_rollover: false,
+      version: 1,
+      can_manage: true,
+    },
+    [org + "/spaces/s1/iterations"]: {
+      iterations: [
+        {
+          id: "it1",
+          space_id: "s1",
+          number: 12,
+          name: "迭代 12 · UI 体验收口",
+          display_name: "迭代 12 · UI 体验收口",
+          description: "全仓页面统一设计语言与轻量化视觉体系",
+          status: "active",
+          starts_at: "2026-12-01T00:01:00+08:00",
+          ends_at: "2026-12-14T23:59:00+08:00",
+          start_date: "2026-12-01",
+          end_date: "2026-12-14",
+          started_at: "2026-12-01T00:01:00+08:00",
+          completed_at: null,
+          scope_count: null,
+          completed_count: null,
+          scope_points: null,
+          completed_points: null,
+          live: {
+            scope_count: 8,
+            completed_count: 5,
+            scope_points: 13,
+            completed_points: 8,
+          },
+          capacity_percent: null,
+          links: [],
+          version: 1,
+        },
+        {
+          id: "it2",
+          space_id: "s1",
+          number: 13,
+          name: "迭代 13 · 自动化与同步增强",
+          display_name: "迭代 13 · 自动化与同步增强",
+          description: "完善规则引擎与外部集成同步",
+          status: "planned",
+          starts_at: "2026-12-15T00:01:00+08:00",
+          ends_at: "2026-12-28T23:59:00+08:00",
+          start_date: "2026-12-15",
+          end_date: "2026-12-28",
+          started_at: null,
+          completed_at: null,
+          scope_count: null,
+          completed_count: null,
+          scope_points: null,
+          completed_points: null,
+          live: {
+            scope_count: 4,
+            completed_count: 0,
+            scope_points: 6,
+            completed_points: 0,
+          },
+          capacity_percent: null,
+          links: [],
+          version: 1,
+        },
+      ],
+      next_cursor: "",
+    },
+    [org + "/projects"]: {
+      projects: [
+        {
+          id: "p1",
+          name: "设计系统与全站观感收口",
+          icon: "🚀",
+          description:
+            "统一 PageHeader / Card / Chip / EmptyState 与轻描边层级",
+          status: "in_progress",
+          priority: "HIGH",
+          lead: { id: "u1", email: "alice@openfox.dev" },
+          progress: { done: 9, total: 12 },
+          spaces: [
+            {
+              id: "s1",
+              name: "OpenFox 研发",
+              prefix: "OPENFOX",
+              is_primary: true,
+            },
+          ],
+          labels: [],
+          created_at: "2026-11-20T00:00:00Z",
+          updated_at: "2026-12-03T00:00:00Z",
+          version: 1,
+        },
+      ],
+      next_cursor: "",
+    },
+    [org + "/spaces/s1/triage/settings"]: {
+      enabled: true,
+      require_priority: false,
+      action: "none",
+      members: [],
+      rules: [],
+      version: 1,
+      can_manage: true,
+    },
+    [org + "/spaces/s1/triage/count"]: { total: 0, snoozed: 0 },
+    [org + "/spaces/s1/triage"]: {
+      tasks: [],
+      next_cursor: "",
+      total: 0,
+      snoozed: 0,
+      favorited: false,
+    },
+    [org + "/spaces/s1/automations"]: {
+      automations: [],
+      next_cursor: "",
+      can_write: true,
+    },
+    [org + "/spaces/s1/skills"]: {
+      skills: [],
+      can_manage: true,
+    },
+    [org + "/spaces/s1/deleted-tasks"]: {
+      tasks: [],
+      next_cursor: "",
+      scope: "all",
+    },
+    [org + "/spaces/s1/repos"]: { repos: [] },
+    [org + "/spaces/s1/members"]: { members: [] },
+    [org + "/spaces/s1/custom-fields"]: { fields: [] },
+    [org + "/integrations"]: {
+      can_manage: true,
+      providers: [
+        {
+          id: "jira",
+          name: "Jira",
+          category: "task",
+          availability: "available",
+          template: "A",
+          capabilities: ["sync", "import", "personal_account"],
+          configured: true,
+          bindable: false,
+          summary: { connections: 0, status: "none" },
+        },
+        {
+          id: "github",
+          name: "GitHub",
+          category: "git",
+          availability: "available",
+          template: "B",
+          capabilities: ["sync", "pr_link", "personal_account"],
+          configured: true,
+          bindable: false,
+          summary: { connections: 1, status: "active" },
+        },
+        {
+          id: "feishu",
+          name: "飞书",
+          category: "collaboration",
+          availability: "available",
+          template: "C1",
+          capabilities: ["im_notify", "task_assistant", "agent_binding"],
+          configured: true,
+          bindable: false,
+          summary: { connections: 1, status: "active" },
+        },
+        {
+          id: "slack",
+          name: "Slack",
+          category: "collaboration",
+          availability: "available",
+          template: "C2",
+          capabilities: ["im_notify", "agent_binding"],
+          configured: true,
+          bindable: false,
+          summary: { connections: 0, status: "none" },
+        },
+      ],
+    },
   };
   await page.route("**/api/**", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
@@ -604,6 +804,11 @@ test("OPE-24 narrow viewports (<700px & 960x640 wide sidebar): zero vertical wra
   const statusBadge = page.getByText(/工作中/);
   const statusBox = await statusBadge.boundingBox();
   expect(statusBox!.height).toBeLessThanOrEqual(32);
+  // 对话顶栏必须保持单行 44px，绝不因 flex-wrap 折行溢出遮挡正文
+  const chatHeader = page.locator("main header").first();
+  expect(
+    await chatHeader.evaluate((el) => el.scrollHeight),
+  ).toBeLessThanOrEqual(46);
   await expectWindowFits(page);
   await snap(page, "narrow-680-chat-header");
 
@@ -696,9 +901,14 @@ test("OPE-44 design system & split layout: light/dark MyTasks, auto-compact task
 
   // 2. 浅色 1440x900：任务详情 + AI 对话分栏自动收起右栏 + 底栏紧凑上下文环
   await page.goto("/o/o1/tasks/OPENFOX-1234?view=chat&conversationId=c2");
-  await expect(
-    page.getByRole("complementary", { name: "AI 面板" }),
-  ).toBeVisible();
+  const aiPanel = page.getByRole("complementary", { name: "AI 面板" });
+  await expect(aiPanel).toBeVisible();
+  expect(
+    await aiPanel
+      .locator("header")
+      .first()
+      .evaluate((el) => el.scrollHeight),
+  ).toBeLessThanOrEqual(46);
   await expect(page.getByRole("complementary", { name: "属性" })).toHaveCount(
     0,
   );
@@ -721,4 +931,74 @@ test("OPE-44 design system & split layout: light/dark MyTasks, auto-compact task
   await expect(page.getByRole("toolbar", { name: "任务工具栏" })).toBeVisible();
   await expectWindowFits(page);
   await snap(page, "ope44-dark-mytasks-1440x900");
+});
+
+test("OPE-44 full-repo sweep: iterations, projects, triage, trash, space settings, integrations, and computers", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApp(page, { locale: "zh-CN", theme: "light" });
+
+  // 1. 迭代列表（PageHeader + 轻描边卡片）
+  await page.goto("/o/o1/spaces/s1/iterations");
+  await expect(page.getByText("迭代 12 · UI 体验收口")).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-sweep-light-iterations-1440x900");
+
+  // 2. 专项列表
+  await page.goto("/o/o1/spaces/s1/projects");
+  await expect(page.getByText("设计系统与全站观感收口")).toBeVisible();
+  await expectWindowFits(page);
+
+  // 3. 分拣台（PageHeader + 空态）
+  await page.goto("/o/o1/spaces/s1/triage");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "分拣台" }),
+  ).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-sweep-light-triage-1440x900");
+
+  // 4. 视图 / 自动化 / 技能 / 回收站（PageHeader + EmptyState）
+  for (const route of [
+    "/o/o1/spaces/s1/views",
+    "/o/o1/spaces/s1/automations",
+    "/o/o1/spaces/s1/skills",
+    "/o/o1/spaces/s1/trash",
+  ]) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectWindowFits(page);
+  }
+
+  // 5. 空间设置页（SettingsCard 扁平轻描边）
+  await page.goto("/o/o1/settings/spaces/s1/general");
+  await expect(
+    page.getByRole("heading", { level: 2, name: "通用" }),
+  ).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-sweep-light-space-settings-1440x900");
+
+  // 6. 组织集成与电脑管理
+  await page.goto("/o/o1/settings/integrations");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-sweep-light-integrations-1440x900");
+
+  await page.goto("/o/o1/settings/computers");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectWindowFits(page);
+
+  // 7. 深色模式复验迭代与空间设置
+  await mockApp(page, { locale: "zh-CN", theme: "dark" });
+  await page.goto("/o/o1/spaces/s1/iterations");
+  await expect(page.getByText("迭代 12 · UI 体验收口")).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-sweep-dark-iterations-1440x900");
+
+  await page.goto("/o/o1/settings/spaces/s1/general");
+  await expect(
+    page.getByRole("heading", { level: 2, name: "通用" }),
+  ).toBeVisible();
+  await expectWindowFits(page);
+  await snap(page, "ope44-sweep-dark-space-settings-1440x900");
 });

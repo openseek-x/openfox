@@ -11,6 +11,7 @@ import {
   Field,
   Icon,
   Kbd,
+  PageHeader,
   Select,
   Spinner,
   TextInput,
@@ -81,14 +82,41 @@ export function IterationDetailPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
-        <Link
-          to={listPath}
-          aria-label={t("spaces.iteration.title")}
-          className="text-fg-muted hover:text-fg-default"
-        >
-          <Icon name="chevron-left" size={14} />
-        </Link>
+      <PageHeader
+        wrap={false}
+        leading={
+          <Link
+            to={listPath}
+            aria-label={t("spaces.iteration.title")}
+            className="text-fg-muted hover:text-fg-default"
+          >
+            <Icon name="chevron-left" size={14} />
+          </Link>
+        }
+        actions={
+          <>
+            {canManage && open && (
+              <Button
+                size="28"
+                variant="outline"
+                onClick={() => setPlanning((value) => !value)}
+              >
+                {t("spaces.iteration.plan")}
+              </Button>
+            )}
+            {canManage && (
+              <IterationMenu
+                key={iteration.version}
+                orgId={orgId}
+                spaceId={spaceId}
+                iteration={iteration}
+                manual={manual}
+                onDeleted={() => navigate(listPath)}
+              />
+            )}
+          </>
+        }
+      >
         <Select
           aria-label={t("spaces.iteration.title")}
           value={iteration.id}
@@ -99,29 +127,8 @@ export function IterationDetailPage() {
           onChange={(id) => navigate(`${listPath}/${id}`)}
         />
         <IterationStatusBadge status={iteration.status} />
-        <div className="ml-auto flex items-center gap-2">
-          {canManage && open && (
-            <Button
-              size="28"
-              variant="outline"
-              onClick={() => setPlanning((value) => !value)}
-            >
-              {t("spaces.iteration.plan")}
-            </Button>
-          )}
-          {canManage && (
-            <IterationMenu
-              key={iteration.version}
-              orgId={orgId}
-              spaceId={spaceId}
-              iteration={iteration}
-              manual={manual}
-              onDeleted={() => navigate(listPath)}
-            />
-          )}
-        </div>
-      </header>
-      <div className="flex items-center gap-3 border-b border-line-default px-6 py-2 text-body-sm text-fg-muted">
+      </PageHeader>
+      <div className="flex items-center gap-3 border-b border-line-subtle px-6 py-2 text-body-sm text-fg-muted">
         <span>{range}</span>
         <span>
           {t("spaces.iteration.completedCount")} {counts.done}/{counts.scope}

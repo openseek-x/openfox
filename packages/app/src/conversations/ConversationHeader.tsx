@@ -17,6 +17,7 @@ import {
   MenuItem,
   MenuLabel,
   MenuSeparator,
+  PageHeader,
   Popover,
   useToast,
   type IconName,
@@ -464,7 +465,7 @@ export function ConversationHeader({
     : [];
 
   return (
-    <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle px-4">
+    <PageHeader wrap={false} compact className="px-4">
       <AgentAvatar
         agentId={agent.id}
         name={agent.name}
@@ -474,7 +475,7 @@ export function ConversationHeader({
       />
       <span
         title={crew?.name ?? agent.name}
-        className="min-w-0 max-w-[40%] truncate text-body font-semibold text-fg-default"
+        className="min-w-0 max-w-[40%] truncate text-body font-medium text-fg-default"
       >
         {crew?.name ?? agent.name}
       </span>
@@ -635,6 +636,6 @@ export function ConversationHeader({
         />
       )}
       {workspaceReview.dialog}
-    </header>
+    </PageHeader>
   );
 }

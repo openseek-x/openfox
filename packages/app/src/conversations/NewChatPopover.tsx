@@ -229,7 +229,7 @@ export function NewChatButton({
         onClick={() => setOpen((value) => !value)}
         className={cn(
           landing
-            ? "flex min-h-12 w-full items-center gap-3 rounded-xl border border-line-default bg-surface-card px-4 text-left text-body text-fg-secondary shadow-card transition-[border-color,background-color] duration-150 hover:border-line-strong hover:bg-surface-hover motion-reduce:transition-none"
+            ? "flex min-h-12 w-full items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 text-left text-body-sm text-fg-secondary transition-[border-color,background-color] duration-150 hover:border-line-default hover:bg-surface-hover/60 motion-reduce:transition-none"
             : variant === "section"
               ? "flex size-5 items-center justify-center rounded-md text-fg-muted transition-colors duration-100 not-aria-expanded:hover:bg-surface-sidebar-hover hover:text-fg-default aria-expanded:bg-surface-sidebar-active aria-expanded:text-fg-default motion-reduce:transition-none"
               : "flex size-7 items-center justify-center rounded-lg text-fg-secondary hover:bg-surface-muted",

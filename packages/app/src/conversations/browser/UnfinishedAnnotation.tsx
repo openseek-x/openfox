@@ -127,7 +127,7 @@ function RecoveredInput({
   return (
     <details
       ref={details}
-      className="mb-2 rounded-xl border border-line-default px-3 py-2 text-body-sm"
+      className="mb-2 rounded-[10px] border border-line-subtle bg-surface-card px-3 py-2 text-body-sm"
     >
       <summary className="cursor-pointer truncate">
         {t("artifacts.persistence.unfinished")} ·{" "}

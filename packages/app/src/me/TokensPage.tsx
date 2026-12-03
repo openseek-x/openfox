@@ -9,6 +9,7 @@ import {
 import { useI18n, useT, type MessageKey } from "@openfox/i18n";
 import {
   Button,
+  Card,
   ConfirmDialog,
   Dialog,
   Icon,
@@ -93,15 +94,15 @@ export function TokensPage() {
       )}
 
       {list && list.length === 0 && (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-line-soft bg-surface-card py-12 shadow-card">
-          <span className="flex size-12 items-center justify-center rounded-xl bg-surface-muted text-fg-muted ring-1 ring-inset ring-line-floating">
+        <Card variant="flat" className="flex flex-col items-center gap-3 py-12">
+          <span className="flex size-12 items-center justify-center rounded-xl bg-surface-muted text-fg-muted">
             <Icon name="key-round" size={22} />
           </span>
           <p className="text-body-sm text-fg-muted">{t("me.tokens.empty")}</p>
           <Button variant="outline" size="28" onClick={() => setCreating(true)}>
             {t("me.tokens.create")}
           </Button>
-        </div>
+        </Card>
       )}
 
       {list && list.length > 0 && (

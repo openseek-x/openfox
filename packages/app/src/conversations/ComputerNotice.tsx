@@ -73,7 +73,7 @@ export function ComputerNotice({
         {state.kind === "offline" && (
           <div
             role="status"
-            className="mx-auto mb-3 flex w-fit max-w-full items-center gap-1.5 rounded-xl border border-line-default/70 bg-surface-card px-3 py-2 text-body text-fg-default/80"
+            className="mx-auto mb-3 flex w-fit max-w-full items-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface-card px-3 py-2 text-body-sm text-fg-default/80"
           >
             <Icon
               name="hifox-alert-circle"

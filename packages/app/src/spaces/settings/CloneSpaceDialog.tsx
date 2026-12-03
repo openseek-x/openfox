@@ -278,7 +278,7 @@ export function CloneSpaceDialog({
         />
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 rounded-xl border border-line-default p-4">
+          <div className="flex flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4">
             <div className="flex items-center justify-between gap-4">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-body font-medium text-fg-default">
@@ -371,7 +371,7 @@ export function CloneSpaceDialog({
             </p>
           )}
           {previewCurrent && preview?.priority_impact?.upgrade_required && (
-            <div className="rounded-xl border border-line-default p-4 text-body-sm">
+            <div className="rounded-[10px] border border-line-subtle bg-surface-card p-4 text-body-sm">
               <p>
                 {t("imports.confirm.priorityUpgrade", {
                   count: preview.priority_impact.lowest_count,
@@ -462,7 +462,7 @@ function PreviewPanel({
       aria-label={t("spaces.clone.previewTitle")}
       aria-busy={stale}
       className={cn(
-        "flex flex-col gap-4 rounded-xl border border-line-default p-4",
+        "flex flex-col gap-4 rounded-[10px] border border-line-subtle bg-surface-card p-4",
         stale && "opacity-70",
       )}
     >
@@ -678,7 +678,7 @@ function JobView({
   const reason = cloneFailureReason(job);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3 rounded-xl border border-line-default p-4">
+      <div className="flex items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2" aria-live="polite">
             <Badge tone={cloneStatusTone(job.status)}>

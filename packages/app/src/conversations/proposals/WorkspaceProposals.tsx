@@ -66,7 +66,7 @@ export function WorkspaceProposals({
     if (embedded)
       return (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 bg-surface-canvas/40 p-6 text-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-line-subtle bg-surface-card text-fg-muted shadow-card">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-line-subtle bg-surface-card text-fg-muted">
             <Icon name="file-text" size={16} />
           </span>
           <p className="text-body-sm text-fg-muted">{label}</p>
@@ -112,7 +112,7 @@ function ProposalLink({
   return (
     <button
       type="button"
-      className="group flex w-full items-center justify-between gap-2.5 rounded-xl border border-line-subtle bg-surface-card px-3 py-2.5 text-left shadow-card transition-colors hover:border-line-strong hover:bg-surface-hover"
+      className="group flex w-full items-center justify-between gap-2.5 rounded-[10px] border border-line-subtle bg-surface-card px-3 py-2.5 text-left transition-colors hover:border-line-default hover:bg-surface-hover/60"
       onClick={() => {
         open();
         onOpen();

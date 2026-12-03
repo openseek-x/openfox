@@ -139,7 +139,7 @@ export function RuntimeImportDialog({
               />
             )}
           </div>
-          <div className="flex items-center gap-3 rounded-xl bg-surface-muted/30 px-4 py-3">
+          <div className="flex items-center gap-3 rounded-[10px] bg-surface-muted/30 px-4 py-3">
             <span className="flex-1 text-body-sm text-fg-muted">
               {selected.length === 0
                 ? t("skills.runtime.pickOne")
@@ -163,7 +163,7 @@ export function RuntimeImportDialog({
 
 function Placeholder({ text }: { text: string }) {
   return (
-    <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-line-default p-6 text-center text-body-sm text-fg-muted">
+    <div className="flex flex-1 items-center justify-center rounded-[10px] border border-dashed border-line-subtle p-6 text-center text-body-sm text-fg-muted">
       {text}
     </div>
   );
@@ -193,7 +193,7 @@ function DevicePicker({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-12 w-full shrink-0 items-center gap-2 rounded-xl border border-line-default bg-surface-card px-3 text-left hover:bg-surface-hover"
+        className="flex min-h-12 w-full shrink-0 items-center gap-2 rounded-[10px] border border-line-soft bg-surface-card px-3 text-left hover:bg-surface-hover"
       >
         <Icon name="laptop" className="text-fg-muted" />
         <span className="min-w-0 flex-1 truncate text-body">
@@ -393,7 +393,7 @@ function ScanPanel({
               "flex cursor-pointer items-start gap-3 rounded-[10px] border p-4",
               checked
                 ? "border-primary bg-surface-active"
-                : "border-line-default",
+                : "border-line-subtle",
               !skill.importable && "cursor-not-allowed opacity-60",
             )}
           >

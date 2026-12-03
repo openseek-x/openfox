@@ -7,7 +7,9 @@ import {
   Button,
   Callout,
   ConfirmDialog,
+  EmptyState,
   Icon,
+  PageHeader,
   Spinner,
   Tooltip,
   useToast,
@@ -91,11 +93,7 @@ export function TrashPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
-        <h1 className="text-body font-semibold text-fg-default">
-          {t("tasks.trash.title")}
-        </h1>
-      </header>
+      <PageHeader title={t("tasks.trash.title")} />
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
         {mine ? (
           <div className="flex flex-col gap-0.5">
@@ -115,13 +113,11 @@ export function TrashPage() {
           <Callout tone="warning">{t("tasks.trash.retired")}</Callout>
         )}
         {tasks.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center">
-            <Icon name="trash-2" size={28} className="text-fg-muted" />
-            <p className="text-body font-medium">{t("tasks.trash.empty")}</p>
-            <p className="text-caption text-fg-muted">
-              {t("tasks.trash.emptyDescription")}
-            </p>
-          </div>
+          <EmptyState
+            icon={<Icon name="trash-2" size={28} className="text-fg-muted" />}
+            title={t("tasks.trash.empty")}
+            description={t("tasks.trash.emptyDescription")}
+          />
         ) : (
           <div
             role="table"

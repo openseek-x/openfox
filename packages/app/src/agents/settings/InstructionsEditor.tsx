@@ -179,7 +179,7 @@ export function InstructionsEditor({
             className={cn(
               "flex min-w-0 flex-col gap-3",
               expanded &&
-                "h-full overflow-auto rounded-xl border border-line-default bg-surface-card p-6 shadow-dialog",
+                "h-full overflow-auto rounded-xl border border-line-floating bg-surface-card p-6 shadow-dialog",
             )}
           >
             <div className="flex flex-wrap items-center gap-2">

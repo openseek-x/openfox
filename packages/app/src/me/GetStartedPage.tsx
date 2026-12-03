@@ -421,12 +421,12 @@ function CategoryCard({
   const available = category.steps.filter((step) => step.available);
   const done = available.filter((step) => step.completed).length;
   return (
-    <section className="flex flex-col rounded-xl border border-line-soft bg-surface-card shadow-card">
+    <section className="flex flex-col rounded-[10px] border border-line-subtle bg-surface-card">
       <button
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center gap-3 rounded-xl p-4 text-left transition-colors duration-100 hover:bg-surface-hover motion-reduce:transition-none"
+        className="flex w-full items-center gap-3 rounded-[10px] p-4 text-left transition-colors duration-100 hover:bg-surface-hover/70 motion-reduce:transition-none"
       >
         <Icon
           name={CATEGORY_ICON[category.key]}

@@ -103,7 +103,7 @@ export function ReposSection({
       title={t("spaces.repos.title")}
       description={t("spaces.repos.description")}
     >
-      <div className="flex flex-col overflow-hidden rounded-xl border border-line-default bg-surface-card">
+      <div className="flex flex-col overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card">
         {repos.isLoading ? (
           <div className="flex justify-center p-4">
             <Spinner />
@@ -124,7 +124,7 @@ export function ReposSection({
           <div
             className={cn(
               "bg-surface-muted/30 p-4",
-              list.length > 0 && "border-t border-line-default",
+              list.length > 0 && "border-t border-line-subtle",
             )}
           >
             <Button
@@ -208,7 +208,7 @@ function RepoRow({
     <div
       className={cn(
         "flex items-center gap-3 px-4 py-3",
-        !first && "border-t border-line-default",
+        !first && "border-t border-line-subtle",
       )}
     >
       <Tooltip content={tooltip} delay={1000}>

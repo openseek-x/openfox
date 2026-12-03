@@ -22,6 +22,7 @@ import {
   Menu,
   MenuItem,
   MenuSeparator,
+  PageHeader,
   Popover,
   Skeleton,
   Spinner,
@@ -475,7 +476,7 @@ function AssistantHeader({
   };
 
   return (
-    <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle px-4">
+    <PageHeader wrap={false} compact className="px-4">
       <span className="flex size-5 items-center justify-center rounded-full bg-surface-muted">
         <AgentInfoTrigger
           agentId={assistant.id}
@@ -485,7 +486,7 @@ function AssistantHeader({
           <Icon name="bot-face" size={12} />
         </AgentInfoTrigger>
       </span>
-      <span className="text-body font-semibold text-fg-default">
+      <span className="text-body font-medium text-fg-default">
         {t("chat.assistant.title")}
       </span>
       <span className="text-fg-subtle">/</span>
@@ -663,7 +664,7 @@ function AssistantHeader({
           }}
         />
       )}
-    </header>
+    </PageHeader>
   );
 }
 

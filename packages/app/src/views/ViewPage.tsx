@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 
 import type { TaskListQuery } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Badge, Icon, Spinner } from "@openfox/ui";
+import { Badge, Icon, PageHeader, Spinner } from "@openfox/ui";
 
 import { useApi } from "../context";
 import { useSpaceDetail } from "../spaces/queries";
@@ -57,18 +57,22 @@ export function ViewPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
-        <Link
-          to={`/o/${orgId}/spaces/${spaceId}/views`}
-          aria-label={t("views.title")}
-          className="text-fg-muted hover:text-fg-default"
-        >
-          <Icon name="chevron-left" size={14} />
-        </Link>
+      <PageHeader
+        wrap={false}
+        leading={
+          <Link
+            to={`/o/${orgId}/spaces/${spaceId}/views`}
+            aria-label={t("views.title")}
+            className="text-fg-muted hover:text-fg-default"
+          >
+            <Icon name="chevron-left" size={14} />
+          </Link>
+        }
+      >
         <ViewIcon view={view} />
-        <h1 className="truncate font-semibold text-fg-default">{view.name}</h1>
+        <h1 className="truncate font-medium text-fg-default">{view.name}</h1>
         <Badge tone="muted">{t(`views.visibility.${view.visibility}`)}</Badge>
-      </header>
+      </PageHeader>
       <ReadOnlyContext.Provider value={space.data.status === "retired"}>
         <SpaceTaskWorkspace
           orgId={orgId}

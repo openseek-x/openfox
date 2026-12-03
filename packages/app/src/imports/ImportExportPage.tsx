@@ -138,7 +138,7 @@ export function ImportExportPage() {
                       ? setMethodOpen((open) => !open)
                       : openWizard({ brand: name })
                   }
-                  className="flex h-[60px] items-center gap-3 rounded-xl border border-line-soft bg-surface-card px-4 text-left shadow-card transition-[border-color,background-color] duration-150 hover:border-line-strong hover:bg-surface-hover/50 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+                  className="flex h-[60px] items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 text-left transition-[border-color,background-color] duration-150 hover:border-line-default hover:bg-surface-hover/60 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
                 >
                   <ProviderIcon name={name} />
                   <span className="min-w-0 flex-1 truncate text-body font-medium">
@@ -156,7 +156,7 @@ export function ImportExportPage() {
                   <button
                     type="button"
                     onClick={() => openWizard()}
-                    className="flex flex-1 flex-col gap-0.5 rounded-xl border border-line-default bg-surface-card px-4 py-3 text-left hover:bg-surface-hover"
+                    className="flex flex-1 flex-col gap-0.5 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3 text-left transition-colors hover:border-line-default hover:bg-surface-hover/60"
                   >
                     <span className="text-body font-medium">
                       {t("imports.method.csv")}
@@ -179,7 +179,7 @@ export function ImportExportPage() {
                         },
                       })
                     }
-                    className="flex flex-1 flex-col gap-0.5 rounded-xl border border-line-default bg-surface-card px-4 py-3 text-left hover:bg-surface-hover"
+                    className="flex flex-1 flex-col gap-0.5 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3 text-left transition-colors hover:border-line-default hover:bg-surface-hover/60"
                   >
                     <span className="text-body font-medium">
                       {t("imports.method.api")}
@@ -199,7 +199,7 @@ export function ImportExportPage() {
                     `/o/${orgId}/settings/integrations/github?import=existing`,
                   )
                 }
-                className="flex h-[60px] items-center gap-3 rounded-xl border border-line-default bg-surface-card px-4 text-left hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-[60px] items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 text-left transition-colors hover:border-line-default hover:bg-surface-hover/60 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <ProviderIcon name="GitHub" />
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -215,7 +215,7 @@ export function ImportExportPage() {
                   key={name}
                   aria-disabled="true"
                   data-testid={`source-${name}`}
-                  className="flex h-[60px] items-center gap-3 rounded-xl border border-line-default bg-surface-card px-4 opacity-60"
+                  className="flex h-[60px] items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 opacity-60"
                 >
                   <ProviderIcon name={name} />
                   <span className="min-w-0 flex-1 truncate text-body font-medium">
@@ -233,7 +233,7 @@ export function ImportExportPage() {
                 data-testid="export-tasks"
                 disabled={!canExport}
                 onClick={() => setExportOpen(true)}
-                className="flex h-[60px] items-center gap-3 rounded-xl border border-line-default bg-surface-card px-4 text-left hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex h-[60px] items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 text-left transition-colors hover:border-line-default hover:bg-surface-hover/60 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Icon name="download" />
                 <span className="flex min-w-0 flex-1 flex-col">

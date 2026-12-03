@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { isApiError, type Task } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Button, Icon, IconButton } from "@openfox/ui";
+import { Button, Icon, IconButton, PageHeader } from "@openfox/ui";
 
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { useAgentSettingsParam } from "../agents/params";
@@ -131,18 +131,24 @@ export function TaskPage() {
                 aria-label={t("tasks.detail.label")}
                 className="flex min-h-0 flex-1 flex-col"
               >
-                <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-3">
-                  <IconButton
-                    label={t("common.close")}
-                    icon={<Icon name="x" />}
-                    size="28"
-                    onClick={exit.close}
-                  />
+                <PageHeader
+                  wrap={false}
+                  compact
+                  className="gap-2"
+                  leading={
+                    <IconButton
+                      label={t("common.close")}
+                      icon={<Icon name="x" />}
+                      size="28"
+                      onClick={exit.close}
+                    />
+                  }
+                  actions={actions}
+                >
                   <h1 className="min-w-0 flex-1 truncate text-body-sm font-medium">
                     {title}
                   </h1>
-                  {actions}
-                </div>
+                </PageHeader>
                 <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
               </section>
             )}
@@ -232,13 +238,30 @@ function TaskAiPanel({
   );
 
   const header = (
-    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-3">
-      <IconButton
-        label={t("tasks.detail.aiPanelClose")}
-        icon={<Icon name="x" />}
-        size="28"
-        onClick={onClose}
-      />
+    <PageHeader
+      wrap={false}
+      compact
+      className="gap-2"
+      leading={
+        <IconButton
+          label={t("tasks.detail.aiPanelClose")}
+          icon={<Icon name="x" />}
+          size="28"
+          onClick={onClose}
+        />
+      }
+      actions={
+        conversation && task && !foreign ? (
+          <TaskConversationTools
+            key={conversation.id}
+            orgId={orgId}
+            task={task}
+            conversation={conversation}
+            readOnly={readOnly}
+          />
+        ) : undefined
+      }
+    >
       {conversation && !foreign && (
         <>
           <AgentAvatar
@@ -271,17 +294,7 @@ function TaskAiPanel({
           />
         </>
       )}
-      <span className="flex-1" />
-      {conversation && task && !foreign && (
-        <TaskConversationTools
-          key={conversation.id}
-          orgId={orgId}
-          task={task}
-          conversation={conversation}
-          readOnly={readOnly}
-        />
-      )}
-    </header>
+    </PageHeader>
   );
   let body: React.ReactNode;
   if (

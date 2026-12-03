@@ -12,7 +12,7 @@ import { PageHeader } from "./PageHeader";
 
 describe("OPE-44 组件库收口基元", () => {
   it("PageHeader 渲染统一顶栏、标题与操作槽位", () => {
-    render(
+    const { rerender, container } = render(
       <PageHeader
         title="我的任务"
         leading={<span data-testid="lead">L</span>}
@@ -24,6 +24,17 @@ describe("OPE-44 组件库收口基元", () => {
     ).toBeVisible();
     expect(screen.getByTestId("lead")).toBeVisible();
     expect(screen.getByRole("button", { name: "新建" })).toBeVisible();
+    expect(container.firstElementChild?.className).toContain("flex-wrap");
+
+    rerender(<PageHeader wrap={false} compact title="单行分栏" />);
+    expect(container.firstElementChild?.className).toContain("flex-nowrap");
+    expect(container.firstElementChild?.className).not.toContain("flex-wrap");
+    expect(container.firstElementChild?.className).toContain("h-11");
+    expect(container.firstElementChild?.className).toContain("px-3");
+
+    rerender(<PageHeader flush title="贴底 Tab 顶栏" />);
+    expect(container.firstElementChild?.className).toContain("flex-wrap");
+    expect(container.firstElementChild?.className).not.toContain("py-1");
   });
 
   it("Card 按 variant 输出对应的轻描边/阴影语义类", () => {

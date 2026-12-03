@@ -15,6 +15,7 @@ import type {
 import { useT } from "@openfox/i18n";
 import {
   Button,
+  Card,
   Icon,
   SearchMenu,
   TextInput,
@@ -115,7 +116,7 @@ export function ExecutedCard({ message }: { message: ConversationMessage }) {
       <Link
         to={`/o/${orgId}/tasks/${encodeURIComponent(taskKey)}`}
         aria-label={`${t("chat.proposal.taskCreated")} ${taskKey} ${created.name ?? ""}`}
-        className="relative block w-full max-w-[332px] rounded-[10px] border border-line-default/80 bg-surface-card px-3 py-2.5 shadow-card hover:bg-surface-hover"
+        className="relative block w-full max-w-[332px] rounded-[10px] border border-line-subtle bg-surface-card px-3 py-2.5 transition-colors hover:border-line-default hover:bg-surface-hover/60"
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-body-sm font-medium text-fg-muted">
@@ -164,7 +165,10 @@ export function ExecutedCard({ message }: { message: ConversationMessage }) {
   const linkClass =
     "rounded-lg border border-line-default px-3 py-1.5 text-body-sm hover:bg-surface-hover";
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-line-soft bg-surface-card px-5 py-3 shadow-card">
+    <Card
+      variant="flat"
+      className="flex w-full flex-wrap items-center gap-2 px-5 py-3"
+    >
       <span className="text-body font-medium">
         {t("chat.proposal.agentReady")}
       </span>
@@ -178,7 +182,7 @@ export function ExecutedCard({ message }: { message: ConversationMessage }) {
       >
         {t("chat.proposal.openSettings")}
       </Link>
-    </div>
+    </Card>
   );
 }
 

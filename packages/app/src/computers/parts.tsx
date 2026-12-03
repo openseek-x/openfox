@@ -11,6 +11,7 @@ import {
   Badge,
   Button,
   Callout,
+  Card,
   ConfirmDialog,
   Dialog,
   Icon,
@@ -406,7 +407,7 @@ export function Overview({
   });
   return (
     <dl
-      className="grid divide-x divide-line-default rounded-xl border border-line-default"
+      className="grid divide-x divide-line-subtle rounded-[10px] border border-line-subtle bg-surface-card"
       style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
     >
       {items.map((item) => (
@@ -478,7 +479,7 @@ function RuntimeCard({
   action?: ReactNode;
 }) {
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-line-default px-4 py-3">
+    <li className="flex items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3">
       {icon}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-center gap-2">
@@ -531,7 +532,7 @@ export function RuntimeList({ device }: { device: Device }) {
           return (
             <li
               key={runtime.provider}
-              className="rounded-xl border border-line-default"
+              className="rounded-[10px] border border-line-subtle bg-surface-card"
             >
               <button
                 type="button"
@@ -741,7 +742,7 @@ export function InstallGuideDialog({
           </span>
         </p>
         {install && (
-          <section className="flex flex-col gap-2 rounded-xl border border-line-strong p-3">
+          <section className="flex flex-col gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-3">
             <div className="flex items-center gap-2">
               <span className="text-body font-medium">
                 {t(
@@ -805,9 +806,7 @@ export function InfoRow({
 }
 
 export function InfoCard({ children }: { children: ReactNode }) {
-  return (
-    <div className="rounded-xl border border-line-default">{children}</div>
-  );
+  return <Card variant="flat">{children}</Card>;
 }
 
 /** 创建时间：本地化日期时间 */

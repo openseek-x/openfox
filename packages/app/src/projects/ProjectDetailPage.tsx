@@ -16,6 +16,7 @@ import {
   Icon,
   Menu,
   MenuItem,
+  PageHeader,
   Radio,
   Segmented,
   Spinner,
@@ -66,18 +67,18 @@ export function ProjectDetailPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
-        <Link
-          to={listPath}
-          aria-label={t("projects.title")}
-          className="text-fg-muted hover:text-fg-default"
-        >
-          <Icon name="chevron-left" size={14} />
-        </Link>
-        <span className="truncate text-body-sm text-fg-muted">
-          {project.name}
-        </span>
-        <div className="ml-auto">
+      <PageHeader
+        wrap={false}
+        leading={
+          <Link
+            to={listPath}
+            aria-label={t("projects.title")}
+            className="text-fg-muted hover:text-fg-default"
+          >
+            <Icon name="chevron-left" size={14} />
+          </Link>
+        }
+        actions={
           <Menu
             label={t("projects.actions")}
             trigger={({ ref, toggle }) => (
@@ -107,8 +108,12 @@ export function ProjectDetailPage() {
               {t("projects.delete.action")}
             </MenuItem>
           </Menu>
-        </div>
-      </header>
+        }
+      >
+        <span className="truncate text-body-sm text-fg-muted">
+          {project.name}
+        </span>
+      </PageHeader>
       <Tabs
         label={t("projects.title")}
         value={tab}

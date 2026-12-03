@@ -184,7 +184,7 @@ export function ImportProgress({
           </>
         )}
       </div>
-      <div className="flex items-center gap-3 border-t border-line-default bg-surface-muted/30 px-4 py-3">
+      <div className="flex items-center gap-3 border-t border-line-subtle bg-surface-muted/30 px-4 py-3">
         <span className="flex-1 text-body-sm text-fg-muted">
           {running
             ? ""
@@ -218,7 +218,7 @@ function SummaryCell({
   danger?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-xl border border-line-default px-3 py-2">
+    <div className="flex flex-col gap-0.5 rounded-[10px] border border-line-subtle bg-surface-card px-3 py-2">
       <span className="text-caption text-fg-muted">{label}</span>
       <span
         className={cn("text-title font-medium", danger && "text-danger")}
@@ -234,7 +234,7 @@ function ItemList({ items }: { items: SkillImportItem[] }) {
   const t = useT();
   if (items.length === 0) return null;
   return (
-    <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-line-default">
+    <ul className="flex flex-col divide-y divide-line-soft rounded-[10px] border border-line-subtle bg-surface-card">
       {items.map((item) => {
         const status = STATUS_ICON[item.status];
         return (

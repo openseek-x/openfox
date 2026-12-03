@@ -9,6 +9,7 @@ import {
   Avatar,
   Badge,
   Button,
+  Card,
   ConfirmDialog,
   Icon,
   IconButton,
@@ -98,22 +99,22 @@ export function CustomFieldsPage() {
           )
         }
       />
-      <div className="flex items-start gap-4 rounded-xl border border-line-soft bg-surface-card px-4 py-3 shadow-card">
+      <Card variant="subtle" className="flex items-start gap-4 px-4 py-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="text-body font-medium">
+          <p className="text-body-sm font-medium">
             {t("settings.customFields.hintTitle")}
           </p>
-          <p className="text-body-sm text-fg-muted">
+          <p className="text-caption text-fg-muted">
             {t("settings.customFields.hintDesc")}
           </p>
         </div>
         <Link
           to={`/o/${orgId}/settings/spaces`}
-          className="inline-flex h-7 shrink-0 items-center rounded-lg border border-line-soft bg-surface-card px-2.5 text-body-sm font-medium shadow-card transition-colors duration-100 hover:border-line-default hover:bg-surface-hover motion-reduce:transition-none"
+          className="inline-flex h-7 shrink-0 items-center rounded-lg border border-line-subtle bg-surface-card px-2.5 text-body-sm font-medium transition-colors duration-100 hover:border-line-default hover:bg-surface-hover motion-reduce:transition-none"
         >
           {t("settings.customFields.goToTypes")}
         </Link>
-      </div>
+      </Card>
 
       {fieldsQuery.isLoading ? (
         <ListSkeleton label={t("settings.customFields.loading")} />
@@ -216,7 +217,7 @@ function FieldCard({
   const meta = KIND_META[field.kind];
   const detailsId = `field-details-${field.id}`;
   return (
-    <li className="rounded-xl border border-line-soft bg-surface-card shadow-card">
+    <li className="rounded-[10px] border border-line-subtle bg-surface-card">
       <div className="flex h-14 items-center gap-3 px-3">
         <span
           className="flex size-8 shrink-0 items-center justify-center rounded-lg"
