@@ -360,12 +360,12 @@ export function createConversationsApi(http: HttpClient) {
             `${org(orgId)}/assistant/sessions`,
           )
         ).sessions,
-      /** 确认草稿；重复确认 409 PROPOSAL_RESOLVED */
+      /** 确认高风险操作；重复确认 409 PROPOSAL_RESOLVED */
       confirmProposal: (
         orgId: string,
         conversationId: string,
         messageId: string,
-        input: AssistantProposalConfirmInput,
+        input: AssistantProposalConfirmInput = {},
       ) =>
         http.request<{
           proposal: Record<string, unknown>;

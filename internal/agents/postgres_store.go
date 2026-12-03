@@ -211,6 +211,86 @@ func (s PostgresStore) Update(ctx context.Context, selection tenancy.Organizatio
 	return item, err
 }
 
+// ArchiveInTx 在调用方的租户事务里归档 Agent（小助手高风险确认卡确认归档时与草稿状态同一事务提交）。
+func ArchiveInTx(ctx context.Context, tx pgx.Tx, selection tenancy.OrganizationSelection, actor Actor, spaceID, agentID string) (Agent, dispatch.AgentRunCancellation, error) {
+	spaceID, err := normalizeUUID(spaceID)
+	if err != nil {
+		return Agent{}, dispatch.AgentRunCancellation{}, ErrInvalidRequest
+	}
+	agentID, err = normalizeUUID(agentID)
+	if err != nil {
+		return Agent{}, dispatch.AgentRunCancellation{}, ErrNotFound
+	}
+	if err := authorizeSpace(ctx, tx, selection.OrganizationID, spaceID, actor, policy.ActionManageSpace, false); err != nil {
+		return Agent{}, dispatch.AgentRunCancellation{}, err
+	}
+	// 先锁容量及运行涉及的设备，随后才锁 Agent，保持与 UpdateWithCancellation 一致的锁序。
+	if _, err := tx.Exec(ctx, `SELECT openfox_private.lock_variant_archive_capacity($1::uuid,$2::uuid)`, selection.OrganizationID, agentID); err != nil {
+		return Agent{}, dispatch.AgentRunCancellation{}, err
+	}
+	current, err := lockAgent(ctx, tx, selection.OrganizationID, spaceID, agentID)
+	if err != nil {
+		return Agent{}, dispatch.AgentRunCancellation{}, err
+	}
+	if current.BuiltinKind != "" || (current.Visibility == VisibilityPrivate && current.OwnerUserID != actor.UserID) {
+		return Agent{}, dispatch.AgentRunCancellation{}, ErrForbidden
+	}
+	now := time.Now().UTC()
+	archivedAt := &now
+	var cancellations dispatch.AgentRunCancellation
+	if current.ArchivedAt == nil {
+		ids := []string{agentID}
+		if current.ParentAgentID == "" {
+			rows, err := tx.Query(ctx, `SELECT id::text FROM openfox.agents WHERE organization_id=$1::uuid AND parent_agent_id=$2::uuid AND archived_at IS NULL ORDER BY id FOR UPDATE`, selection.OrganizationID, agentID)
+			if err != nil {
+				return Agent{}, dispatch.AgentRunCancellation{}, err
+			}
+			for rows.Next() {
+				var id string
+				if err := rows.Scan(&id); err != nil {
+					rows.Close()
+					return Agent{}, dispatch.AgentRunCancellation{}, err
+				}
+				ids = append(ids, id)
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return Agent{}, dispatch.AgentRunCancellation{}, err
+			}
+			if len(ids) > maxVariants+1 {
+				return Agent{}, dispatch.AgentRunCancellation{}, ErrLimitReached
+			}
+		}
+		cancellations, err = dispatch.CancelAgentRuns(ctx, tx, selection.OrganizationID, ids, "Agent archived")
+		if err != nil {
+			return Agent{}, dispatch.AgentRunCancellation{}, err
+		}
+		if len(ids) > 1 {
+			if _, err = tx.Exec(ctx, `UPDATE openfox.agents SET archived_at=$3,version=version+1,updated_at=clock_timestamp() WHERE organization_id=$1::uuid AND id=ANY($2::uuid[]) AND id<>$4::uuid AND archived_at IS NULL`, selection.OrganizationID, ids, archivedAt, agentID); err != nil {
+				return Agent{}, dispatch.AgentRunCancellation{}, mapDatabaseError(err)
+			}
+		}
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE openfox.agents
+		   SET archived_at = $1, version = version + 1, updated_at = clock_timestamp()
+		 WHERE organization_id = $2::uuid AND id = $3::uuid AND version = $4
+	`, archivedAt, selection.OrganizationID, agentID, current.Version); err != nil {
+		return Agent{}, dispatch.AgentRunCancellation{}, mapDatabaseError(err)
+	}
+	if err := recordAudit(ctx, tx, selection, actor, "agent.updated", agentID, spaceID, current.Version+1); err != nil {
+		return Agent{}, dispatch.AgentRunCancellation{}, err
+	}
+	result, err := loadAgent(ctx, tx, selection.OrganizationID, spaceID, agentID, actor.UserID, false)
+	if err != nil {
+		return Agent{}, dispatch.AgentRunCancellation{}, err
+	}
+	if err := prepareVariantResponse(ctx, tx, selection.OrganizationID, actor, &result); err != nil {
+		return Agent{}, dispatch.AgentRunCancellation{}, err
+	}
+	return result, cancellations, nil
+}
+
 // UpdateWithCancellation 在父级归档同一事务内归档全部分身并取消未结束的 Run。
 func (s PostgresStore) UpdateWithCancellation(ctx context.Context, selection tenancy.OrganizationSelection, actor Actor, spaceID, agentID string, input UpdateInput) (Agent, dispatch.AgentRunCancellation, error) {
 	if err := s.validate(selection, actor); err != nil {

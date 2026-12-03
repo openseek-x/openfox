@@ -109,11 +109,13 @@ describe("conversation fork", () => {
                 kind: "ACTION_PROPOSAL",
                 is_fork_history: true,
                 payload: {
-                  action: "create_task",
+                  action: "delete_task",
                   status: "pending",
-                  task: {
-                    title: "Historical task",
-                    description: "Original proposal",
+                  risk: "high",
+                  confirmation: {
+                    target_id: "t1",
+                    name: "Historical task",
+                    summary: "Original proposal",
                   },
                 },
               }),
@@ -133,7 +135,7 @@ describe("conversation fork", () => {
     expect(await screen.findByText("历史快照，不可执行")).toBeInTheDocument();
     expect(screen.getByText("Historical task")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "创建任务" }),
+      screen.queryByRole("button", { name: "确认删除" }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(
       "附件和工作目录中的文件不复制",
