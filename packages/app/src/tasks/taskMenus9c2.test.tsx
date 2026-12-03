@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 describe("D09 复制类菜单", () => {
-  it("顺序照 HiFox：复制链接、复制标题 & 链接 … 复制 git 分支名、复制 git commit message", async () => {
+  it("顺序：复制链接、复制标题 & 链接 … 复制 git 分支名、复制 git commit message", async () => {
     const user = userEvent.setup();
     renderAt(detailPath);
     const menu = await openMore(user);
@@ -326,7 +326,7 @@ describe("D06 召唤菜单", () => {
     return screen.findByRole("menu", { name: "召唤 Agent" });
   }
 
-  // 阶段 9f 起第一级在两个子菜单之后显示「快捷指令」分组（照 HiFox），详细用例见 quickCommands9f.test.tsx。
+  // 阶段 9f 起第一级在两个子菜单之后显示「快捷指令」分组，详细用例见 quickCommands9f.test.tsx。
   it("第一级是两个子菜单，之后是快捷指令分组", async () => {
     const user = userEvent.setup();
     renderAt(detailPath, summonBackend());

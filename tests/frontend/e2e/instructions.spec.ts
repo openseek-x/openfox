@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Opt in only against the disposable local DB seeded by tests/frontend/fixture.sql.
 test.skip(
-  process.env.OPENFOX_HIFOX_INSTRUCTIONS_E2E !== "1",
+  process.env.OPENFOX_INSTRUCTIONS_E2E !== "1",
   "requires an isolated local API and fixture database",
 );
 const org = "00000000-0000-0000-0000-0000000000a1";

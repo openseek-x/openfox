@@ -1,5 +1,5 @@
 // Package codex 把本机安装的 Codex CLI 适配为 runtime 契约。
-// 执行走 `codex app-server` 的 JSON-RPC 协议（与 HiFox 一致）：每轮显式下发审批与沙箱策略，
+// 执行走 `codex app-server` 的 JSON-RPC 协议：每轮显式下发审批与沙箱策略，
 // 每次 Run 使用独立的 CODEX_HOME。协议按受支持版本矩阵对待，未知的结果不会被当作成功。
 package codex
 

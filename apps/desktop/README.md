@@ -12,7 +12,7 @@ capability-only; it does not spend a model request or start a Run.
 
 ## Web URL
 
-Like HiFox, the desktop app loads the web workbench from a server instead of
+The desktop app loads the web workbench from a server instead of
 bundling it. The URL comes from `OPENFOX_DESKTOP_WEB_URL`, or `web_url` in
 `<userData>/desktop-settings.json` (environment variable wins). It must be an
 HTTP(S) URL without credentials, query or fragment. The page calls the API on
@@ -34,7 +34,7 @@ leaves room for the traffic lights and is draggable. The bridge exposes
 
 ## Bundled CLI and automatic registration
 
-Like HiFox, the desktop app ships the `openfox` CLI. On start it copies the
+The desktop app ships the `openfox` CLI. On start it copies the
 bundled binary to `~/.local/bin/openfox` (skipped when the hash matches;
 replaced atomically otherwise; a file it did not install is left alone and the
 bundled path is used instead) and appends a marked PATH snippet

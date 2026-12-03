@@ -143,13 +143,7 @@ export function QuickReplyMenu({
               </button>
               <IconButton
                 label={t("quickReplies.insert", { title: item.title })}
-                icon={
-                  <Icon
-                    name="hifox-arrow-up"
-                    size={16}
-                    className="-rotate-90"
-                  />
-                }
+                icon={<Icon name="arrow-up" size={16} className="-rotate-90" />}
                 size="28"
                 className="mr-1 opacity-0 group-hover/quick:opacity-100 group-focus-within/quick:opacity-100"
                 onClick={() => {

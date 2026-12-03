@@ -198,7 +198,7 @@ function Canvas({
       <div className="relative shrink-0">
         <IconButton
           label={t("artifacts.review.annotate")}
-          icon={<Icon name="hifox-scan-eye" size={16} />}
+          icon={<Icon name="scan-eye" size={16} />}
           size="28"
           variant="ghost"
           active={annotate}

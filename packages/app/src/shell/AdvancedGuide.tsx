@@ -21,7 +21,7 @@ interface GuideItem {
   path: (base: string, spaceId: string | undefined, orgId: string) => string;
 }
 
-/** HiFox 侧栏的六个进阶动作（顺序同 HiFox）。跳转尽量用现有入口，没有直达入口的链到对应列表页。 */
+/** 侧栏的六个进阶动作（顺序固定）。跳转尽量用现有入口，没有直达入口的链到对应列表页。 */
 const ITEMS: GuideItem[] = [
   {
     step: "connect_jira_or_tapd",

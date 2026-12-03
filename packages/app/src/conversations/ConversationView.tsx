@@ -708,11 +708,7 @@ function ConversationViewContent({
                 role="alert"
                 className="m-auto flex flex-col items-center gap-2 text-body text-fg-muted"
               >
-                <Icon
-                  name="hifox-alert-circle"
-                  size={20}
-                  className="text-danger"
-                />
+                <Icon name="circle-alert" size={20} className="text-danger" />
                 {t(
                   target &&
                     isApiError(messagesQuery.error) &&

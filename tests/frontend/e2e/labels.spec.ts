@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-test.skip(
-  process.env.OPENFOX_HIFOX_BATCH6_E2E !== "1",
-  "requires isolated fixtures",
-);
+test.skip(process.env.OPENFOX_BATCH6_E2E !== "1", "requires isolated fixtures");
 const org = "00000000-0000-0000-0000-0000000000a1";
 const space = "00000000-0000-0000-0000-0000000000aa";
 const base = `/api/v1/organizations/${org}`;

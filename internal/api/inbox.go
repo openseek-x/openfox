@@ -12,7 +12,7 @@ import (
 	"openfox/internal/conversations"
 )
 
-// 首页收件箱（HiFox 三分区）接口。读写都只作用于当前成员作为收件人的通知。
+// 首页收件箱（三分区）接口。读写都只作用于当前成员作为收件人的通知。
 
 type inboxActionRequest struct {
 	Action       string     `json:"action"`

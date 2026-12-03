@@ -34,7 +34,7 @@ const MaxModelLength = 128
 // ApprovalModes 按从严到宽排列的四档权限模式。
 var ApprovalModes = []string{FollowRuntime, ReadOnly, WorkspaceWrite, FullAccess}
 
-// ReasoningEfforts 是 HiFox 模型菜单的思考深度档位。
+// ReasoningEfforts 是模型菜单的思考深度档位。
 var ReasoningEfforts = []string{ReasoningDefault, ReasoningLow, ReasoningMedium, ReasoningHigh, ReasoningExtraHigh, ReasoningMax, ReasoningUltra}
 
 // ValidApprovalMode 报告 mode 是否是四档之一（区分大小写，调用方先规范化）。

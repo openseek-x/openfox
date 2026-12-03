@@ -227,7 +227,7 @@ function ErrorState({
       role="alert"
       className="flex h-full flex-col items-center justify-center gap-3 text-body text-fg-muted"
     >
-      <Icon name="hifox-alert-circle" size={28} className="text-danger" />
+      <Icon name="circle-alert" size={28} className="text-danger" />
       {message}
       <Button size="28" variant="outline" onClick={onRetry}>
         {t("common.retry")}
@@ -388,7 +388,7 @@ function AssistantWorkspace({
                 name={assistant.name}
               >
                 <Icon
-                  name="hifox-bot"
+                  name="bot"
                   size={sessionId ? 32 : 56}
                   className="opacity-30"
                 />
@@ -513,7 +513,7 @@ function AssistantHeader({
       )}
       {conversation?.task && (
         <span className="ml-1 flex h-6 items-center gap-1 rounded-md px-1.5 text-caption text-fg-secondary">
-          <Icon name="hifox-clipboard-task" size={12} className="text-accent" />
+          <Icon name="clipboard-check" size={12} className="text-accent" />
           {conversation.task.display_id.toUpperCase()}
         </span>
       )}
@@ -534,7 +534,7 @@ function AssistantHeader({
           />
         )}
       >
-        <MenuItem icon={<Icon name="hifox-new-chat" />} onSelect={onNew}>
+        <MenuItem icon={<Icon name="square-pen" />} onSelect={onNew}>
           {t("chat.assistant.more.newChat")}
         </MenuItem>
         <MenuItem
@@ -550,14 +550,14 @@ function AssistantHeader({
           {t("chat.assistant.more.transfer")}
         </MenuItem>
         <MenuItem
-          icon={<Icon name="hifox-file-plus" />}
+          icon={<Icon name="file-plus" />}
           disabled={!currentId || hasTask || running}
           onSelect={() => currentId && convert.mutate(currentId)}
         >
           {t("chat.assistant.more.convertToTask")}
         </MenuItem>
         <MenuItem
-          icon={<Icon name="hifox-file-input" />}
+          icon={<Icon name="file-input" />}
           disabled={!currentId || hasTask || running}
           onSelect={() => setBinding(true)}
         >
@@ -752,7 +752,7 @@ function SessionPicker({
           ) : (
             <>
               <MenuItem
-                icon={<Icon name="hifox-new-chat" />}
+                icon={<Icon name="square-pen" />}
                 onSelect={() => {
                   close();
                   onNew();

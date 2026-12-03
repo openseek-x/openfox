@@ -1,4 +1,4 @@
-// 桌面端自带 CLI（参照 HiFox）：把安装包里的 openfox 拷到 ~/.local/bin/openfox，并把该目录加进终端 PATH。
+// 桌面端自带 CLI：把安装包里的 openfox 拷到 ~/.local/bin/openfox，并把该目录加进终端 PATH。
 // 纯 Node 实现，不依赖 electron，便于用 node:test 单测（cli.test.cjs）。
 //
 // - 安装：sha256 相同则跳过；否则写同目录临时文件 → chmod 755 → rename（原子替换）。
@@ -11,7 +11,7 @@ const path = require("node:path");
 
 const CLI_NAME = "openfox";
 const MARKER = "# Added by OpenFox CLI installer";
-// 与 HiFox 一致：zsh / bash / sh 的常见启动文件
+// zsh / bash / sh 的常见启动文件
 const PROFILE_FILES = [
   ".zprofile",
   ".zshrc",

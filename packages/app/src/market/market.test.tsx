@@ -103,13 +103,13 @@ function mtemplate(
     keywords: ["react"],
     avatar: {},
     skill_count: 2,
-    origin: "hifox",
+    origin: "import",
     ...extra,
   };
 }
 
 const catalog = {
-  source: "hifox",
+  source: "import",
   catalog_version: "1",
   imported_at: NOW,
   categories: [

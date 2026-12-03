@@ -17,7 +17,7 @@ import {
   type Override,
 } from "./test-backend";
 
-// 阶段 10b · 召唤菜单「把任务指派给 Agent」：有可复用的指派会话时先选择运行对话（照 HiFox）；
+// 阶段 10b · 召唤菜单「把任务指派给 Agent」：有可复用的指派会话时先选择运行对话；
 // 已指派的 Agent 再选一次就再运行一次；成功后在任务全页打开并排会话。
 
 function Where() {

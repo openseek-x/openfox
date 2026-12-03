@@ -18360,7 +18360,7 @@ export interface components {
             }[];
         };
         MarketCatalog: {
-            /** @description 数据来源，如 hifox；还没导入时为空串 */
+            /** @description 数据来源，命令行导入时为 import；还没导入时为空串 */
             source: string;
             catalog_version: string;
             /** Format: date-time */

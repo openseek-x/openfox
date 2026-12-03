@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-test.skip(
-  process.env.OPENFOX_HIFOX_V04_E2E !== "1",
-  "requires isolated fixtures",
-);
+test.skip(process.env.OPENFOX_V04_E2E !== "1", "requires isolated fixtures");
 const org = "00000000-0000-0000-0000-0000000000a1";
 const base = `/api/v1/organizations/${org}`;
 const titles = ["V04 zero", "V04 positive", "V04 unestimated"];

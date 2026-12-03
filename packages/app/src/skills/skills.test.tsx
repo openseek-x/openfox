@@ -1251,7 +1251,7 @@ describe("Agent 设置里的技能区块", () => {
     return within(await screen.findByRole("menu", { name: "添加技能" }));
   };
 
-  it("来源菜单按 HiFox 顺序列出六项；从市场添加跳到市场页", async () => {
+  it("来源菜单按固定顺序列出六项；从市场添加跳到市场页", async () => {
     renderSkills(url, agentOptions({ attached: [] }));
     const drawer = await openSection();
     await drawer.findByText("还没有装配技能");

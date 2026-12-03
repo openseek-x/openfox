@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 test.skip(
-  process.env.OPENFOX_HIFOX_BATCH6_E2E !== "1",
-  "requires a disposable database with hifox-timezone-fixture.sql",
+  process.env.OPENFOX_BATCH6_E2E !== "1",
+  "requires a disposable database with timezone-fixture.sql",
 );
 test.use({ timezoneId: "Europe/Paris" });
 const org = "00000000-0000-0000-0000-0000000000a1";

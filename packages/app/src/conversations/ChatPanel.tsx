@@ -213,7 +213,7 @@ function LoadState({
         role="alert"
         className="mx-1 flex items-center gap-2 rounded-lg px-2 py-2 text-body-sm text-fg-muted"
       >
-        <Icon name="hifox-alert-circle" size={14} className="text-danger" />
+        <Icon name="circle-alert" size={14} className="text-danger" />
         <span className="flex-1">{t("chat.list.loadFailed")}</span>
         <Button variant="ghost" size="28" onClick={() => void query.refetch()}>
           {t("chat.list.retry")}

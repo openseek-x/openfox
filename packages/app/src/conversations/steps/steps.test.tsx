@@ -574,7 +574,7 @@ describe("步骤行", () => {
         state: "done",
         files: [
           {
-            path: "packages/workbench/src/hifox-chat-nav.tsx",
+            path: "packages/workbench/src/chat-nav.tsx",
             kind: "update",
             additions: 2,
             deletions: 1,
@@ -583,12 +583,12 @@ describe("步骤行", () => {
         ],
       }),
     ]);
-    expect(screen.getByText("hifox-chat-nav.tsx")).toBeInTheDocument();
+    expect(screen.getByText("chat-nav.tsx")).toBeInTheDocument();
     expect(screen.getByText("+2")).toBeInTheDocument();
     expect(screen.getByText("−1")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /已编辑/ }));
     expect(
-      screen.getByText("packages/workbench/src/hifox-chat-nav.tsx"),
+      screen.getByText("packages/workbench/src/chat-nav.tsx"),
     ).toBeInTheDocument();
     const lines = document.querySelectorAll("[data-diff]");
     expect([...lines].map((line) => line.getAttribute("data-diff"))).toEqual([
@@ -607,7 +607,7 @@ describe("步骤行", () => {
         id: "r",
         kind: "read",
         state: "done",
-        path: "src/hifox-sidebar.tsx",
+        path: "src/sidebar.tsx",
         line_start: 640,
         line_end: 720,
       }),
@@ -618,7 +618,7 @@ describe("步骤行", () => {
         query: "ChatNav",
         scope: "packages/workbench/src",
         results: [
-          { file: "hifox-chat-nav.tsx", matches: 3 },
+          { file: "chat-nav.tsx", matches: 3 },
           { file: "app.tsx", matches: 1 },
         ],
         total_files: 4,

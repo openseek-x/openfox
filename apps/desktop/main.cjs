@@ -80,13 +80,13 @@ const REGISTER_TIMEOUT_MS = 90_000;
 // 防止休眠开启时，每 30 秒检查一次本机是否还有活动 Run
 const SLEEP_POLL_MS = 30_000;
 const allowedActions = new Set(["start", "stop", "restart"]);
-// 本地页面只有离线页（网页地址未配置或加载失败时显示），网页本身由服务端提供（与 HiFox 一致）
+// 本地页面只有离线页（网页地址未配置或加载失败时显示），网页本身由服务端提供
 const rendererDir = path.resolve(__dirname, "renderer");
 const offlineFile = path.join(rendererDir, "offline.html");
 // Chromium 网络错误码：-3 = ERR_ABORTED（导航被新的导航替换），不算加载失败
 const ERR_ABORTED = -3;
 
-// 自带 CLI（参照 HiFox）：安装包里的 openfox 在启动时拷到 ~/.local/bin/openfox 并加进终端 PATH。
+// 自带 CLI：安装包里的 openfox 在启动时拷到 ~/.local/bin/openfox 并加进终端 PATH。
 // 源码运行时由 pnpm --filter @openfox/desktop build:cli 编译到 resources/bin/openfox。
 const bundledCli = app.isPackaged
   ? path.join(process.resourcesPath, "bin", "openfox")
@@ -132,7 +132,7 @@ async function bootstrapCli() {
   }
 }
 
-/** CLI 路径：环境变量 > 自带 CLI > PATH 里的 openfox（与 HiFox 的回退顺序一致）。 */
+/** CLI 路径：环境变量 > 自带 CLI > PATH 里的 openfox。 */
 function resolveBinary() {
   const configured = String(
     process.env.OPENFOX_DESKTOP_OPENFOX_BINARY || "",
@@ -417,7 +417,7 @@ async function registerComputer(input) {
   }
 }
 
-// 系统受保护目录：不能直接作为 Agent 的工作目录（与 HiFox 的 inspect_protected_path 一致）
+// 系统受保护目录：不能直接作为 Agent 的工作目录
 const protectedDirectories = new Set(
   process.platform === "win32"
     ? []
@@ -1770,7 +1770,7 @@ function desktopPrefsView() {
   };
 }
 
-/** 退出确认：对齐 HiFox，主动退出都询问；是否停止本地服务见 quit-flow.cjs。 */
+/** 退出确认：主动退出都询问；是否停止本地服务见 quit-flow.cjs。 */
 const confirmQuit = createQuitFlow({
   locale,
   isShuttingDown: () => shuttingDown,

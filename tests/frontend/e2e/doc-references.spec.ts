@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 test.skip(
-  process.env.OPENFOX_HIFOX_BATCH6_E2E !== "1",
+  process.env.OPENFOX_BATCH6_E2E !== "1",
   "requires isolated document and conversation fixtures",
 );
 const org = "00000000-0000-0000-0000-0000000000a1";

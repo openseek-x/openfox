@@ -17,7 +17,7 @@ import (
 	"openfox/internal/skills"
 )
 
-// 导入数据解析。数据目录是 HiFox 市场接口 data 字段的原样 JSON（格式见阶段 5d 规格第三节）：
+// 导入数据解析。数据目录是外部市场接口 data 字段的原样 JSON（格式见阶段 5d 规格第三节）：
 //
 //	catalog.json  templates.json  skills-meta.json  selected.json
 //	templates/<templateId>.json
@@ -117,7 +117,7 @@ type ImportData struct {
 	SkippedTemplate []Skip
 }
 
-// 以下是 HiFox 数据里用到的字段。
+// 以下是导入数据里用到的字段。
 type rawSkill struct {
 	SkillID     string           `json:"skillId"`
 	Version     string           `json:"version"`
@@ -409,7 +409,7 @@ func nonNilStrings(values []string) []string {
 	return values
 }
 
-// readImportFile 读出一个文件的内容并核对大小与 sha256。content 为空且 size > 0 表示 HiFox 没有返回内容
+// readImportFile 读出一个文件的内容并核对大小与 sha256。content 为空且 size > 0 表示数据源没有返回内容
 // （大文件不可预览）；size = 0 的空文件是合法的。content 按 UTF-8 文本处理，不尝试 base64 解码。
 func readImportFile(file importFile) ([]byte, string, error) {
 	var raw rawFile
