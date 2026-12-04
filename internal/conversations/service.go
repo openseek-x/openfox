@@ -1636,9 +1636,9 @@ func (s Service) AuthorizeInvocation(ctx context.Context, tx pgx.Tx, organizatio
 	return item, nil
 }
 
-// commentRecipientReadableSQL 判断收件人（om 为其组织成员行）能否读取任务所在空间（s），
+// RecipientSpaceReadableSQL 判断收件人（om 为其组织成员行）能否读取任务所在空间（s），
 // 与 collaboration.SpaceReadableSQL 的规则一致，但按收件人自己的身份计算。
-const commentRecipientReadableSQL = `(EXISTS (
+const RecipientSpaceReadableSQL = `(EXISTS (
 	    SELECT 1 FROM openfox.space_members sm
 	     WHERE sm.organization_id = s.organization_id AND sm.space_id = s.id
 	       AND sm.user_id = om.user_id AND sm.status = 'ACTIVE'
@@ -1690,7 +1690,7 @@ func (s Service) notifyComment(ctx context.Context, tx pgx.Tx, organizationID, s
 			  JOIN openfox.spaces s ON s.organization_id = om.organization_id AND s.id = $1::uuid
 			 WHERE om.organization_id = openfox_private.current_organization_id()
 			   AND om.user_id = ANY($4::uuid[]) AND om.status = 'ACTIVE'
-			   AND `+commentRecipientReadableSQL, spaceID, taskID, input.ID, mentioned, string(summary)); err != nil {
+			   AND `+RecipientSpaceReadableSQL, spaceID, taskID, input.ID, mentioned, string(summary)); err != nil {
 			return err
 		}
 	}
@@ -1746,7 +1746,7 @@ func (s Service) commentMentionRecipients(ctx context.Context, tx pgx.Tx, spaceI
 				  JOIN openfox.spaces s ON s.organization_id = om.organization_id AND s.id = $1::uuid
 				 WHERE om.organization_id = openfox_private.current_organization_id()
 				   AND om.status = 'ACTIVE' AND om.role <> 'GUEST' AND om.user_id <> $2::uuid
-				   AND `+commentRecipientReadableSQL+`
+				   AND `+RecipientSpaceReadableSQL+`
 				 ORDER BY om.user_id LIMIT $3`, spaceID, actor.UserID, MaxMentionAudience+1); err != nil {
 				return nil, err
 			}
@@ -1758,7 +1758,7 @@ func (s Service) commentMentionRecipients(ctx context.Context, tx pgx.Tx, spaceI
 				  JOIN openfox.spaces s ON s.organization_id = om.organization_id AND s.id = $1::uuid
 				 WHERE h.organization_id = openfox_private.current_organization_id() AND h.crew_id = $2::uuid
 				   AND om.status = 'ACTIVE' AND om.user_id <> $3::uuid
-				   AND `+commentRecipientReadableSQL+`
+				   AND `+RecipientSpaceReadableSQL+`
 				 ORDER BY om.user_id LIMIT $4`, spaceID, mention.CrewID, actor.UserID, MaxMentionAudience+1); err != nil {
 				return nil, err
 			}

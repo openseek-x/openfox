@@ -63,6 +63,9 @@ func botDeviceContext(ctx context.Context, tx pgx.Tx, run dispatchRun) (RunConte
 		return RunContext{}, err
 	}
 	slices.Reverse(result.History)
+	if err := addBotTaskContext(ctx, tx, run, &result); err != nil {
+		return RunContext{}, err
+	}
 	return result, nil
 }
 

@@ -40,6 +40,11 @@ func FinalizeConversation(ctx context.Context, tx pgx.Tx, run execution.Run, aut
 	}
 	if author == AuthorAgent && run.BotID != "" {
 		author = AuthorBot
+		var err error
+		body, err = botReplyBody(ctx, tx, run, body)
+		if err != nil {
+			return "", err
+		}
 	}
 	body = boundedText(body, maxMessageBody)
 	// 小助手的成功回复里可能带草稿块：拆成正文 + 一条 ACTION_PROPOSAL 草稿卡。

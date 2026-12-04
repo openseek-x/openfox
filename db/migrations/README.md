@@ -196,6 +196,7 @@ runs migrations implicitly.
 - [000183_bot_direct_reply.sql](000183_bot_direct_reply.sql)
 - [000184_bot_write_attribution.sql](000184_bot_write_attribution.sql)
 - [000185_bot_directory_visibility.sql](000185_bot_directory_visibility.sql)
+- [000186_bot_dispatch.sql](000186_bot_dispatch.sql)
 <!-- /migration-index -->
 
 ## 迁移设计与运维记录

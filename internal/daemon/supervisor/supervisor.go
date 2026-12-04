@@ -1137,6 +1137,9 @@ func buildPrompt(runContext RunContext, extra ...string) string {
 	budget := runtime.MaxPromptBytes - len(runContext.Instructions) - 64
 	// 任务段（有任务时）排在历史与本次输入之前，超长时优先丢弃历史。
 	taskSection := strings.Join(extra, "") + buildSpaceToolsSection(runContext.SpaceTools) + buildTaskSection(runContext.Task)
+	if runContext.BotID != "" {
+		taskSection = "按当前提问直接回答。仅在用户请求操作时使用工具。\n\n"
+	}
 	budget -= len(taskSection)
 	request := runContext.Prompt
 	if len(request) >= budget {

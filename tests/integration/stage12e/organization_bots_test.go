@@ -161,7 +161,7 @@ func TestOrganizationBotCatalog(t *testing.T) {
 		Messages []bots.Message `json:"messages"`
 	}
 	member.must(200, "GET", messagesPath, nil, &thread)
-	if len(thread.Messages) != 2 || thread.Messages[1].Author != "BOT" || thread.Messages[1].Body != "Hello from Bot" {
+	if len(thread.Messages) != 2 || thread.Messages[1].Author != "BOT" || thread.Messages[1].Body != bots.AccessDenied {
 		t.Fatalf("bot reply missing: %+v", thread)
 	}
 	var direct, agentChat struct {
@@ -172,7 +172,16 @@ func TestOrganizationBotCatalog(t *testing.T) {
 	member.must(201, "POST", "conversations", map[string]string{"space_id": space, "agent_id": agentID, "visibility": "PRIVATE"}, &agentChat)
 	member.must(201, "POST", "conversations/"+agentChat.ID+"/messages", map[string]any{"body": "Chat mention", "client_message_id": qcNewID(t), "mentions": []map[string]string{{"bot_id": created.ID}}}, nil)
 	for range 2 {
-		offers = env.pass(worker, env.org)
+		pass, err := worker.RunOnce(env.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		offers = map[string]string{}
+		for _, offered := range pass.Offers {
+			if offered.OrganizationID == env.org {
+				offers[offered.RunID] = offered.OfferID
+			}
+		}
 		if len(offers) != 1 {
 			t.Fatalf("expected a single bot reservation for two mentions: %+v", offers)
 		}

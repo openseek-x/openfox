@@ -10,13 +10,14 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"openfox/internal/bots"
 	"openfox/internal/collaboration"
 	"openfox/internal/identity"
 	"openfox/internal/membership"
 	"openfox/internal/tenancy"
 )
 
-const botAccessDenied = "我无法访问这部分信息"
+const botAccessDenied = bots.AccessDenied
 
 type botPrincipalKey struct{}
 
@@ -77,23 +78,18 @@ func checkBotSpace(ctx context.Context, tx pgx.Tx, runID, spaceID string, write 
  WHERE r.organization_id=openfox_private.current_organization_id() AND r.id=$1 AND r.actor_id=openfox_private.current_actor_id()
  AND r.state='RUNNING' AND r.lease_expires_at>clock_timestamp() AND b.deleted_at IS NULL AND g.space_id=$2
  AND (b.ask_policy='all' OR EXISTS(SELECT FROM openfox.bot_members bm WHERE bm.organization_id=b.organization_id AND bm.bot_id=b.id AND bm.member_id=r.actor_id))
- AND (r.bot_entry='dm' OR r.space_id=g.space_id)
- FOR SHARE OF g,b,m`, runID, spaceID).Scan(&permission)
+ AND (NOT $3 OR r.bot_entry='dm' OR r.space_id=g.space_id)
+ FOR SHARE OF g,b,m`, runID, spaceID, write).Scan(&permission)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && write && permission != "write") {
 		return botDenied()
 	}
-	return err
-}
-
-func recordBotAccess(ctx context.Context, tx pgx.Tx, runID, spaceID, action, kind, objectID string) error {
-	if !membership.ValidateUUID(spaceID) {
-		spaceID = ""
+	if err != nil {
+		return err
 	}
-	if !membership.ValidateUUID(objectID) {
-		objectID = ""
+	allowed, err := bots.AudienceCanRead(ctx, tx, runID, spaceID)
+	if err == nil && !allowed {
+		return botDenied()
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO openfox.bot_access_events(organization_id,run_id,space_id,action,object_kind,object_id)
- VALUES(openfox_private.current_organization_id(),$1,(SELECT id FROM openfox.spaces WHERE organization_id=openfox_private.current_organization_id() AND id=nullif($2,'')::uuid),$3,$4,nullif($5,'')::uuid)`, runID, spaceID, action, kind, objectID)
 	return err
 }
 
@@ -104,7 +100,7 @@ func (h *Handler) logBotRouteDenial(r *http.Request, principal identity.Principa
 		return err
 	}
 	return h.pool.RunForOrganization(r.Context(), scope.OrganizationID, tenancy.SourceUserRequest, staticCollaborationSelector(selected.Selection), func(ctx context.Context, tx pgx.Tx) error {
-		return recordBotAccess(ctx, tx, scope.RunID, "", "denied", "endpoint", "")
+		return bots.RecordAccess(ctx, tx, scope.RunID, "", "denied", "endpoint", "")
 	})
 }
 
@@ -140,9 +136,9 @@ func (h *Handler) botDataTransaction(r *http.Request, selection tenancy.Organiza
 				return err
 			}
 			rejected = true
-			return recordBotAccess(ctx, tx, p.RunScope.RunID, spaceID, "denied", kind, objectID)
+			return bots.RecordAccess(ctx, tx, p.RunScope.RunID, spaceID, "denied", kind, objectID)
 		}
-		return recordBotAccess(ctx, tx, p.RunScope.RunID, spaceID, action, kind, objectID)
+		return bots.RecordAccess(ctx, tx, p.RunScope.RunID, spaceID, action, kind, objectID)
 	})
 	if err == nil && rejected {
 		return botDenied()
