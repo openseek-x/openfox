@@ -1,3 +1,4 @@
+import type { OrganizationBot } from "@openfox/api";
 import { UnfinishedBrowserAnnotation } from "./browser/UnfinishedAnnotation";
 import {
   useEffect,
@@ -16,6 +17,7 @@ import {
   type SpaceAgent,
 } from "@openfox/api";
 import {
+  Badge,
   Icon,
   IconButton,
   PromptInput,
@@ -29,6 +31,7 @@ import {
   type SearchMenuOption,
 } from "@openfox/ui";
 
+import { BotAvatar } from "../bots/BotsPanel";
 import { AgentAvatar } from "../agents/AgentAvatar";
 import { filesOf, formatBytes, namedPastedFile } from "../attachments/model";
 import { runtimeLabel } from "../agents/model";
@@ -83,7 +86,9 @@ export interface ComposerSubmit {
   body: string;
   /** 待上传并随消息发送的文件（阶段 7c）；上传由调用方完成，失败时草稿与文件都保留 */
   files: File[];
-  mentions: Array<{ user_id: string } | { agent_id: string }>;
+  mentions: Array<
+    { user_id: string } | { agent_id: string } | { bot_id: string }
+  >;
 }
 
 type Picked = DraftMention;
@@ -97,6 +102,8 @@ type Picked = DraftMention;
  * 草稿（正文、已选提及、待发送附件）按 draftKey 隔离：切换会话时换成目标会话自己的草稿（阶段 10a）。
  */
 export function Composer({
+  bots = [],
+  botSpace,
   draftKey,
   orgId,
   agent,
@@ -120,6 +127,8 @@ export function Composer({
 }: {
   /** 草稿键：会话 ID，新会话用 newDraftKey；切换会话时输入框换成该键下的草稿 */
   draftKey: string;
+  bots?: OrganizationBot[];
+  botSpace?: string;
   /** 快捷回复需要组织 ID；缺省时快捷回复按钮禁用 */
   orgId?: string;
   agent: ComposerAgent;
@@ -409,6 +418,17 @@ export function Composer({
 
   const mentionAgents = crew?.members ?? [agent];
   const options: SearchMenuOption[] = [
+    ...bots
+      .filter((bot) => bot.status === "active")
+      .map((bot) => ({
+        value: "bot:" + bot.id,
+        label: bot.name,
+        keywords: bot.description,
+        icon: <BotAvatar bot={bot} />,
+        description: bot.description,
+        trailing:
+          botSpace && !bot.has_space_grant ? t("bots.noSpaceGrant") : undefined,
+      })),
     ...mentionAgents.map((item) => ({
       value: `agent:${item.id}`,
       label: item.name,
@@ -439,6 +459,16 @@ export function Composer({
       .toLowerCase()
       .includes(mention?.query.toLowerCase() ?? ""),
   );
+  const groups = [
+    { prefix: "bot:", label: t("bots.groupBots") },
+    { prefix: "agent:", label: t("bots.groupAgents") },
+    { prefix: "user:", label: t("bots.groupMembers") },
+  ].map((group) => ({
+    ...group,
+    items: mentionOptions
+      .map((option, index) => ({ option, index }))
+      .filter(({ option }) => option.value.startsWith(group.prefix)),
+  }));
   const mentionIndex = Math.min(
     activeMention,
     Math.max(0, mentionOptions.length - 1),
@@ -517,11 +547,13 @@ export function Composer({
 
   const insertMention = (value: string) => {
     if (!mention || disabled || sending) return;
-    const [kind, id] = value.split(":") as ["user" | "agent", string];
+    const [kind, id] = value.split(":") as [Picked["kind"], string];
     const name =
-      kind === "agent"
-        ? mentionAgents.find((item) => item.id === id)?.name
-        : people.find((person) => person.id === id)?.email;
+      kind === "bot"
+        ? bots.find((bot) => bot.id === id)?.name
+        : kind === "agent"
+          ? mentionAgents.find((item) => item.id === id)?.name
+          : people.find((person) => person.id === id)?.email;
     if (!name) return;
     const text = `@${name} `;
     pendingCaret.current = mention.start + text.length;
@@ -1029,47 +1061,84 @@ export function Composer({
             anchorRef={area}
             placement="top-start"
             aria-label={t("chat.composer.mention")}
-            className="w-[280px] max-w-[calc(100vw-16px)]"
+            fitHeight
+            className="flex w-[400px] max-w-[calc(100vw-16px)] flex-col"
           >
             <div
               id={mentionId}
               role="listbox"
               aria-label={t("chat.composer.mention")}
-              className="max-h-60 overflow-y-auto"
+              className="min-h-0 max-h-[min(60dvh,32rem)] overflow-y-auto"
             >
-              {mentionOptions.map((option, index) => (
-                <div
-                  key={option.value}
-                  id={`${mentionId}-${option.value}`}
-                  role="option"
-                  aria-label={option.label}
-                  aria-selected={index === mentionIndex}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseMove={() => setActiveMention(index)}
-                  onClick={() => insertMention(option.value)}
-                  ref={(element) => {
-                    if (index === mentionIndex)
-                      element?.scrollIntoView?.({ block: "nearest" });
-                  }}
-                  className={cn(
-                    "flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-body",
-                    index === mentionIndex && "bg-surface-active",
-                  )}
-                >
-                  <span className="shrink-0">{option.icon}</span>
-                  <span className="min-w-0 truncate">{option.label}</span>
-                  {option.description && (
-                    <span className="min-w-0 truncate text-caption text-fg-muted">
-                      {option.description}
-                    </span>
-                  )}
-                </div>
-              ))}
+              {groups
+                .filter((group) => group.items.length)
+                .map((group) => (
+                  <div role="group" aria-label={group.label} key={group.prefix}>
+                    <div className="border-t border-line-subtle bg-surface-muted px-2 py-1 text-caption text-fg-muted">
+                      {group.label}
+                    </div>
+                    {group.items.map(({ option, index }) => (
+                      <div
+                        key={option.value}
+                        id={`${mentionId}-${option.value}`}
+                        role="option"
+                        aria-label={option.label}
+                        aria-describedby={
+                          option.trailing
+                            ? `${mentionId}-hint-${index}`
+                            : undefined
+                        }
+                        aria-selected={index === mentionIndex}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onMouseMove={() => setActiveMention(index)}
+                        onClick={() => insertMention(option.value)}
+                        ref={(element) => {
+                          if (index === mentionIndex)
+                            element?.scrollIntoView?.({ block: "nearest" });
+                        }}
+                        className={cn(
+                          "flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-body",
+                          index === mentionIndex && "bg-surface-active",
+                        )}
+                      >
+                        <span className="shrink-0">{option.icon}</span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate font-medium">
+                              {option.label}
+                            </span>
+                            {group.prefix === "bot:" && (
+                              <Badge small tone="info">
+                                {t("bots.orgBadge")}
+                              </Badge>
+                            )}
+                          </div>
+                          {option.description && (
+                            <div className="truncate text-caption text-fg-muted">
+                              {option.description}
+                            </div>
+                          )}
+                          {option.trailing && (
+                            <div
+                              id={`${mentionId}-hint-${index}`}
+                              className="text-caption text-fg-muted"
+                            >
+                              {option.trailing}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
               {!mentionOptions.length && (
                 <p className="px-2 py-3 text-body-sm text-fg-muted">
                   {t("ui.searchMenu.empty")}
                 </p>
               )}
+            </div>
+            <div className="border-t border-line-subtle px-2 py-1 text-caption text-fg-muted">
+              {t("bots.mentionKeys")}
             </div>
           </Popover>
         )}

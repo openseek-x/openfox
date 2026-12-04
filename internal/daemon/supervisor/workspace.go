@@ -68,6 +68,13 @@ func (j *Journal) saveConversationWorkspace(ctx context.Context, device string, 
 func (r *runState) prepareConversationWorkspace(ctx context.Context, rc RunContext) (*workdir.PreparedWorkspace, error) {
 	cfg := r.supervisor.config
 	sel := rc.WorkspaceSelection
+	if rc.BotID != "" {
+		if rc.ActorID == "" || rc.ConversationID == "" || rc.OrganizationID == "" || sel != nil {
+			return nil, workdir.ErrInvalidRequest
+		}
+		key := workdir.BindingKey{OrganizationID: rc.OrganizationID, SpaceID: "bots", AgentID: rc.BotID, ConversationID: rc.ConversationID + ":" + rc.ActorID}
+		return cfg.Workdir.Prepare(ctx, workdir.Request{Key: key, Mode: workdir.ModeNoRepo})
+	}
 	if cfg.DeviceID == "" {
 		if sel != nil {
 			return nil, workdir.ErrBindingUnavailable

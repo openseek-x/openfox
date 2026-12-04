@@ -666,6 +666,8 @@ function ConversationViewContent({
       directRetry={directRetry}
     />
   );
+  const botSpace = conversation?.space_id || spaceId || undefined;
+  const availableBots = useBots(orgId, botSpace, true);
   const assistantLanding = isAssistant && showEmpty;
   const newChat = !conversationId && !isAssistant;
   const centeredComposer = newChat || assistantLanding;
@@ -775,6 +777,22 @@ function ConversationViewContent({
                     );
                   if (item.kind === "message") return renderMessage(item);
                   const first = item.messages[0]!.message;
+                  if (first.author_kind === "BOT")
+                    return (
+                      <article
+                        key={first.id}
+                        data-message-id={first.id}
+                        className="my-3"
+                      >
+                        <p className="mb-1 text-caption text-fg-muted">
+                          {availableBots.data?.find(
+                            (bot) => bot.id === first.author_bot_id,
+                          )?.name ?? "Bot"}{" "}
+                          · 组织级
+                        </p>
+                        <ChatMarkdown source={first.body} />
+                      </article>
+                    );
                   const author = authorOf(first.author_agent_id);
                   // 同轮的卡片接在最后一条正文下方；此前的独立正文仍有各自的消息操作。
                   const cardStart = item.messages.findIndex(
@@ -862,6 +880,8 @@ function ConversationViewContent({
               }
             />
             <Composer
+              bots={availableBots.data}
+              botSpace={botSpace}
               showAssistantActions={assistantLanding}
               landingComposer={assistantLanding && !conversationId}
               notice={
@@ -1130,3 +1150,4 @@ export function ConversationView(
     </AppErrorBoundary>
   );
 }
+import { useBots } from "../bots/queries";

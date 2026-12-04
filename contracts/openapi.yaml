@@ -12,6 +12,252 @@ info:
 servers:
   - url: http://127.0.0.1:8080
 paths:
+  /v1/organizations/{organizationID}/bots/{botID}/chats/{chatID}/messages:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"chatID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    get:
+      operationId: listBotMessages
+      parameters: [{"name":"after","in":"query","schema":{"type":"integer"}}]
+      responses:
+        '200': {"description":"成功","content":{"application/json":{"schema":{"type":"object","properties":{"messages":{"type":"array","items":{"$ref":"#/components/schemas/BotMessage"}}},"required":["messages"]}}}}
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: sendBotMessage
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"bot_id":{"type":"string","format":"uuid"},"body":{"type":"string"},"client_message_id":{"type":"string","format":"uuid"}},"required":["body","client_message_id"]}}}}
+      responses:
+        '201': {"description":"成功","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BotMessage"}}}}
+        default: { $ref: '#/components/responses/Error' }
+  /v1/organizations/{organizationID}/bots/{botID}/runs:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    get:
+      operationId: listBotRuns
+      parameters: [{"name":"actor_id","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"space_id","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"from","in":"query","schema":{"type":"string","format":"date-time"}},{"name":"until","in":"query","schema":{"type":"string","format":"date-time"}},{"name":"entry","in":"query","schema":{"type":"string","enum":["dm","mention"]}}]
+      responses:
+        '200': {"description":"成功","content":{"application/json":{"schema":{"type":"object","properties":{"runs":{"type":"array","items":{"$ref":"#/components/schemas/BotRun"}}},"required":["runs"]}}}}
+        default: { $ref: '#/components/responses/Error' }
+  /v1/organizations/{organizationID}/bots/{botID}/runs/{runID}:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"runID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    get:
+      operationId: getBotRun
+      responses:
+        '200': {"description":"成功","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BotRunDetail"}}}}
+        default: { $ref: '#/components/responses/Error' }
+  /v1/organizations/{organizationID}/bots/{botID}/chats:
+    parameters:
+      - { $ref: '#/components/parameters/OrganizationID' }
+      - { name: botID, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listBotChats
+      responses:
+        '200':
+          description: 当前成员的 Bot 对话
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [chats]
+                properties:
+                  chats: { type: array, items: { $ref: '#/components/schemas/BotChat' } }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createBotChat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 120 }
+                main: { type: boolean }
+      responses:
+        '201':
+          description: 新对话或该成员已有的主对话
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BotChat' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/organizations/{organizationID}/bots:
+    get:
+      operationId: "listOrganizationBots"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"space_id","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"usable","in":"query","schema":{"type":"boolean"},"description":"仅列出当前成员可使用的启用 Bot"}]
+      responses:
+        '200':
+          description: "成功"
+          content:
+            application/json:
+              schema:
+                type: "object"
+                properties:
+                  bots:
+                    type: "array"
+                    items: {"$ref":"#/components/schemas/OrganizationBot"}
+                required: ["bots"]
+        default: {"$ref":"#/components/responses/Error"}
+    post:
+      operationId: "createOrganizationBot"
+      description: "负责人须为有效的组织管理员。400 BOT_OWNER_INVALID 表示需重新选择负责人再提交。"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/OrganizationBotCreate"}
+      responses:
+        '201':
+          description: "成功"
+          content:
+            application/json:
+              schema:
+                type: "object"
+                properties:
+                  id:
+                    type: "string"
+                    format: "uuid"
+                required: ["id"]
+        default: {"$ref":"#/components/responses/Error"}
+  /v1/organizations/{organizationID}/bots/settings:
+    get:
+      operationId: "getOrganizationBotSettings"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"}]
+      responses:
+        '200':
+          description: "成功"
+          content:
+            application/json:
+              schema:
+                type: "object"
+                properties:
+                  enabled:
+                    type: "boolean"
+                  can_manage:
+                    type: "boolean"
+                required: ["enabled","can_manage"]
+        default: {"$ref":"#/components/responses/Error"}
+    put:
+      operationId: "setOrganizationBotSettings"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                enabled:
+                  type: "boolean"
+              required: ["enabled"]
+      responses:
+        '204':
+          description: "成功"
+        default: {"$ref":"#/components/responses/Error"}
+  /v1/organizations/{organizationID}/bots/{botID}:
+    get:
+      operationId: "getOrganizationBot"
+      description: "同组织启用的指定成员 Bot 拒绝名单外成员时返回 403 BOT_FORBIDDEN，error.details.owner_name 提供负责人显示名。其他拒绝省略该字段。"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses:
+        '200':
+          description: "成功"
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/OrganizationBot"}
+        default: {"$ref":"#/components/responses/Error"}
+    patch:
+      operationId: "updateOrganizationBot"
+      description: "负责人须为有效的组织管理员。400 BOT_OWNER_INVALID 表示需重新选择负责人再提交。"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/OrganizationBotPatch"}
+      responses:
+        '204':
+          description: "成功"
+        default: {"$ref":"#/components/responses/Error"}
+    delete:
+      operationId: "deleteOrganizationBot"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                confirm_name:
+                  type: "string"
+              required: ["confirm_name"]
+      responses:
+        '204':
+          description: "成功"
+        default: {"$ref":"#/components/responses/Error"}
+  /v1/organizations/{organizationID}/bots/{botID}/members:
+    get:
+      operationId: "getOrganizationBotMembers"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses:
+        '200':
+          description: "成功"
+          content:
+            application/json:
+              schema: {"$ref":"#/components/schemas/OrganizationBotMembers"}
+        default: {"$ref":"#/components/responses/Error"}
+    put:
+      operationId: "setOrganizationBotMembers"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {"$ref":"#/components/schemas/OrganizationBotMembers"}
+      responses:
+        '204':
+          description: "成功"
+        default: {"$ref":"#/components/responses/Error"}
+  /v1/organizations/{organizationID}/bots/{botID}/space-grants:
+    get:
+      operationId: "getOrganizationBotSpaceGrants"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+      responses:
+        '200':
+          description: "成功"
+          content:
+            application/json:
+              schema:
+                type: "object"
+                properties:
+                  grants:
+                    type: "array"
+                    items: {"$ref":"#/components/schemas/OrganizationBotGrant"}
+                required: ["grants"]
+        default: {"$ref":"#/components/responses/Error"}
+  /v1/organizations/{organizationID}/bots/{botID}/space-grants/{spaceID}:
+    put:
+      operationId: "setOrganizationBotSpaceGrant"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/SpaceID"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                permission:
+                  type: "string"
+                  enum: ["read","write"]
+              required: ["permission"]
+      responses:
+        '204':
+          description: "成功"
+        default: {"$ref":"#/components/responses/Error"}
+    delete:
+      operationId: "revokeOrganizationBotSpaceGrant"
+      parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/SpaceID"}]
+      responses:
+        '204':
+          description: "成功"
+        default: {"$ref":"#/components/responses/Error"}
   /v1/auth/login:
     post:
       operationId: loginWithPassword
@@ -20541,6 +20787,161 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
   schemas:
+    BotRunDetail:
+      allOf:
+        - $ref: '#/components/schemas/BotRun'
+        - type: object
+          properties:
+            conversation:
+              description: 当前成员可打开的原始对话
+              oneOf:
+                - type: object
+                  required: [kind, id, bot_id]
+                  properties:
+                    kind: {type: string, enum: [bot]}
+                    id: {type: string, format: uuid}
+                    bot_id: {type: string, format: uuid}
+                - type: object
+                  required: [kind, id]
+                  properties:
+                    kind: {type: string, enum: [direct, space]}
+                    id: {type: string, format: uuid}
+    BotMessage: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"seq":{"type":"integer"},"author_bot_id":{"type":"string","format":"uuid"},"author_kind":{"type":"string","enum":["USER","BOT","SYSTEM"]},"body":{"type":"string"},"created_at":{"type":"string","format":"date-time"}},"required":["id","seq","author_kind","body","created_at"]}
+    BotRun: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"actor_id":{"type":"string","format":"uuid"},"conversation_id":{"type":"string","format":"uuid"},"entry":{"type":"string","enum":["dm","mention"]},"state":{"type":"string"},"wait_reason":{"type":"string"},"created_at":{"type":"string","format":"date-time"},"started_at":{"type":["string","null"]},"finished_at":{"type":["string","null"]},"access":{"type":"array","items":{"type":"object","properties":{"space_id":{"type":["string","null"]},"action":{"type":"string","enum":["read","write","denied"]},"object_kind":{"type":"string"},"object_id":{"type":["string","null"]},"created_at":{"type":"string","format":"date-time"}},"required":["space_id","action","object_kind","object_id","created_at"]}}},"required":["id","actor_id","conversation_id","entry","state","wait_reason","created_at","started_at","finished_at","access"]}
+    BotChat:
+      type: object
+      required: [id, title, main, updated_at]
+      properties:
+        bot_deleted: { type: boolean }
+        id: { type: string, format: uuid }
+        title: { type: string }
+        main: { type: boolean }
+        updated_at: { type: string, format: date-time }
+    OrganizationBot:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 40
+        avatar:
+          type: "string"
+        description:
+          type: "string"
+        instructions:
+          type: "string"
+        owner_id:
+          type: "string"
+          format: "uuid"
+        status:
+          type: "string"
+          enum: ["active","disabled"]
+        device_id:
+          type: "string"
+        runtime:
+          type: "string"
+        model_config:
+          type: "object"
+          additionalProperties: true
+        ask_policy:
+          type: "string"
+          enum: ["all","members"]
+        grant_count:
+          type: "integer"
+        has_space_grant:
+          type: "boolean"
+        last_run_at: { type: string, format: date-time }
+        running: { type: boolean }
+        updated_at:
+          type: "string"
+          format: "date-time"
+      required: ["id","name","avatar","description","instructions","owner_id","ask_policy","status","runtime","grant_count","has_space_grant","updated_at"]
+    OrganizationBotPatch:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 40
+        avatar:
+          type: "string"
+        description:
+          type: "string"
+        instructions:
+          type: "string"
+        owner_id:
+          type: "string"
+          format: "uuid"
+        status:
+          type: "string"
+          enum: ["active","disabled"]
+        device_id:
+          type: "string"
+        runtime:
+          type: "string"
+        model_config:
+          type: "object"
+          additionalProperties: true
+    OrganizationBotCreate:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 40
+        avatar:
+          type: "string"
+        description:
+          type: "string"
+        instructions:
+          type: "string"
+        owner_id:
+          type: "string"
+          format: "uuid"
+        status:
+          type: "string"
+          enum: ["active","disabled"]
+        device_id:
+          type: "string"
+        runtime:
+          type: "string"
+        model_config:
+          type: "object"
+          additionalProperties: true
+        ask_policy:
+          type: "string"
+          enum: ["all","members"]
+        member_ids:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+      required: ["name"]
+    OrganizationBotMembers:
+      type: "object"
+      properties:
+        ask_policy:
+          type: "string"
+          enum: ["all","members"]
+        member_ids:
+          type: "array"
+          items:
+            type: "string"
+            format: "uuid"
+      required: ["ask_policy","member_ids"]
+    OrganizationBotGrant:
+      type: "object"
+      properties:
+        space_id:
+          type: "string"
+          format: "uuid"
+        permission:
+          type: "string"
+          enum: ["read","write"]
+      required: ["space_id","permission"]
     PasswordLoginRequest:
       type: object
       properties:
@@ -24189,7 +24590,8 @@ components:
             assistant: { type: boolean, description: 内置小助手会话；未绑定任务时 task_display_id 为空串 }
             can_open: { type: boolean }
         seq: {"type": "integer", "format": "int64", "minimum": 0}
-        author_id: {"type": "string", "format": "uuid"}
+        author_id: {type: string}
+        author_bot_id: {type: string, format: uuid}
         body: {"type": "string"}
         created_at: {"type": "string", "format": "date-time"}
         attachments:
@@ -24199,6 +24601,7 @@ components:
       type: "object"
       required: ["body", "client_message_id", "attachment_ids"]
       properties:
+        bot_id: {type: string, format: uuid}
         body: {"type": "string", "maxLength": 65536}
         client_message_id: {"type": "string", "format": "uuid"}
         attachment_ids:
@@ -27079,6 +27482,9 @@ components:
         - role
         - created_at
       properties:
+        bots_enabled:
+          type: boolean
+          description: 组织目录返回的 Bots 导航开关
         id:
           type: string
           format: uuid
@@ -28252,7 +28658,8 @@ components:
         space_id: { type: string, format: uuid }
         task_id: { type: string, format: uuid }
         id: { type: string, format: uuid }
-        author_kind: { type: string, enum: [USER, AGENT], description: AGENT = Agent 任务工具写的评论 }
+        author_kind: { type: string, enum: [USER, AGENT, BOT] }
+        author_bot_id: {type: string, format: uuid}
         author_user_id: { type: string, format: uuid, description: author_kind = USER 时出现 }
         author_agent_id: { type: string, format: uuid, description: author_kind = AGENT 时出现 }
         body: { type: string }
@@ -28278,8 +28685,9 @@ components:
         space_id: { type: string, format: uuid }
         task_id: { type: string, format: uuid }
         id: { type: string, format: uuid }
-        author_kind: { type: string, enum: [USER, AGENT] }
-        author_user_id: { type: string, format: uuid, description: author_kind = USER 时出现 }
+        author_kind: { type: string, enum: [USER, AGENT, BOT] }
+        author_bot_id: {type: string, format: uuid}
+        author_user_id: { type: string, format: uuid, description: 真人作者或触发 Bot 的成员 }
         author_agent_id: { type: string, format: uuid, description: author_kind = AGENT 时出现 }
         author_name: { type: string, description: 用户作者为 email，Agent 作者为 Agent 名称 }
         body: { type: string }
@@ -30450,7 +30858,7 @@ components:
       required: [seq, author_kind, preview, created_at]
       properties:
         seq: { type: integer, minimum: 1 }
-        author_kind: { type: string, enum: [USER, AGENT, SYSTEM] }
+        author_kind: { type: string, enum: [USER, AGENT, BOT, SYSTEM] }
         preview: { type: string, maxLength: 120, description: 正文去首尾空白、连续空白折叠为一个空格后的前 120 个字符 }
         created_at: { type: string, format: date-time }
     ConversationRecentMessage:
@@ -31214,8 +31622,9 @@ components:
         status_mark: { type: string, enum: [DONE, DISCARDED, NONE], description: 仅所有者可设置开放会话的标识，NONE 清除。 }
     MessageMention:
       type: object
-      description: user_id 与 agent_id 恰好一个；agent_id 只能是会话绑定的 Agent
+      description: 用户、Agent 或组织 Bot 三选一
       properties:
+        bot_id: {type: string, format: uuid}
         user_id: { type: string, format: uuid }
         agent_id: { type: string, format: uuid }
     BrowserContext:
@@ -31258,7 +31667,9 @@ components:
           enum:
             - USER
             - AGENT
+            - BOT
             - SYSTEM
+        author_bot_id: {type: string, format: uuid}
         author_user_id:
           type: string
           format: uuid
@@ -31351,7 +31762,7 @@ components:
       properties:
         message_id: { type: string, format: uuid }
         seq: { type: integer, minimum: 1 }
-        author_kind: { type: string, enum: [USER, AGENT, SYSTEM] }
+        author_kind: { type: string, enum: [USER, AGENT, BOT, SYSTEM] }
         author_user_id: { type: string, format: uuid }
         author_agent_id: { type: string, format: uuid }
         body: { type: string, maxLength: 2000, description: 至多2000个Unicode码点；UI预览至多200个码点 }
@@ -31711,6 +32122,13 @@ components:
         - git_author
         - workdir_isolation
       properties:
+        bot_task_operation:
+          type: object
+          required: [kind, space_id]
+          properties:
+            kind: { type: string, enum: [task.create, task.comment] }
+            space_id: { type: string, format: uuid }
+            task_id: { type: string, format: uuid }
         browser_client_message_ids:
           type: array
           maxItems: 20

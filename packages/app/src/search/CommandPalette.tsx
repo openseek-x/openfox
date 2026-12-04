@@ -122,6 +122,7 @@ export function CommandPalette({
   const listId = useId();
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
+  const availableBots = useBots(orgId, undefined, true, !!debounced);
   const inputRef = useRef<HTMLInputElement>(null);
   const pendingEnter = useRef(false);
   const me = useMe().data;
@@ -688,7 +689,27 @@ export function CommandPalette({
         rows: commandRows,
       });
   }
+  if (debounced && included("agent")) {
+    const rows = (availableBots.data ?? [])
+      .filter((bot) =>
+        (bot.name + " " + bot.description)
+          .toLowerCase()
+          .includes(debounced.toLowerCase()),
+      )
+      .slice(0, SEARCH_LIMIT_MIXED)
+      .map((bot): Row => ({
+        key: "bot:" + bot.id,
+        category: "agent",
+        icon: <Icon name="robot-head" />,
+        title: bot.name,
+        subtitle: bot.description,
+        badge: "组织级",
+        run: () => go(botPath(orgId, bot.id)),
+      }));
+    if (rows.length) sections.push({ id: "bot", label: "Bots", rows });
+  }
   const order = [
+    "bot",
     "task",
     "conversation",
     "message",
@@ -1126,3 +1147,4 @@ function Hit({ text, query }: { text: string; query: string }) {
       ),
     );
 }
+import { botPath, useBots } from "../bots/queries";

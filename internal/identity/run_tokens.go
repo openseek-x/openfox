@@ -23,6 +23,7 @@ var runTokenSecretPattern = regexp.MustCompile(`^ofx_run_[A-Za-z0-9]{43}$`)
 
 // RunScope 表示本次认证来自某个正在执行的 Agent Run，用于组织隔离、服务端护栏与可信操作回执。
 type RunScope struct {
+	Bot            bool
 	RunID          string
 	OrganizationID string
 	SpaceID        string
