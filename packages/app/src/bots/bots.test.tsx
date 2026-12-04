@@ -10,10 +10,14 @@ describe("组织 Bots", () => {
     expect(sanitizeNavTarget("o1", "bots", "/o/o2/bots/b1")).toBeNull();
   });
   it("按名字筛选并保留相同名称的不同身份", () => {
-    const bot = { id: "bot-1", name: "组织助手" } as OrganizationBot,
+    const bot = {
+        id: "bot-1",
+        name: "组织助手",
+        status: "active",
+      } as OrganizationBot,
       select = vi.fn();
     render(<BotMentionMenu body="咨询 @组织" bots={[bot]} select={select} />);
-    fireEvent.click(screen.getByRole("button", { name: "组织助手 · 组织级" }));
+    fireEvent.click(screen.getByRole("button", { name: /组织助手.*组织级/ }));
     expect(select).toHaveBeenCalledWith(bot, "咨询 @组织助手 ");
     expect(
       buildMentions(

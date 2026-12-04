@@ -13,9 +13,10 @@ import (
 )
 
 var (
-	ErrInvalid   = errors.New("invalid bot input")
-	ErrForbidden = errors.New("bot access denied")
-	ErrDisabled  = errors.New("bots are disabled")
+	ErrInvalid      = errors.New("invalid bot input")
+	ErrForbidden    = errors.New("bot access denied")
+	ErrOwnerInvalid = errors.New("bot owner must be an active organization administrator")
+	ErrDisabled     = errors.New("bots are disabled")
 )
 
 type Bot struct {
@@ -112,6 +113,22 @@ func (catalog Catalog) List(ctx context.Context, tx pgx.Tx, botID, spaceID strin
 	return pgx.CollectRows(rows, pgx.RowToStructByName[Bot])
 }
 
+// RestrictedOwner 只为同组织启用的名单受限 Bot 提供联系人的显示名。
+func (catalog Catalog) RestrictedOwner(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	var name string
+	err := tx.QueryRow(ctx, `SELECT coalesce(nullif(btrim(u.full_name),''),u.email)
+ FROM openfox.bots b JOIN openfox.organizations o ON o.id=b.organization_id AND o.bots_enabled
+ JOIN openfox.organization_members owner ON owner.organization_id=b.organization_id AND owner.user_id=b.owner_id AND owner.status='ACTIVE'
+ JOIN openfox.users u ON u.id=owner.user_id
+ WHERE b.organization_id=$1 AND b.id=$2 AND b.deleted_at IS NULL AND b.status='active' AND b.ask_policy='members'
+ AND NOT EXISTS(SELECT 1 FROM openfox.bot_members m WHERE m.organization_id=b.organization_id AND m.bot_id=b.id AND m.member_id=$3)`,
+		catalog.OrganizationID, id, catalog.UserID).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
 func (catalog Catalog) lockBot(ctx context.Context, tx pgx.Tx, id string) error {
 	if !catalog.Admin {
 		return ErrForbidden
@@ -150,7 +167,7 @@ func (catalog Catalog) checkOwner(ctx context.Context, tx pgx.Tx, ownerID string
 	var allowed bool
 	err := tx.QueryRow(ctx, `SELECT role IN ('OWNER','ADMIN') FROM openfox.organization_members WHERE organization_id=$1 AND user_id=$2 AND status='ACTIVE' FOR SHARE`, catalog.OrganizationID, ownerID).Scan(&allowed)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !allowed) {
-		return ErrInvalid
+		return ErrOwnerInvalid
 	}
 	return err
 }

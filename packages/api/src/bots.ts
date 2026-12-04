@@ -35,6 +35,8 @@ export function createBotsApi(http: HttpClient) {
             query: { space_id: space, usable: usable ? "true" : undefined },
           })
         ).bots,
+      get: (org: string, id: string) =>
+        http.request<OrganizationBot>(path(org, id)),
       create: (org: string, input: BotCreate) =>
         http.request<{ id: string }>(base(org), {
           method: "POST",

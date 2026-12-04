@@ -1,18 +1,31 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { isApiError } from "@openfox/api";
+import { useRef, useState } from "react";
 import {
   Link,
   useNavigate,
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { Button, Dialog, Icon, TextInput, cn } from "@openfox/ui";
-import type { OrganizationBot } from "@openfox/api";
-import { useApi } from "../context";
-import { personName, useOrgPeople } from "../tasks/queries";
 import {
-  botError,
+  Avatar,
+  Badge,
+  Button,
+  Dialog,
+  Icon,
+  Popover,
+  Tabs,
+  TextInput,
+  cn,
+} from "@openfox/ui";
+import type { OrganizationBot } from "@openfox/api";
+import { useI18n, useT } from "@openfox/i18n";
+import { BotHome } from "./BotHome";
+import { useApi } from "../context";
+import { personName, useOrgPeople, type Person } from "../tasks/queries";
+import {
   botKey,
+  botError,
   botPath,
   useBotAction,
   useBotChats,
@@ -23,21 +36,29 @@ import {
 import { BotAvatar } from "./BotsPanel";
 import { BotForm, control } from "./BotForm";
 import { BotChatPage } from "./BotChatPage";
-import { BotPeople, BotGrants, BotRuns, runLabel } from "./BotManagement";
+import { BotPeople, BotGrants, BotRuns } from "./BotManagement";
 
+const headerClass =
+  "flex min-w-0 flex-wrap items-center gap-x-4 border-b border-line-subtle px-4";
 const tabsClass =
-  "flex max-w-full items-center gap-4 overflow-x-auto border-b border-line-subtle";
-const tabClass = (active: boolean) =>
-  cn(
-    "shrink-0 border-b-2 border-transparent py-2 text-body-sm text-fg-muted",
-    active && "border-fg-default font-semibold text-fg-default",
-  );
+  "order-last w-full min-w-0 overflow-x-auto border-0 sm:order-none sm:w-auto [&_button]:shrink-0 [&_button]:whitespace-nowrap [&_button]:sm:h-11";
+const columns =
+  "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.8fr)_minmax(0,.95fr)_minmax(0,.8fr)_minmax(0,.9fr)_minmax(0,.8fr)_minmax(0,1fr)_auto]";
 export function BotsPage() {
   const { orgId: org = "", botId, chatId } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const api = useApi();
+  const t = useT();
   const settings = useBotSettings(org),
     bots = useBots(org, undefined, false, !!settings.data?.enabled);
+  const listed = bots.data?.find((bot) => bot.id === botId);
+  const detail = useQuery({
+    queryKey: [...botKey(org), "detail", botId],
+    queryFn: () => api.bots.get(org, botId!),
+    enabled: !!settings.data?.enabled && bots.isSuccess && !!botId && !listed,
+    retry: false,
+  });
   if (settings.isError || bots.isError)
     return (
       <p role="alert" className="p-5">
@@ -52,17 +73,45 @@ export function BotsPage() {
         正在加载 Bots…
       </p>
     );
-  const selected = bots.data.find((bot) => bot.id === botId),
-    admin = settings.data.can_manage;
-  if (botId && !selected && chatId)
-    return <HistoricalBotChat org={org} id={botId} chatId={chatId} />;
-  if (botId && !selected)
+  const selected = listed ?? (detail.isSuccess ? detail.data : undefined);
+  const admin = settings.data.can_manage;
+  if (botId && !selected) {
+    if (detail.isPending)
+      return (
+        <p className="p-5" aria-busy="true">
+          {t("bots.loading")}
+        </p>
+      );
+    const error = detail.error;
+    const denied = isApiError(error) && [403, 404].includes(error.status);
+    const contact =
+      isApiError(error, "BOT_FORBIDDEN") &&
+      error.status === 403 &&
+      typeof error.details?.owner_name === "string"
+        ? error.details.owner_name.trim()
+        : "";
+    if (chatId && denied && !contact)
+      return (
+        <HistoricalBotChat
+          key={org + botId + chatId}
+          org={org}
+          id={botId}
+          chatId={chatId}
+        />
+      );
     return (
-      <div className="p-6">
-        <p>你没有使用此 Bot 的权限，请联系负责人。</p>
-        <Link to={botPath(org)}>返回全部 Bots</Link>
+      <div className="space-y-2 p-6">
+        <p role="alert">
+          {contact
+            ? t("bots.restrictedOwner", { name: contact })
+            : denied
+              ? t("bots.restricted")
+              : botError(error)}
+        </p>
+        <Link to={botPath(org)}>{t("bots.returnList")}</Link>
       </div>
     );
+  }
   return (
     <>
       {selected ? (
@@ -142,46 +191,42 @@ function BotList({
     [open, setOpen] = useState(false),
     [search, setSearch] = useState("");
   const people = useOrgPeople(org);
+  const t = useT();
+  const filterButton = useRef<HTMLButtonElement>(null);
   const filtered = bots.filter(
     (bot) =>
       (status === "all" || bot.status === status) &&
       (!scope || bot.ask_policy === scope) &&
       (!granted || bot.grant_count > 0 === (granted === "yes")) &&
-      (bot.name + " " + bot.description)
+      [bot.name, bot.description, bot.instructions]
+        .join(" ")
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
   return (
     <div className="text-body-sm">
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-line-subtle px-4 py-2">
-        <h1 className="text-lg font-bold">Bots</h1>
-        <div className="flex flex-1 gap-4">
-          {[
-            ["all", "全部"],
-            ["active", "启用中"],
-            ...(admin ? [["disabled", "已停用"]] : []),
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              className={tabClass(status === key)}
-              onClick={() => setStatus(key!)}
-            >
-              {label}{" "}
-              <small>
-                {
-                  bots.filter((bot) => key === "all" || bot.status === key)
-                    .length
-                }
-              </small>
-            </button>
-          ))}
-        </div>
+      <header className={headerClass}>
+        <h1 className="min-w-0 py-2 text-body font-semibold">Bots</h1>
+        <Tabs
+          tabs={(
+            ["all", "active", ...(admin ? ["disabled" as const] : [])] as const
+          ).map((id) => ({
+            id,
+            label: t(`bots.${id}`),
+            count: bots.filter((bot) => id === "all" || bot.status === id)
+              .length,
+          }))}
+          className={tabsClass}
+          value={status}
+          label="Bots"
+          onChange={setStatus}
+        />
         {admin && (
           <Link
-            className="rounded-lg bg-fg-default px-3 py-1.5 text-fg-inverse"
+            className="ml-auto inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-fg-inverse"
             to="?create=1"
           >
-            ＋ 新建 Bot
+            <Icon name="plus" size={14} /> {t("bots.newBot")}
           </Link>
         )}
       </header>
@@ -189,6 +234,7 @@ function BotList({
         <Button
           variant="outline"
           size="28"
+          ref={filterButton}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -207,6 +253,16 @@ function BotList({
         )}
         <div className="ml-auto max-w-full">
           <TextInput
+            trailing={
+              search && (
+                <button
+                  aria-label={t("bots.clearSearch")}
+                  onClick={() => setSearch("")}
+                >
+                  <Icon name="x" size={14} />
+                </button>
+              )
+            }
             placeholder="搜索 Bot 名称或使命…"
             aria-label="搜索 Bots"
             value={search}
@@ -214,10 +270,16 @@ function BotList({
           />
         </div>
         {open && (
-          <div className="absolute left-4 top-full z-10 grid w-56 gap-3 rounded-lg border border-line-default bg-surface-card p-3 shadow-card">
+          <Popover
+            open
+            onOpenChange={setOpen}
+            anchorRef={filterButton}
+            className="grid w-56 gap-3 p-3"
+          >
             <label>
               可使用范围
               <select
+                aria-label={t("bots.scope")}
                 className={control}
                 value={scope}
                 onChange={(event) => setScope(event.target.value)}
@@ -230,6 +292,7 @@ function BotList({
             <label>
               空间授权
               <select
+                aria-label={t("bots.grants")}
                 className={control}
                 value={granted}
                 onChange={(event) => setGranted(event.target.value)}
@@ -240,19 +303,24 @@ function BotList({
               </select>
             </label>
             <Button onClick={() => setOpen(false)}>完成</Button>
-          </div>
+          </Popover>
         )}
       </div>
-      <div className="hidden grid-cols-[1.2fr_1.4fr_1fr_.9fr_.7fr_.7fr_.9fr_.7fr] gap-3 bg-surface-muted px-4 py-2 text-caption text-fg-muted md:grid">
+      <div
+        className={cn(
+          "hidden items-center gap-3 border-y border-line-subtle bg-surface-muted px-4 py-2 text-caption text-fg-muted lg:grid",
+          columns,
+        )}
+      >
         {[
           "Bot",
-          "使命",
-          "负责人",
-          "可使用范围",
-          "已授权空间",
-          "状态",
-          "最近运行",
-          "操作",
+          t("bots.mission"),
+          t("bots.owner"),
+          t("bots.scope"),
+          t("bots.spaces"),
+          t("bots.state"),
+          t("bots.lastRun"),
+          t("bots.actions"),
         ].map((label) => (
           <span key={label}>{label}</span>
         ))}
@@ -262,13 +330,7 @@ function BotList({
           key={bot.id}
           bot={bot}
           org={org}
-          owner={
-            people.data?.find((person) => person.id === bot.owner_id)
-              ? personName(
-                  people.data.find((person) => person.id === bot.owner_id)!,
-                )
-              : "—"
-          }
+          owner={people.data?.find((person) => person.id === bot.owner_id)}
           admin={admin}
         />
       ))}
@@ -288,12 +350,20 @@ function BotRow({
 }: {
   org: string;
   bot: OrganizationBot;
-  owner: string;
+  owner?: Person;
   admin: boolean;
 }) {
   const chat = useOpenChat(org, bot.id);
+  const { t, formatRelative } = useI18n();
+  const active = bot.status === "active";
   return (
-    <div className="grid grid-cols-2 items-center gap-2 border-b border-line-subtle px-4 py-3 md:grid-cols-[1.2fr_1.4fr_1fr_.9fr_.7fr_.7fr_.9fr_.7fr] md:gap-3">
+    <article
+      className={cn(
+        "m-3 grid min-w-0 gap-2 rounded-lg border border-line-subtle p-3 lg:m-0 lg:items-center lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3",
+        columns,
+        !active && "text-fg-muted",
+      )}
+    >
       <Link
         className="flex min-w-0 items-center gap-2 font-semibold"
         to={botPath(org, bot.id)}
@@ -301,29 +371,65 @@ function BotRow({
         <BotAvatar bot={bot} />
         <span className="truncate">{bot.name}</span>
       </Link>
-      <span className="truncate text-fg-muted">
+      <span
+        className="truncate text-fg-muted"
+        title={bot.description || bot.instructions}
+      >
         {bot.description || bot.instructions || "—"}
       </span>
-      <span className="truncate">{owner}</span>
-      <span>{bot.ask_policy === "all" ? "全组织" : "指定成员"}</span>
-      <span>{bot.grant_count} 个空间</span>
-      <span className="text-fg-muted">
-        {bot.status === "active" ? "启用中" : "已停用"}
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="shrink-0 text-fg-muted lg:hidden">
+          {t("bots.owner")}
+        </span>
+        {owner && (
+          <Avatar name={personName(owner)} src={owner.avatar_url} size={20} />
+        )}
+        <span className="truncate">{owner ? personName(owner) : "—"}</span>
+      </span>
+      <span>
+        <Badge>
+          {t(bot.ask_policy === "all" ? "bots.everyone" : "bots.members")}
+        </Badge>
+      </span>
+      <span>
+        <span className="text-fg-muted lg:hidden">{t("bots.spaces")} · </span>
+        {t("bots.spaceCount", { n: bot.grant_count })}
+      </span>
+      <span>
+        <Badge variant="status" tone={active ? "success" : "muted"} small dot>
+          {t(active ? "bots.active" : "bots.disabled")}
+        </Badge>
       </span>
       <span className="truncate text-fg-muted">
-        {bot.last_run_at ? new Date(bot.last_run_at).toLocaleString() : "—"}
+        <span className="lg:hidden">{t("bots.lastRun")} · </span>
+        {bot.last_run_at ? (
+          <time
+            dateTime={bot.last_run_at}
+            title={new Date(bot.last_run_at).toLocaleString()}
+          >
+            {formatRelative(bot.last_run_at)}
+          </time>
+        ) : (
+          "—"
+        )}
       </span>
-      <div className="flex gap-2">
-        <button
-          disabled={bot.status === "disabled" || chat.isPending}
+      <div className="flex items-center gap-2">
+        <Button
+          size="28"
+          variant="outline"
+          disabled={!active || chat.isPending}
           onClick={() => chat.mutate(true)}
         >
-          私聊
-        </button>
-        {admin && <Link to={botPath(org, bot.id) + "?tab=grants"}>授权</Link>}
+          {t("bots.dm")}
+        </Button>
+        {admin && (
+          <Link to={botPath(org, bot.id) + "?tab=grants"}>
+            {t("bots.grant")}
+          </Link>
+        )}
       </div>
       {chat.isError && <p role="alert">{botError(chat.error)}</p>}
-    </div>
+    </article>
   );
 }
 function BotDetail({
@@ -338,30 +444,23 @@ function BotDetail({
   const [params, setParams] = useSearchParams(),
     navigate = useNavigate(),
     api = useApi();
-  const [dismissed, setDismissed] = useState(false),
-    [deleting, setDeleting] = useState(false),
+  const t = useT();
+  const [deleting, setDeleting] = useState(false),
     [confirmation, setConfirmation] = useState("");
+  const [dismissed, setDismissed] = useState(false);
   const tabs = [
-    ["home", "主页"],
+    { id: "home", label: t("bots.home") },
     ...(admin
       ? [
-          ["grants", "空间授权 (" + bot.grant_count + ")"],
-          ["members", "可使用成员"],
+          { id: "grants", label: t("bots.grants"), count: bot.grant_count },
+          { id: "members", label: t("bots.people") },
         ]
       : []),
-    ["runs", "运行记录"],
-    ...(admin ? [["settings", "设置"]] : []),
+    { id: "runs", label: t("bots.runs") },
+    ...(admin ? [{ id: "settings", label: t("bots.settings") }] : []),
   ];
-  const tab = tabs.find(([key]) => key === params.get("tab"))?.[0] ?? "home";
-  const chats = useBotChats(org, bot.id, tab === "home"),
-    chat = useOpenChat(org, bot.id);
-  const runs = useQuery({
-    queryKey: [...botKey(org), bot.id, "runs", {}],
-    queryFn: () => api.bots.runs(org, bot.id),
-    enabled: tab === "home",
-    refetchInterval: 10000,
-  });
-  const active = runs.data?.filter((run) => !run.finished_at) ?? [];
+  const tab = tabs.find((item) => item.id === params.get("tab"))?.id ?? "home";
+  const chat = useOpenChat(org, bot.id);
   const toggle = useBotAction(org, () =>
     api.bots.update(org, bot.id, {
       status: bot.status === "active" ? "disabled" : "active",
@@ -373,114 +472,45 @@ function BotDetail({
     () => navigate(botPath(org)),
   );
   return (
-    <div className="p-4 text-body-sm sm:p-6">
-      <header className="flex flex-wrap items-center gap-3">
-        <BotAvatar bot={bot} size={42} />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-bold">{bot.name}</h1>
-          <span className="text-fg-muted">
-            {bot.status === "active" ? "启用中" : "已停用"} ·
-            私聊，或在对话中输入 @{bot.name}
-          </span>
+    <div className="min-w-0 text-body-sm">
+      <header className={headerClass}>
+        <div className="flex min-w-0 max-w-full flex-1 items-center gap-2 py-2 sm:max-w-48 sm:flex-initial">
+          <BotAvatar bot={bot} />
+          {bot.status === "disabled" && (
+            <Badge tone="muted">{t("bots.disabled")}</Badge>
+          )}
+          <h1 className="truncate text-body font-semibold" title={bot.name}>
+            {bot.name}
+          </h1>
         </div>
+        <Tabs
+          label="Bot"
+          tabs={tabs}
+          value={tab}
+          className={tabsClass}
+          onChange={(tab) => setParams({ tab })}
+        />
         <Button
+          size="28"
+          className="ml-auto"
+          leading={<Icon name="message" size={14} />}
+          aria-label={t("bots.openMain")}
           disabled={bot.status !== "active" || chat.isPending}
           onClick={() => chat.mutate(true)}
         >
-          打开主对话
+          {t("bots.startChat")}
         </Button>
       </header>
-      <nav aria-label="Bot 详情" className={tabsClass}>
-        {tabs.map(([key, label]) => (
-          <button
-            key={key}
-            className={tabClass(tab === key)}
-            onClick={() => setParams({ tab: key! })}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      <div className="mt-5 space-y-4 [&_h2]:mb-2 [&_h2]:font-semibold">
+      <div className={tab === "home" ? "" : "p-4"}>
         {tab === "home" && (
-          <>
-            <section className="rounded-xl border border-line-subtle p-4">
-              <h2>需要你</h2>
-              {admin && bot.grant_count === 0 && !dismissed ? (
-                <>
-                  <p className="mb-3 text-fg-secondary">
-                    这个 Bot 还不能访问任何空间数据。
-                  </p>
-                  <Button
-                    size="28"
-                    onClick={() => setParams({ tab: "grants" })}
-                  >
-                    前往空间授权
-                  </Button>{" "}
-                  <Button
-                    size="28"
-                    variant="ghost"
-                    onClick={() => setDismissed(true)}
-                  >
-                    忽略
-                  </Button>
-                </>
-              ) : (
-                <p className="text-fg-muted">暂时没有需要你处理的事项</p>
-              )}
-            </section>
-            <section className="rounded-xl border border-line-subtle p-4">
-              <h2>进行中</h2>
-              {runs.isError ? (
-                <p role="alert">{botError(runs.error)}</p>
-              ) : active.length ? (
-                active.map((run) => (
-                  <div key={run.id}>
-                    {run.entry === "dm" ? "私聊" : "对话提及"} · {runLabel(run)}
-                  </div>
-                ))
-              ) : (
-                <p className="text-fg-muted">暂无进行中的运行</p>
-              )}
-            </section>
-            <section className="rounded-xl border border-line-subtle p-4">
-              <div className="flex justify-between">
-                <h2>最近对话</h2>
-                <button
-                  disabled={bot.status === "disabled" || chat.isPending}
-                  onClick={() => chat.mutate(false)}
-                >
-                  ＋ 新建对话
-                </button>
-              </div>
-              {chats.data
-                ?.slice()
-                .sort((left, right) =>
-                  right.updated_at.localeCompare(left.updated_at),
-                )
-                .slice(0, 3)
-                .map((item) => (
-                  <Link
-                    className="block border-b border-line-subtle py-2"
-                    key={item.id}
-                    to={botPath(org, bot.id, item.id)}
-                  >
-                    {item.title || "新对话"}
-                  </Link>
-                ))}
-              {chats.data?.length === 0 && (
-                <p className="text-fg-muted">暂无对话</p>
-              )}
-            </section>
-            <section className="rounded-xl bg-surface-muted p-4">
-              <h2>基本配置与权限范围</h2>
-              <p>{bot.description || "暂无简介"}</p>
-              <p>
-                {bot.ask_policy === "all" ? "全组织可使用" : "指定成员可使用"} ·
-                已授权 {bot.grant_count} 个空间
-              </p>
-            </section>
-          </>
+          <BotHome
+            dismissed={dismissed}
+            dismiss={() => setDismissed(true)}
+            org={org}
+            bot={bot}
+            admin={admin}
+            navigateTab={(tab) => setParams({ tab })}
+          />
         )}
         {tab === "grants" && admin && <BotGrants org={org} id={bot.id} />}{" "}
         {tab === "members" && admin && <BotPeople org={org} id={bot.id} />}{" "}

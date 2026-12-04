@@ -72,12 +72,13 @@ function Node({
           {bot.running && (
             <span
               aria-label="运行中"
-              className="size-2 shrink-0 rounded-full bg-blue-500"
+              className="size-2 shrink-0 rounded-full bg-info"
             />
           )}
         </Link>
         {bot.status === "active" && (
           <IconButton
+            className="[@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
             size="28"
             label={"新建对话 · " + bot.name}
             disabled={create.isPending}
@@ -146,6 +147,9 @@ export function BotsPanel({ org }: { org: string }) {
       >
         <Icon name="layout-grid" size={17} />
         全部 Bots
+        <span className="ml-auto text-caption tabular-nums text-fg-muted">
+          {bots.data?.length}
+        </span>
       </Link>
       {(["active", "disabled"] as const).map((status) => {
         const items = bots.data?.filter((bot) => bot.status === status) ?? [];

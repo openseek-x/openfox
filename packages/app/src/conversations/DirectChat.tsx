@@ -348,7 +348,11 @@ export function DirectChatView({
       setError(
         isApiError(e) && e.code === "DIRECT_CHAT_SELF"
           ? t("chat.human.self")
-          : t("chat.human.sendFailed"),
+          : isApiError(e, "BOT_FORBIDDEN")
+            ? t("bots.restricted")
+            : isApiError(e, "BOT_SPACE_NOT_GRANTED")
+              ? t("bots.unavailable")
+              : t("chat.human.sendFailed"),
       );
     } finally {
       gate.current = false;

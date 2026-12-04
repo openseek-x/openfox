@@ -91,6 +91,7 @@ export interface paths {
         };
         get: operations["listOrganizationBots"];
         put?: never;
+        /** @description 负责人须为有效的组织管理员。400 BOT_OWNER_INVALID 表示需重新选择负责人再提交。 */
         post: operations["createOrganizationBot"];
         delete?: never;
         options?: never;
@@ -121,12 +122,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description 同组织启用的指定成员 Bot 拒绝名单外成员时返回 403 BOT_FORBIDDEN，error.details.owner_name 提供负责人显示名。其他拒绝省略该字段。 */
         get: operations["getOrganizationBot"];
         put?: never;
         post?: never;
         delete: operations["deleteOrganizationBot"];
         options?: never;
         head?: never;
+        /** @description 负责人须为有效的组织管理员。400 BOT_OWNER_INVALID 表示需重新选择负责人再提交。 */
         patch: operations["updateOrganizationBot"];
         trace?: never;
     };

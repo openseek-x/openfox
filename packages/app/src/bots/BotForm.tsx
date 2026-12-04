@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Button, Dialog, Field, TextInput } from "@openfox/ui";
+import { Button, Dialog, Field, Select, TextInput } from "@openfox/ui";
 import {
   isApiError,
   type OrganizationBot,
   type BotMembers,
 } from "@openfox/api";
+import { useT } from "@openfox/i18n";
+import { isOrgAdmin } from "../spaces/queries";
 import { useDevices } from "../computers/queries";
 import { useMemberDetails } from "../organization/MembersSettingsPage";
 import { useApi } from "../context";
@@ -76,6 +78,7 @@ export function BotForm({
   close: () => void;
   saved: (id: string) => void;
 }) {
+  const t = useT();
   const api = useApi(),
     devices = useDevices(org),
     people = useMemberDetails(org);
@@ -92,6 +95,15 @@ export function BotForm({
     member_ids: [],
   });
   const [serverConflict, setServerConflict] = useState("");
+  const [rejectedOwner, setRejectedOwner] = useState<string>();
+  const administrators = (people.data ?? []).filter((person) =>
+    isOrgAdmin(person.role),
+  );
+  const invalidOwner =
+    owner === rejectedOwner ||
+    (!!owner &&
+      !!people.data &&
+      !administrators.some((person) => person.user_id === owner));
   const save = useBotAction(
     org,
     async () => {
@@ -124,6 +136,10 @@ export function BotForm({
       } catch (error) {
         if (isApiError(error) && error.code === "BOT_NAME_CONFLICT")
           setServerConflict(name.trim().toLowerCase());
+        if (isApiError(error, "BOT_OWNER_INVALID")) {
+          setRejectedOwner(owner);
+          void people.refetch();
+        }
         throw error;
       }
     },
@@ -148,7 +164,7 @@ export function BotForm({
             取消
           </Button>
           <Button
-            disabled={!normal || duplicate || save.isPending}
+            disabled={!normal || duplicate || invalidOwner || save.isPending}
             onClick={() => save.mutate(undefined)}
           >
             {bot ? "保存" : "创建"}
@@ -217,19 +233,40 @@ export function BotForm({
               onChange={(e) => setRuntime(e.target.value)}
             />
           </Field>
-          <Field label="负责人">
-            <select
-              className={control}
+          <Field
+            label={t("bots.owner")}
+            error={invalidOwner ? t("bots.invalidOwner") : undefined}
+          >
+            <Select
+              role="combobox"
               value={owner}
-              onChange={(e) => setOwner(e.target.value)}
-            >
-              <option value="">当前管理员</option>
-              {people.data?.map((person) => (
-                <option key={person.user_id} value={person.user_id}>
-                  {person.full_name || person.email}
-                </option>
-              ))}
-            </select>
+              placeholder={t("bots.chooseOwner")}
+              disabled={save.isPending}
+              onChange={setOwner}
+              options={[
+                ...(!bot
+                  ? [
+                      {
+                        value: "",
+                        label: t("bots.currentAdmin"),
+                        disabled: rejectedOwner === "",
+                      },
+                    ]
+                  : []),
+                ...administrators.map((person) => ({
+                  value: person.user_id,
+                  label: (
+                    <span
+                      className="block min-w-0 truncate"
+                      title={person.full_name || person.email}
+                    >
+                      {person.full_name || person.email}
+                    </span>
+                  ),
+                  disabled: person.user_id === rejectedOwner,
+                })),
+              ]}
+            />
           </Field>
         </div>
         <Field label="头像地址">
@@ -248,11 +285,13 @@ export function BotForm({
             </p>
           </>
         )}
-        {save.isError && !duplicate && (
-          <p role="alert" className="text-danger">
-            {botError(save.error)}
-          </p>
-        )}
+        {save.isError &&
+          !duplicate &&
+          !isApiError(save.error, "BOT_OWNER_INVALID") && (
+            <p role="alert" className="text-danger">
+              {botError(save.error)}
+            </p>
+          )}
       </div>
     </Dialog>
   );

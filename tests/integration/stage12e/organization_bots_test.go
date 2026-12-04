@@ -216,7 +216,23 @@ func TestOrganizationBotCatalog(t *testing.T) {
 		t.Fatalf("created bot: %+v", item)
 	}
 	admin.must(204, "PUT", path+"/members", bots.MemberSelection{AskPolicy: "members", MemberIDs: []string{qcOwnerID}}, nil)
-	member.expectError(403, "BOT_FORBIDDEN", "GET", path, nil)
+	ownerDenied := member.expectError(403, "BOT_FORBIDDEN", "GET", path, nil)
+	var deniedPayload struct {
+		Error struct {
+			Details map[string]any `json:"details"`
+		} `json:"error"`
+	}
+	ownerDenied.decode(t, &deniedPayload)
+	if len(deniedPayload.Error.Details) != 1 || deniedPayload.Error.Details["owner_name"] != qcEmail(qcAdminID) {
+		t.Fatalf("restricted bot contact: %v", deniedPayload.Error.Details)
+	}
+	absent := member.expectError(403, "BOT_FORBIDDEN", "GET", "bots/"+qcNewID(t), nil)
+	deniedPayload.Error.Details = nil
+	absent.decode(t, &deniedPayload)
+	if len(deniedPayload.Error.Details) > 0 {
+		t.Fatal("unexpected owner for unknown bot")
+	}
+	admin.expectError(400, "BOT_OWNER_INVALID", "PATCH", path, map[string]string{"owner_id": qcMemberID})
 	var page struct {
 		Bots []bots.Bot `json:"bots"`
 	}

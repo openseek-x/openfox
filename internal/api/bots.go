@@ -81,9 +81,18 @@ func (h *Handler) registerBotRoutes(mux *http.ServeMux) {
 	}
 }
 
+type botOwnerContact struct{ name string }
+
+func (e *botOwnerContact) Error() string { return bots.ErrForbidden.Error() }
+
 func writeBotError(w http.ResponseWriter, r *http.Request, err error) {
 	var pgErr *pgconn.PgError
+	var contact *botOwnerContact
 	switch {
+	case errors.As(err, &contact):
+		writeErrorDetails(w, r, 403, "BOT_FORBIDDEN", "you cannot use this bot; contact its owner", map[string]any{"owner_name": contact.name})
+	case errors.Is(err, bots.ErrOwnerInvalid):
+		writeError(w, r, 400, "BOT_OWNER_INVALID", "select an active organization administrator as the bot owner")
 	case errors.Is(err, bots.ErrInvalid):
 		writeError(w, r, 400, "INVALID_REQUEST", "invalid bot configuration")
 	case errors.Is(err, bots.ErrForbidden):
@@ -132,6 +141,13 @@ func (req botRequest) get() (any, error) {
 		return nil, err
 	}
 	if len(list) == 0 {
+		owner, err := req.catalog.RestrictedOwner(req.request.Context(), req.tx, req.id())
+		if err != nil {
+			return nil, err
+		}
+		if owner != "" {
+			return nil, &botOwnerContact{name: owner}
+		}
 		return nil, bots.ErrForbidden
 	}
 	return list[0], nil
