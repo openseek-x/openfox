@@ -13,29 +13,31 @@ import (
 )
 
 var explicitBotCreate = regexp.MustCompile(`^(?:请(?:你|帮我)?|帮我)?在[^，。！？；：\s「」“”]{1,80}?(?:中)?(?:实际)?(?:创建|新建|建立|新增)(?:一个|一条)?(?:任务|工单)[，,]\s*(?:任务)?标题(?:是|为|[:：])\s*(.+)$`)
-var explicitBotComment = regexp.MustCompile(`^(?:请(?:你|帮我)?|帮我)?在[^，。！？；：\s「」“”]{1,80}的任务\s+[a-zA-Z0-9_-]+-\d+\s*(?:发表|添加|发布|追加)(?:一条)?评论[，,]\s*评论内容(?:是|为)?\s*[:：]?\s*(.+)$`)
-var botFieldValue = regexp.MustCompile(`^(?:「([^」]+)」|“([^”]+)”|《([^》]+)》|"([^"]+)"|([^，,。！？；;\n]+))([。！？；;\n].*)?$`)
+var explicitBotComment = regexp.MustCompile(`^(?:请(?:你|帮我)?|帮我)?在[^，。！？；：\s「」“”]{1,80}的任务\s+[a-zA-Z0-9_-]+-\d+\s*(?:中)?(?:实际)?(?:发表|添加|发布|追加)(?:一条)?评论[，,]\s*(?:评论内容(?:是|为)?|内容(?:是|为|[:：]))\s*[:：]?\s*(.*)$`)
+var botFieldValue = regexp.MustCompile(`^(?:「([^」]*)」|“([^”]*)”|《([^》]*)》|"([^"]*)"|([^，,。！？；;\n]+))([。！？；;\n].*)?$`)
 var botResultRequest = regexp.MustCompile(`^(?:创建后|完成后|提交后|然后|最后)?(?:请|告诉我|回复|返回|提交|实际提交|提供|给我)`)
 var conditionalBotRequest = regexp.MustCompile(`(?i)不要|取消|不必|不准|禁止|别(?:发|建|创|删|提交)|如果|假设|示例|演示|模拟|如何|怎么|是否|[?？]|\b(if|example|simulate|don't|not|never|how)\b`)
 
-func explicitBotValue(kind, prompt string) string {
+func explicitBotValue(kind, prompt string) (string, bool) {
 	pattern := explicitBotCreate
 	if kind == bots.PostComment {
 		pattern = explicitBotComment
 	}
 	match := pattern.FindStringSubmatch(strings.TrimSpace(prompt))
 	if match == nil {
-		return ""
+		return "", false
 	}
 	value := botFieldValue.FindStringSubmatch(match[1])
 	if value == nil {
-		return ""
+		field := strings.TrimSpace(match[1])
+		missing := field == "" || strings.TrimLeft(field, "。！？；;") != field
+		return "", kind == bots.PostComment && missing
 	}
 	tail := strings.TrimSpace(strings.TrimLeft(value[6], "。！？；;\n"))
 	if tail != "" && !botResultRequest.MatchString(tail) {
-		return ""
+		return "", false
 	}
-	return strings.TrimSpace(strings.Join(value[1:6], ""))
+	return strings.TrimSpace(strings.Join(value[1:6], "")), true
 }
 
 func botTaskPrompt(run RunContext) string {
@@ -62,9 +64,12 @@ func (client *Client) submitBotTask(ctx context.Context, run RunContext, token, 
 	if conditionalBotRequest.MatchString(run.Prompt) {
 		return "未提交。请提供明确的任务操作指令。", nil
 	}
-	if value := explicitBotValue(target.Kind, run.Prompt); value != "" {
+	if value, matched := explicitBotValue(target.Kind, run.Prompt); matched {
 		args.Value = value
-	} else if json.Unmarshal([]byte(valueJSON), &args) != nil || strings.TrimSpace(args.Value) == "" || !strings.Contains(run.Prompt, args.Value) {
+	} else if json.Unmarshal([]byte(valueJSON), &args) != nil || !strings.Contains(run.Prompt, args.Value) {
+		args.Value = ""
+	}
+	if strings.TrimSpace(args.Value) == "" {
 		return "未提交。请明确要创建的任务标题或要发表的评论正文。", nil
 	}
 	path := "/v1/organizations/" + run.OrganizationID + "/spaces/" + target.SpaceID + "/tasks"
