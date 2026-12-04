@@ -387,6 +387,7 @@ func (h *Handler) createTask(w http.ResponseWriter, r *http.Request) {
 		if claim.Replay {
 			replayed = true
 			task, err = service.GetTask(ctx, tx, call.organizationID, spaceID, claim.ResourceID, call.selected.Actor)
+			setBotWriteObject(ctx, task.ID)
 			return err
 		}
 		var sourceID string
@@ -426,6 +427,7 @@ func (h *Handler) createTask(w http.ResponseWriter, r *http.Request) {
 			Action: "create_task", ResourceType: "task", SpaceID: task.SpaceID, ResourceID: task.ID, Identifier: task.DisplayID, Name: task.Title,
 			Meta: map[string]string{"status": task.StatusName, "priority": task.Priority},
 		})
+		setBotWriteObject(ctx, task.ID)
 		return idempotency.Complete(ctx, tx, claim, task.ID)
 	})
 	if err != nil {

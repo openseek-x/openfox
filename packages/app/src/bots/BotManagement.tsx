@@ -243,7 +243,17 @@ export function BotRuns({ org, id }: Props) {
                   : item.action === "write"
                     ? "写入"
                     : "读取"}{" "}
-                · {item.object_kind}
+                ·{" "}
+                {(
+                  {
+                    "task.create": "创建任务",
+                    "task.comment": "发表评论",
+                    "task.delete": "删除任务",
+                  } as Record<string, string>
+                )[item.object_kind] ?? item.object_kind}
+                {item.object_id && (
+                  <code className="ml-1 break-all">{item.object_id}</code>
+                )}
               </p>
             ))}
             {!selectedRun.access.length && <p>没有空间访问记录</p>}

@@ -598,6 +598,7 @@ func (h *Handler) postTaskComment(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		setBotWriteObject(ctx, result.ID)
 		return recordConversationAudit(ctx, tx, requestID, selection.OrganizationID, actor,
 			"task.comment_created", "task_comment", result.ID, result.SpaceID, nil)
 	})

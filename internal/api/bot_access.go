@@ -21,6 +21,14 @@ const botAccessDenied = bots.AccessDenied
 
 type botPrincipalKey struct{}
 
+type botWriteObjectKey struct{}
+
+func setBotWriteObject(ctx context.Context, id string) {
+	if object, ok := ctx.Value(botWriteObjectKey{}).(*string); ok {
+		*object = id
+	}
+}
+
 func botWriteFields(r *http.Request, pattern string) bool {
 	if r.Method == "GET" {
 		return true
@@ -93,14 +101,21 @@ func checkBotSpace(ctx context.Context, tx pgx.Tx, runID, spaceID string, write 
 	return err
 }
 
-func (h *Handler) logBotRouteDenial(r *http.Request, principal identity.Principal) error {
+func (h *Handler) logBotRouteDenial(r *http.Request, principal identity.Principal, pattern string) error {
 	scope := principal.RunScope
 	selected, err := h.selectCollaboration(r.Context(), collaborationAuth{Auth: authContext{principal: principal}}, scope.OrganizationID)
 	if err != nil {
 		return err
 	}
 	return h.pool.RunForOrganization(r.Context(), scope.OrganizationID, tenancy.SourceUserRequest, staticCollaborationSelector(selected.Selection), func(ctx context.Context, tx pgx.Tx) error {
-		return bots.RecordAccess(ctx, tx, scope.RunID, "", "denied", "endpoint", "")
+		kind, spaceID, objectID := "endpoint", "", ""
+		if pattern == "DELETE "+taskBase+"/{taskID}" {
+			parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+			if len(parts) == 7 && strings.EqualFold(parts[2], scope.OrganizationID) {
+				kind, spaceID, objectID = bots.DeleteTask, parts[4], parts[6]
+			}
+		}
+		return bots.RecordAccess(ctx, tx, scope.RunID, spaceID, "denied", kind, objectID)
 	})
 }
 
@@ -114,6 +129,12 @@ func (h *Handler) botDataTransaction(r *http.Request, selection tenancy.Organiza
 		action = "write"
 	}
 	kind := r.Pattern
+	switch kind {
+	case "POST " + taskBase:
+		kind = bots.CreateTask
+	case "POST " + taskBase + "/{taskID}/comments":
+		kind = bots.PostComment
+	}
 	objectID := r.PathValue("taskID")
 	if objectID == "" {
 		objectID = r.PathValue("iterationID")
@@ -128,11 +149,11 @@ func (h *Handler) botDataTransaction(r *http.Request, selection tenancy.Organiza
 			if err := inner.QueryRow(ctx, `SELECT bot_id::text FROM openfox.runs WHERE organization_id=$1 AND id=$2 AND actor_id=$3`, selection.OrganizationID, p.RunScope.RunID, p.UserID).Scan(&botID); err != nil {
 				return err
 			}
-			return fn(collaboration.WithBotAuthor(ctx, botID), inner)
+			return fn(collaboration.WithBotAuthor(context.WithValue(ctx, botWriteObjectKey{}, &objectID), botID), inner)
 		})
 		if err != nil {
 			status, _, _, _ := collaborationErrorParts(err)
-			if status >= 500 && !errors.Is(err, pgx.ErrNoRows) && !strings.HasSuffix(kind, "/comments") {
+			if status >= 500 && !errors.Is(err, pgx.ErrNoRows) && !strings.HasSuffix(r.Pattern, "/comments") {
 				return err
 			}
 			rejected = true

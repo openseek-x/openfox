@@ -139,6 +139,12 @@ func TestOrganizationBotCatalog(t *testing.T) {
 	if named.Kind != "BOT" || named.Bot != created.ID || named.Member != qcMemberID {
 		t.Fatalf("comment attribution: %+v", named)
 	}
+	if got := env.anonymous("DELETE", tasks+"/"+taskData.ID, permit.Token, nil); got.Status != 403 {
+		t.Fatalf("bot task delete: %d", got.Status)
+	}
+	if count := env.count(`SELECT count(*) FROM openfox.bot_access_events WHERE run_id=$1 AND space_id=$2 AND object_id=$3 AND object_kind='task.delete' AND action='denied'`, runID, space, taskData.ID); count != 1 {
+		t.Fatal("missing task deletion denial")
+	}
 	admin.must(204, "DELETE", path+"/space-grants/"+space, nil, nil)
 	checkRead(403)
 	if got := post(); got.Status != 403 {

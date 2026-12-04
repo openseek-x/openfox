@@ -22172,6 +22172,14 @@ export interface components {
             device_id?: string;
         };
         DeviceRunContext: {
+            bot_task_operation?: {
+                /** @enum {string} */
+                kind: "task.create" | "task.comment";
+                /** Format: uuid */
+                space_id: string;
+                /** Format: uuid */
+                task_id?: string;
+            };
             /** @description 本轮真实用户输入的 client_message_id，仅用于本机浏览器在运行结束时撤销对应待发送消息授权；不是操作授权凭据。 */
             browser_client_message_ids?: string[];
             /** @description 普通消息包含文件批注；追加文件读取和修改工具，保留当前对话配置。 */

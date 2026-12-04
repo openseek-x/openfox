@@ -10,6 +10,7 @@ package dispatch
 
 import (
 	"errors"
+	"openfox/internal/bots"
 	"openfox/internal/reposource"
 	"time"
 
@@ -157,6 +158,7 @@ type Lease struct {
 
 // RunContext 是设备准备执行所需的最小上下文快照。
 type RunContext struct {
+	BotTaskOperation        *bots.TaskOperation     `json:"bot_task_operation,omitempty"`
 	BotID                   string                  `json:"bot_id,omitempty"`
 	BrowserClientMessageIDs []string                `json:"browser_client_message_ids,omitempty"`
 	FileComments            bool                    `json:"file_comments,omitempty"`

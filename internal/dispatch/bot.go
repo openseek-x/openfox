@@ -63,6 +63,15 @@ func botDeviceContext(ctx context.Context, tx pgx.Tx, run dispatchRun) (RunConte
 		return RunContext{}, err
 	}
 	slices.Reverse(result.History)
+	if kind := botRequestedWrite(result.Prompt); kind != "" {
+		if len(parts) != 1 {
+			result.Prompt = "请用户分别发送需要执行的任务操作，并明确每次操作的空间和目标。"
+			result.History = nil
+			return result, nil
+		}
+		err := bindBotTaskOperation(ctx, tx, run, kind, &result)
+		return result, err
+	}
 	if err := addBotTaskContext(ctx, tx, run, &result); err != nil {
 		return RunContext{}, err
 	}

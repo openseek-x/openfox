@@ -59,7 +59,7 @@ func (h *Handler) runTokenGuardMiddleware(next *http.ServeMux) http.Handler {
 		if scope.Bot {
 			_, pattern := next.Handler(r)
 			if !strings.EqualFold(targetOrg, scope.OrganizationID) || !botRouteAllowed(pattern, r.Method) || !botWriteFields(r, pattern) {
-				if err := h.logBotRouteDenial(r, principal); err != nil {
+				if err := h.logBotRouteDenial(r, principal, pattern); err != nil {
 					writeError(w, r, 500, "INTERNAL_ERROR", "request could not be completed")
 					return
 				}

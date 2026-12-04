@@ -32122,6 +32122,13 @@ components:
         - git_author
         - workdir_isolation
       properties:
+        bot_task_operation:
+          type: object
+          required: [kind, space_id]
+          properties:
+            kind: { type: string, enum: [task.create, task.comment] }
+            space_id: { type: string, format: uuid }
+            task_id: { type: string, format: uuid }
         browser_client_message_ids:
           type: array
           maxItems: 20
