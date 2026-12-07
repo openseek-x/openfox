@@ -652,7 +652,7 @@ function TaskAiPanel({
     <PageHeader
       wrap={false}
       compact
-      className="gap-2"
+      className="@max-lg:px-2 @lg:gap-2"
       leading={
         <IconButton
           label={t("tasks.detail.aiPanelClose")}
@@ -717,6 +717,7 @@ function TaskAiPanel({
           <ConversationStatusMenu
             conversation={validConversation}
             readOnly={readOnly}
+            compactWhenNarrow
           />
         </>
       )}

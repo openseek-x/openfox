@@ -919,6 +919,41 @@ test("OPE-24 UI-02: linked-task AI panel header exposes the full title at 700px 
   }
 });
 
+test("OPE-44 长会话标题双向跨过分栏断点时可完整点击全屏视图", async ({
+  page,
+}) => {
+  await mockApp(page);
+  await page.goto("/o/o1/tasks/OPENFOX-1234?view=chat&conversationId=c2");
+  const panel = page.getByRole("complementary", { name: "AI 面板" });
+  const enter = panel.getByRole("button", { name: "分栏视图" });
+  const exit = panel.getByRole("button", { name: "全屏视图" });
+  const chat = panel.getByRole("tab", { name: /超长会话标题/ });
+  const main = page.locator("[data-org-main]");
+  await expect(chat).toHaveAttribute("aria-selected", "true");
+  const outside = await main.evaluate((el) => innerWidth - el.clientWidth);
+  for (const [step, width] of [919, 920, 921, 920, 919, 920, 921].entries()) {
+    await page.setViewportSize({ width: outside + width, height: 900 });
+    await expect.poll(() => main.evaluate((el) => el.clientWidth)).toBe(width);
+    if (width === 919) {
+      await expect(chat).toHaveAttribute("aria-selected", "true");
+      await expect(enter).toBeHidden();
+      await expect(exit).toBeHidden();
+      continue;
+    }
+    if (step === 1) await enter.click();
+    await expect(exit).toBeVisible();
+    await expectWindowFits(page);
+    const rect = (await exit.boundingBox())!;
+    const bounds = (await main.boundingBox())!;
+    expect(await main.evaluate((el) => el.scrollLeft)).toBe(0);
+    expect(rect.x).toBeGreaterThanOrEqual(bounds.x);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+    await page.mouse.click(rect.x + rect.width - 2, rect.y + rect.height / 2);
+    await expect(chat).toHaveAttribute("aria-selected", "true");
+    await enter.click();
+  }
+});
+
 test("OPE-44 design system & split layout: light/dark MyTasks, auto-compact task+chat split, and narrow 700px", async ({
   page,
 }) => {
