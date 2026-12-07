@@ -16,7 +16,7 @@
   --font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* 背景（简约轻层次阶梯：app < sidebar < canvas < card） */
+  /* 背景：侧栏与主面板共用 card 表面。 */
   --color-surface-app: #f4f4f6;
   --color-surface-canvas: #fbfbfc;
   --color-surface-card: #ffffff;
@@ -24,7 +24,7 @@
   --color-surface-hover: #f5f5f7;
   --color-surface-active: #ececf0;
   --color-surface-selected: #09090b0d;
-  --color-surface-sidebar: #f8f8fa;
+  --color-surface-sidebar: var(--color-surface-card);
   --color-surface-sidebar-active: #ebebef;
   --color-surface-sidebar-hover: color-mix(
     in srgb,
@@ -237,7 +237,6 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* 四层明度阶梯：app(#1f1f23) < sidebar(#222226) < canvas(#232326) < card(#27272a) */
   --color-surface-app: #1f1f23;
   --color-surface-canvas: #232326;
   --color-surface-card: #27272a;
@@ -245,7 +244,6 @@
   --color-surface-hover: #303036;
   --color-surface-active: #3a3a42;
   --color-surface-selected: #fafafa12;
-  --color-surface-sidebar: #222226;
   --color-surface-sidebar-active: #323238;
   --color-scrim: #09090b;
   --color-surface-code: #141417;
@@ -298,7 +296,6 @@
   --color-surface-app: #1a1d36;
   --color-surface-canvas: #20233e;
   --color-surface-card: #222542;
-  --color-surface-sidebar: #1d203a;
   --color-surface-active: #383e5e;
   --color-surface-sidebar-active: #34395a;
   --color-surface-hover: #2d314d;
@@ -314,7 +311,6 @@
   --color-surface-app: #101010;
   --color-surface-canvas: #141414;
   --color-surface-card: #161616;
-  --color-surface-sidebar: #121212;
   --color-surface-active: #2a2a2a;
   --color-surface-sidebar-active: #282828;
   --color-surface-hover: #222222;

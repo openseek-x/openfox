@@ -27,3 +27,7 @@
 - `pnpm exec vitest run packages/i18n packages/ui packages/app`：238/238 测试文件、2,408/2,408 用例全部通过（含新增顶部任务/会话页签切换、多会话切换、新建会话、分栏/全屏切换持久化与宽右栏恢复单测）。
 - `pnpm build`：通过（退出码 0）。
 - `OPENFOX_WEB_PORT=4245 OPE24_CAPTURE_DIR=.hifox-task/evidence pnpm exec playwright test tests/frontend/e2e/ope24-ui-optimization.spec.ts`（模拟 API）：7/7 用例全过，浅/深色 1440×900 与窄屏 680/700/900/960px 多页截图（含默认顶部「任务 › 会话」全宽对话视图、全宽任务视图、左右分栏视图、我的任务、收件箱、迭代、分拣台、空间设置、外部应用集成）逐张目视核验无阻断项。
+
+## 追加验收 · 左右栏同色
+
+侧栏与主内容区共用 surface-card，覆盖工作台导航、文档目录、窄屏抽屉；主题预览同步。四套固定色板均已通过桌面与抽屉的背景色比对。50 项相关单测和 11 项 Playwright 用例（模拟 API）、pnpm lint 及 pnpm build 均通过。

@@ -4,8 +4,8 @@
 
 ## 1. 表面色阶（Surface Hierarchy）
 
-- **浅色主题**：`surface-app (#f4f4f6)` < `surface-sidebar (#f8f8fa)` < `surface-canvas (#fbfbfc)` < `surface-card (#ffffff)`，通过极轻明度差而非厚重灰框区分层级。
-- **深色主题**：保持 `dark`、`magic-blue`、`classic-dark` 三套色板的四层明度阶梯；禁止使用未适配深色模式的硬编码背景色。
+- 侧栏、导航抽屉及文档目录的 `surface-sidebar` 引用右侧主面板的 `surface-card`。浅色模式下两者均为白色，深色模式下两者随当前色板同步切换。
+- 外壳使用 `surface-app`，画布使用 `surface-canvas`。导航行通过 `surface-sidebar-hover` 和 `surface-sidebar-active` 表示悬停和选中。
 
 ## 2. 描边与阴影分离（No Box-in-Box）
 

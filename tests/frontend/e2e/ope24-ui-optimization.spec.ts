@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import { entry } from "../../../packages/app/src/agents/fixtures";
+import type { ThemeChoice } from "../../../packages/app/src/me/theme";
 
 const org = "/api/v1/organizations/o1";
 const captureDir = process.env.OPE24_CAPTURE_DIR;
@@ -301,7 +302,7 @@ async function expectWindowFits(page: Page) {
 
 async function mockApp(
   page: Page,
-  options: { locale?: "zh-CN" | "en-US"; theme?: "light" | "dark" } = {},
+  options: { locale?: "zh-CN" | "en-US"; theme?: ThemeChoice } = {},
 ) {
   const locale = options.locale ?? "zh-CN";
   const theme = options.theme ?? "light";
@@ -318,6 +319,8 @@ async function mockApp(
     "/api/v1/me/preferences": { locale, theme },
     [org + "/spaces"]: { spaces: [space] },
     [org + "/spaces/s1"]: space,
+    [org + "/spaces/s1/doc-sets"]: { doc_sets: [] },
+    [org + "/spaces/s1/docs"]: { nodes: [] },
     [org + "/spaces/s1/statuses"]: { statuses },
     [org + "/task-statuses"]: { statuses },
     [org + "/statuses"]: { statuses },
@@ -642,6 +645,36 @@ async function mockApp(
             json: { error: { code: "NOT_FOUND", message: "fixture" } },
           },
     );
+  });
+}
+
+for (const theme of ["light", "dark", "magic-blue", "classic-dark"] as const) {
+  test(`OPE-44 sidebar surfaces match content in ${theme}`, async ({
+    page,
+  }) => {
+    await mockApp(page, { theme });
+    await page.goto("/o/o1/spaces/s1/docs");
+    await expect(page.locator("html")).toHaveAttribute("data-palette", theme);
+    const main = page.locator("[data-org-main]");
+    const background = await main.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    const sidebar = page.getByRole("complementary", { name: "侧边栏" });
+    const directory = page.getByRole("complementary", { name: "文档库" });
+    await expect(sidebar).toHaveCSS("background-color", background);
+    await expect(directory).toHaveCSS("background-color", background);
+    await snap(page, `sidebar-${theme}-desktop`);
+
+    await page.setViewportSize({ width: 680, height: 800 });
+    await page.getByRole("button", { name: "展开侧边栏" }).click();
+    const drawer = page.getByRole("dialog", { name: "侧边栏" });
+    await expect(drawer).toBeInViewport({ ratio: 1 });
+    const surface = drawer
+      .getByRole("navigation", { name: "主导航" })
+      .locator("..");
+    await expect(surface).toHaveCSS("background-color", background);
+    await expectWindowFits(page);
+    await snap(page, `sidebar-${theme}-drawer`);
   });
 }
 
