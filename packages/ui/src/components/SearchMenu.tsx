@@ -186,7 +186,7 @@ export function SearchMenu({
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-fg-subtle focus-visible:shadow-none"
+          className="min-w-0 flex-1 bg-transparent text-body-sm outline-none placeholder:text-fg-subtle focus-visible:shadow-none"
         />
       </div>
       <div
@@ -230,7 +230,7 @@ export function SearchMenu({
                   }}
                   onClick={() => choose(option)}
                   className={cn(
-                    "flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-2 pl-2.5 text-body",
+                    "flex min-h-[30px] cursor-pointer items-center gap-2 rounded-md py-1 pr-2 pl-2.5 text-body-sm",
                     isActive && "bg-surface-active",
                     option.disabled && "cursor-not-allowed opacity-50",
                   )}
@@ -282,7 +282,7 @@ export function SearchMenu({
               footer.onSelect(query.trim());
               onOpenChange(false);
             }}
-            className="flex min-h-[34px] w-full items-center gap-2.5 rounded-lg py-1.5 pr-2 pl-2.5 text-left text-body hover:bg-surface-active"
+            className="flex min-h-[30px] w-full items-center gap-2 rounded-md py-1 pr-2 pl-2.5 text-left text-body-sm hover:bg-surface-active"
           >
             {footer.icon && (
               <span className="flex text-fg-muted">{footer.icon}</span>

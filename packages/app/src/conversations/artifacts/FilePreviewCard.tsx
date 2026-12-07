@@ -189,7 +189,7 @@ export function CompactThumbnailFileCard({
   const resolvedImage = imageSrc ?? localThumb.imageUrl;
 
   return (
-    <div className="group/card relative flex w-[132px] shrink-0 flex-col overflow-hidden rounded-xl border border-line-default bg-surface-card shadow-xs transition-colors hover:border-line-strong">
+    <div className="group/card relative flex w-[132px] shrink-0 flex-col overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card transition-colors hover:border-line-default">
       <button
         type="button"
         aria-label={ariaLabel ?? name}

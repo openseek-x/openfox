@@ -91,9 +91,9 @@ afterEach(() => {
 const titleBox = () => screen.findByRole("textbox", { name: "任务标题" });
 
 describe("任务详情 · 宽窄判断", () => {
-  it("宽（量到 900）：保留右栏，没有属性按钮行与会话标签", async () => {
+  it("宽（量到 900，未打开对话分栏）：保留右栏，没有属性按钮行与会话标签", async () => {
     mockWidth(900);
-    renderAt(panel, conversations(["c9"]));
+    renderAt(page, conversations(["c9"]));
     await titleBox();
     expect(
       await screen.findByRole("complementary", { name: "属性" }),
@@ -110,6 +110,31 @@ describe("任务详情 · 宽窄判断", () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "更多属性" }),
+    ).toBeInTheDocument();
+  });
+
+  it("打开右侧 AI 对话分栏时（即使量到 900）：自动收起属性右栏为顶部紧凑胶囊，避免四栏挤压", async () => {
+    mockWidth(900);
+    localStorage.setItem("openfox:task-ai-panel-layout", "split");
+    renderAt(panel, conversations(["c9"]));
+    await titleBox();
+    expect(
+      screen.queryByRole("complementary", { name: "属性" }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("group", { name: "属性" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("group", { name: "本任务会话" }),
+    ).toBeInTheDocument();
+  });
+
+  it("默认顶部页签全宽模式下（量到 900）：任务页保留完整属性右栏", async () => {
+    mockWidth(900);
+    renderAt(panel, conversations(["c9"]));
+    await titleBox();
+    expect(
+      await screen.findByRole("complementary", { name: "属性" }),
     ).toBeInTheDocument();
   });
 

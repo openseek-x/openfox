@@ -288,7 +288,7 @@ export function TaskTypesPage({
           >
             <ul
               aria-label={t("spaces.sections.taskTypes")}
-              className="flex flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-card shadow-card"
+              className="flex flex-col overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card"
             >
               {list.map((type, index) => (
                 <SortableTypeRow
@@ -554,7 +554,7 @@ function Recommended({
           ]}
         />
       </div>
-      <ul className="flex flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-card shadow-card">
+      <ul className="flex flex-col overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card">
         {rows.map((template, index) => {
           const text = templateText(t, template);
           const categories = template.purposes
@@ -1031,7 +1031,7 @@ function FieldsTab({
   return (
     <div className="flex flex-col gap-3">
       {bound.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line-soft bg-surface-muted/35 px-4 py-6 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-[10px] border border-dashed border-line-subtle bg-surface-muted/35 px-4 py-6 text-center">
           <span className="flex size-10 items-center justify-center rounded-full bg-surface-muted ring-1 ring-inset ring-line-floating">
             <Icon
               name="sliders-horizontal"
@@ -1053,7 +1053,7 @@ function FieldsTab({
             {bound.map((field) => (
               <li
                 key={field.id}
-                className="flex items-center gap-2 rounded-lg border border-line-soft bg-surface-card px-3 py-2 shadow-card"
+                className="flex items-center gap-2 rounded-[10px] border border-line-subtle bg-surface-card px-3 py-2"
               >
                 <Icon
                   name={KIND_META[field.kind].icon}
@@ -1358,7 +1358,7 @@ function WorkflowTab({
             <h3 className="text-body font-semibold">
               {categoryName(category)}
             </h3>
-            <ul className="flex flex-col overflow-hidden rounded-xl border border-line-soft bg-surface-card shadow-card">
+            <ul className="flex flex-col overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card">
               {rows.map((status, index) => (
                 <li
                   key={status.status_id}

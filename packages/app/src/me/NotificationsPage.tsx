@@ -11,6 +11,7 @@ import { useT, type MessageKey, type Translate } from "@openfox/i18n";
 import {
   Badge,
   Callout,
+  Card,
   Button,
   Icon,
   Switch,
@@ -783,7 +784,7 @@ function IntegrationDetail({
   return (
     <div className="flex flex-col gap-6">
       <DetailHeader title={name} onBack={onBack} />
-      <div className="flex flex-col gap-3 rounded-xl border border-line-soft bg-surface-card p-4 shadow-card">
+      <Card variant="flat" className="flex flex-col gap-3 p-4">
         <span className="text-body font-medium text-fg-default">
           {t(
             feishu || wecom
@@ -830,7 +831,7 @@ function IntegrationDetail({
             )}
           </Button>
         </div>
-      </div>
+      </Card>
       <SettingsCard>
         <SettingRow
           title={t("me.notifications.integration.toggle", { name })}

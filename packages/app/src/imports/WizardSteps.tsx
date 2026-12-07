@@ -195,7 +195,7 @@ export function UploadStep({
           pick(event.dataTransfer.files[0]);
         }}
         className={cn(
-          "flex flex-col items-center gap-2 rounded-xl border border-dashed border-line-strong px-6 py-8 text-center",
+          "flex flex-col items-center gap-2 rounded-[10px] border border-dashed border-line-default bg-surface-canvas/50 px-6 py-8 text-center",
           over && "bg-surface-hover",
         )}
       >
@@ -260,14 +260,14 @@ export function PreviewStep({ job }: { job: ImportJob }) {
         {stats.map(([key, value]) => (
           <div
             key={key}
-            className="flex flex-col gap-0.5 rounded-xl border border-line-default bg-surface-card px-4 py-3"
+            className="flex flex-col gap-0.5 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3"
           >
             <span className="text-caption text-fg-muted">{t(key)}</span>
             <span className="text-title font-bold">{value}</span>
           </div>
         ))}
       </div>
-      <div className="max-h-[260px] overflow-auto rounded-xl border border-line-default">
+      <div className="max-h-[260px] overflow-auto rounded-[10px] border border-line-subtle bg-surface-card">
         <table className={tableClass} aria-label={t("imports.preview.samples")}>
           <thead>
             <tr>
@@ -369,7 +369,7 @@ export function ColumnsStep({
           )}
         />
       </div>
-      <div className="max-h-[420px] overflow-auto rounded-xl border border-line-default">
+      <div className="max-h-[420px] overflow-auto rounded-[10px] border border-line-subtle bg-surface-card">
         <table className={tableClass}>
           <thead>
             <tr>
@@ -511,7 +511,7 @@ export function StatusesStep({
         title={t("imports.statuses.title")}
         description={t("imports.statuses.description", { brand })}
       />
-      <div className="overflow-auto rounded-xl border border-line-default">
+      <div className="overflow-auto rounded-[10px] border border-line-subtle bg-surface-card">
         <table className={tableClass}>
           <thead>
             <tr>
@@ -643,7 +643,7 @@ export function UsersStep({
       {analysis.users.length === 0 ? (
         <p className="text-body text-fg-muted">{t("imports.users.empty")}</p>
       ) : (
-        <div className="max-h-[420px] overflow-auto rounded-xl border border-line-default">
+        <div className="max-h-[420px] overflow-auto rounded-[10px] border border-line-subtle bg-surface-card">
           <table className={tableClass}>
             <thead>
               <tr>
@@ -818,7 +818,7 @@ export function OptionsStep({
   return (
     <div className="flex flex-col gap-4">
       <StepTitle title={t("imports.options.title")} />
-      <div className="flex flex-col rounded-xl border border-line-default bg-surface-card">
+      <div className="flex flex-col rounded-[10px] border border-line-subtle bg-surface-card">
         {toggles.map(([key, title, desc]) => (
           <OptionRow
             key={key}
@@ -994,7 +994,7 @@ export function ConfirmStep({
         title={t("imports.confirm.title")}
         description={t("imports.confirm.description")}
       />
-      <div className="overflow-hidden rounded-xl border border-line-default">
+      <div className="overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card">
         <table className={tableClass}>
           <thead>
             <tr>
@@ -1146,7 +1146,7 @@ export function RunningView({
         {counts.map(([key, value]) => (
           <div
             key={key}
-            className="flex flex-col gap-0.5 rounded-xl border border-line-default bg-surface-card px-4 py-3"
+            className="flex flex-col gap-0.5 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3"
           >
             <span className="text-caption text-fg-muted">{t(key)}</span>
             <span className="text-title font-bold">{value}</span>
@@ -1221,7 +1221,7 @@ export function DoneView({
         {counts.map(([key, value]) => (
           <div
             key={key}
-            className="flex flex-col gap-0.5 rounded-xl border border-line-default bg-surface-card px-4 py-3"
+            className="flex flex-col gap-0.5 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3"
           >
             <span className="text-caption text-fg-muted">{t(key)}</span>
             <span className="text-title font-bold">{value}</span>

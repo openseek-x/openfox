@@ -25,25 +25,25 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const sizeClass: Record<ButtonSize, string> = {
   lg: "h-10 px-4 rounded-lg text-body font-medium",
   md: "h-9 px-3 rounded-lg text-body font-medium",
-  "32": "h-8 px-2.5 rounded-md text-body font-medium",
+  "32": "h-8 px-2.5 rounded-md text-body-sm font-medium",
   "28": "h-7 px-2.5 rounded-md text-body-sm font-medium",
 };
 
 const variantClass: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-fg-inverse shadow-card enabled:not-aria-disabled:hover:bg-primary/90",
+    "bg-primary text-fg-inverse enabled:not-aria-disabled:hover:bg-primary/90",
   secondary:
     "bg-surface-muted text-fg-default enabled:not-aria-disabled:hover:bg-secondary-hover",
   outline:
-    "bg-surface-card text-fg-default border border-line-default shadow-card enabled:not-aria-disabled:hover:border-line-strong enabled:not-aria-disabled:hover:bg-surface-hover",
+    "bg-surface-card text-fg-default border border-line-default enabled:not-aria-disabled:hover:border-line-strong enabled:not-aria-disabled:hover:bg-surface-hover",
   ghost:
     "text-fg-secondary enabled:not-aria-disabled:hover:bg-control-hover enabled:not-aria-disabled:hover:text-fg-default",
   "ghost-muted":
     "text-fg-muted enabled:not-aria-disabled:hover:bg-control-hover enabled:not-aria-disabled:hover:text-fg-default",
   danger:
-    "bg-danger text-fg-inverse shadow-card enabled:not-aria-disabled:hover:bg-danger/90",
+    "bg-danger text-fg-inverse enabled:not-aria-disabled:hover:bg-danger/90",
   "danger-outline":
-    "bg-surface-card text-danger border border-danger-border shadow-card enabled:not-aria-disabled:hover:bg-danger-soft",
+    "bg-surface-card text-danger border border-danger-border enabled:not-aria-disabled:hover:bg-danger-soft",
 };
 
 /** 按钮。loading 时禁用并在文字前显示转圈。 */

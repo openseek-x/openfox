@@ -465,7 +465,7 @@ export function ComputerDetailBody({
           {t("computers.detail.agents")}
         </SectionTitle>
         {device.bound_agents.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line-default px-4 py-3 text-body-sm text-fg-muted">
+          <p className="rounded-[10px] border border-dashed border-line-subtle bg-surface-canvas/50 px-4 py-3 text-body-sm text-fg-muted">
             {t("computers.detail.noAgents")}
           </p>
         ) : (

@@ -9,9 +9,11 @@ import {
   Avatar,
   Button,
   Checkbox,
+  Chip,
   ConfirmDialog,
   Icon,
   IconButton,
+  PageHeader,
   Popover,
   Segmented,
   Spinner,
@@ -218,8 +220,8 @@ export function InboxPage() {
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-surface-card">
-      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-subtle px-4">
-        <h1 className="shrink-0 text-body font-semibold text-fg-default">
+      <PageHeader flush className="gap-x-4 gap-y-1">
+        <h1 className="shrink-0 text-body font-medium text-fg-default">
           {t("inbox.title")}
         </h1>
         <span aria-hidden className="h-4 w-px shrink-0 bg-line-soft" />
@@ -266,7 +268,7 @@ export function InboxPage() {
             );
           })}
         </div>
-      </header>
+      </PageHeader>
 
       <div
         role="toolbar"
@@ -349,21 +351,20 @@ export function InboxPage() {
                   label: segmentLabel("inbox.importanceOther", other),
                 },
               ].map((option) => (
-                <button
+                <Chip
                   key={option.value}
-                  type="button"
+                  pill
+                  size="28"
+                  variant="outline"
                   role="radio"
                   aria-checked={importance === option.value}
+                  active={importance === option.value}
+                  muted={importance !== option.value}
                   onClick={() => setImportance(option.value as Importance)}
-                  className={cn(
-                    "h-7 rounded-full border px-3 text-body-sm font-medium tabular-nums transition-colors duration-100 motion-reduce:transition-none",
-                    importance === option.value
-                      ? "border-line-strong bg-surface-active text-fg-default"
-                      : "border-line-soft text-fg-muted hover:bg-surface-hover hover:text-fg-default",
-                  )}
+                  className="px-3 font-medium tabular-nums"
                 >
                   {option.label}
-                </button>
+                </Chip>
               ))}
             </div>
           </>

@@ -259,7 +259,7 @@ export function AgentSettingsDrawer({
           : 720,
       }}
       className={cn(
-        "fixed top-11 right-[9px] bottom-[9px] z-30 flex max-w-[calc(100vw-18px)] flex-col overflow-hidden rounded-xl border border-line-default bg-surface-card shadow-dialog",
+        "fixed top-11 right-[9px] bottom-[9px] z-30 flex max-w-[calc(100vw-18px)] flex-col overflow-hidden rounded-xl border border-line-subtle bg-surface-card shadow-drawer",
         "transition-[transform,width] duration-300 ease-drawer",
         entered ? "translate-x-0" : "translate-x-[calc(100%+9px)]",
       )}
@@ -465,7 +465,7 @@ function SettingsTab({
       {expanded && (
         <nav
           aria-label={t("agents.drawer.anchors")}
-          className="sticky top-0 z-10 -mx-6 flex flex-wrap items-center gap-2 border-b border-line-default bg-surface-card px-6 py-2"
+          className="sticky top-0 z-10 -mx-6 flex flex-wrap items-center gap-2 border-b border-line-subtle bg-surface-card px-6 py-2"
         >
           <AgentAvatar
             agentId={agent.id}
@@ -479,7 +479,7 @@ function SettingsTab({
               key={section.id}
               type="button"
               onClick={() => jump(section.id)}
-              className="h-7 rounded-full border border-line-default px-3 text-caption hover:bg-surface-hover"
+              className="h-7 rounded-full border border-line-soft px-3 text-caption transition-colors hover:border-line-default hover:bg-surface-hover"
             >
               {t(section.title)}
             </button>

@@ -293,7 +293,7 @@ export function ConnectComputerPanel({
         }}
       />
       {!issued ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-line-default p-4">
+        <div className="flex flex-col gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-4">
           <p className="text-body-sm text-fg-muted">
             {t("connect.prerequisite")}
           </p>
@@ -310,7 +310,7 @@ export function ConnectComputerPanel({
       ) : (
         <section
           aria-label={t("connect.command")}
-          className="flex flex-col gap-3 rounded-xl border border-line-default p-4"
+          className="flex flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">

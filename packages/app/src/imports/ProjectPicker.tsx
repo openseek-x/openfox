@@ -3,7 +3,7 @@ import { AzureProjectPicker } from "./AzureProjectPicker";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useT } from "@openfox/i18n";
-import { Callout, Select } from "@openfox/ui";
+import { Callout, Card, Select } from "@openfox/ui";
 import { useApi } from "../context";
 import {
   integrationErrorText,
@@ -78,7 +78,7 @@ function ProviderProjectPicker({
   if (detail.isPending) return <p>{t("common.loading")}</p>;
   if (!active.length)
     return (
-      <div className="flex flex-col items-start gap-3 rounded-xl border border-line-default px-5 py-4">
+      <Card className="flex flex-col items-start gap-3 px-5 py-4">
         <p className="text-fg-muted">
           {t("imports.wizard.bindFirst", { brand })}
         </p>
@@ -88,7 +88,7 @@ function ProviderProjectPicker({
         >
           {t("shell.bindProvider", { brand })}
         </Link>
-      </div>
+      </Card>
     );
   return (
     <div className="flex flex-col gap-4">

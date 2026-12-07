@@ -55,7 +55,7 @@ function Grouped({
               {title}
             </h2>
             {list.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-line-soft bg-surface-muted/35 px-4 py-3 text-body-sm text-fg-muted">
+              <p className="rounded-[10px] border border-dashed border-line-subtle bg-surface-muted/35 px-4 py-3 text-body-sm text-fg-muted">
                 {t("agents.settingsPages.empty")}
               </p>
             ) : (

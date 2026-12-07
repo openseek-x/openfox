@@ -39,7 +39,7 @@ export function DocumentPicker({
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={200}
-          className="h-10 w-full rounded-xl border border-line-subtle bg-surface-card pl-9 pr-3 text-body-sm text-fg-default shadow-card outline-none transition-colors placeholder:text-fg-subtle focus:border-line-strong"
+          className="h-10 w-full rounded-[10px] border border-line-subtle bg-surface-card pl-9 pr-3 text-body-sm text-fg-default outline-none transition-colors placeholder:text-fg-subtle focus:border-line-focus"
         />
       </div>
       {query && results.isError && (
@@ -48,7 +48,7 @@ export function DocumentPicker({
         </p>
       )}
       {query && docs.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-line-subtle bg-surface-card shadow-card divide-y divide-line-subtle">
+        <div className="overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card divide-y divide-line-subtle">
           {docs.map((node) => (
             <button
               key={node.id}

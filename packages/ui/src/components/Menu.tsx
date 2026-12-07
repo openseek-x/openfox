@@ -48,7 +48,7 @@ export function MenuItem({
         if (!disabled) onSelect?.();
       }}
       className={cn(
-        "flex min-h-[34px] w-full items-center gap-2.5 rounded-lg py-1.5 pr-2 pl-2.5 text-left text-body outline-none transition-colors duration-100 focus-visible:bg-surface-active focus-visible:shadow-none motion-reduce:transition-none",
+        "flex min-h-[30px] w-full items-center gap-2 rounded-md py-1 pr-2 pl-2.5 text-left text-body-sm outline-none transition-colors duration-100 focus-visible:bg-surface-active focus-visible:shadow-none motion-reduce:transition-none",
         danger ? "text-danger" : "text-fg-default",
         disabled
           ? "cursor-not-allowed opacity-50"

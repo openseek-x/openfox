@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AgentVariantGroup, SpaceAgent } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Button, useToast } from "@openfox/ui";
+import { Button, Card, useToast } from "@openfox/ui";
 import { useApi } from "../../context";
 import { agentErrorMessage, storeAgent } from "../queries";
 import { useAgentSettingsParam } from "../params";
@@ -50,7 +50,7 @@ export function VariantInheritance({
     }
   }
   return (
-    <div className="space-y-3 rounded-xl border border-line-default bg-surface-card p-4">
+    <Card className="space-y-3 p-4">
       <h3 className="text-body font-medium">
         {t("agents.variants.inheritance")}
       </h3>
@@ -114,7 +114,7 @@ export function VariantInheritance({
               <button
                 key={variant.id}
                 type="button"
-                className="rounded-md border border-line-default px-2 py-1 text-body-sm hover:bg-surface-hover"
+                className="rounded-md border border-line-soft px-2 py-1 text-body-sm transition-colors hover:border-line-default hover:bg-surface-hover"
                 onClick={() => drawer.open(variant.id, variant.space_id)}
               >
                 {variant.name}
@@ -123,6 +123,6 @@ export function VariantInheritance({
           </div>
         </>
       )}
-    </div>
+    </Card>
   );
 }

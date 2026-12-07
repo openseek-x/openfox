@@ -31,7 +31,7 @@ export function SettingsCard({
     <section
       id={id}
       aria-label={title}
-      className="scroll-mt-4 overflow-hidden rounded-xl border border-line-default bg-surface-card"
+      className="scroll-mt-4 overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card"
     >
       <button
         type="button"
@@ -56,7 +56,7 @@ export function SettingsCard({
         />
       </button>
       {open && (
-        <div id={bodyId} className="border-t border-line-default px-4 py-4">
+        <div id={bodyId} className="border-t border-line-subtle px-4 py-4">
           {children}
         </div>
       )}
@@ -110,7 +110,7 @@ export function DangerCard({
 }) {
   const t = useT();
   return (
-    <section className="flex items-center gap-3 rounded-xl border border-line-default px-4 py-3.5">
+    <section className="flex items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3.5">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-muted text-fg-secondary">
         <Icon name="archive" />
       </span>

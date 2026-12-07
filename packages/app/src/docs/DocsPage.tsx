@@ -13,6 +13,7 @@ import {
   MenuItem,
   MenuLabel,
   MenuSeparator,
+  PageHeader,
   Skeleton,
 } from "@openfox/ui";
 
@@ -144,23 +145,47 @@ export function DocsPage() {
           !navCollapsed && tree
         )}
         <section className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-3">
-            <IconButton
-              label={treeHidden ? t("docs.nav.expand") : t("docs.nav.collapse")}
-              icon={
-                <Icon name={treeHidden ? "panel-left" : "panel-left-close"} />
-              }
-              size="28"
-              variant="ghost"
-              aria-expanded={narrow ? treeOpen : !navCollapsed}
-              aria-haspopup={narrow ? "dialog" : undefined}
-              onClick={() =>
-                narrow ? setTreeOpen(true) : setNavCollapsed((value) => !value)
-              }
-            />
+          <PageHeader
+            wrap={false}
+            compact
+            className="gap-2"
+            leading={
+              <IconButton
+                label={
+                  treeHidden ? t("docs.nav.expand") : t("docs.nav.collapse")
+                }
+                icon={
+                  <Icon name={treeHidden ? "panel-left" : "panel-left-close"} />
+                }
+                size="28"
+                variant="ghost"
+                aria-expanded={narrow ? treeOpen : !navCollapsed}
+                aria-haspopup={narrow ? "dialog" : undefined}
+                onClick={() =>
+                  narrow
+                    ? setTreeOpen(true)
+                    : setNavCollapsed((value) => !value)
+                }
+              />
+            }
+            actions={
+              current ? (
+                <NodeTools
+                  orgId={orgId}
+                  spaceId={spaceId}
+                  node={current}
+                  onHistory={openHistory}
+                  openingHistory={openingHistory}
+                  pageWidth={pageWidth}
+                  onPageWidth={setPageWidth}
+                  beforeDownload={() => flushCurrent()}
+                />
+              ) : undefined
+            }
+          >
             <div className="min-w-0 flex-1">
               {!nodeId ? (
-                <h1 className="truncate text-body font-semibold text-fg-default">
+                <h1 className="truncate text-body font-medium text-fg-default">
                   {t("docs.nav.groupPersonal")}
                 </h1>
               ) : current ? (
@@ -172,19 +197,7 @@ export function DocsPage() {
                 />
               ) : null}
             </div>
-            {current && (
-              <NodeTools
-                orgId={orgId}
-                spaceId={spaceId}
-                node={current}
-                onHistory={openHistory}
-                openingHistory={openingHistory}
-                pageWidth={pageWidth}
-                onPageWidth={setPageWidth}
-                beforeDownload={() => flushCurrent()}
-              />
-            )}
-          </header>
+          </PageHeader>
           <div className="min-h-0 flex-1 overflow-auto">
             {!historyOpen && (
               <DocContent

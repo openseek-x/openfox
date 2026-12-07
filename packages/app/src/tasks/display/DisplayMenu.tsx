@@ -135,6 +135,7 @@ export function DisplayMenu({
         tooltip
         icon={<Icon name="sliders-horizontal" />}
         variant="round"
+        size="28"
         active={open}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}

@@ -123,7 +123,7 @@ export function CrewSettingsDrawer({
       role="complementary"
       aria-label={t("agents.crew.drawerLabel", { name: crew?.name ?? "" })}
       className={cn(
-        "fixed top-11 right-[9px] bottom-[9px] z-30 flex w-[720px] max-w-[calc(100vw-18px)] flex-col overflow-hidden rounded-xl border border-line-default bg-surface-card shadow-dialog",
+        "fixed top-11 right-[9px] bottom-[9px] z-30 flex w-[720px] max-w-[calc(100vw-18px)] flex-col overflow-hidden rounded-xl border border-line-subtle bg-surface-card shadow-drawer",
         "transition-transform duration-300 ease-drawer",
         entered ? "translate-x-0" : "translate-x-[calc(100%+9px)]",
       )}

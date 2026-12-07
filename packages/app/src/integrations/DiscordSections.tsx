@@ -136,7 +136,7 @@ function DiscordBotCard({
   return (
     <article
       aria-label={bot.name || bot.username}
-      className="my-2 flex flex-col gap-3 rounded-xl border border-line-default bg-surface-card p-4"
+      className="my-2 flex flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4"
     >
       <div className="flex flex-wrap justify-between gap-2">
         <h3 className="font-medium">
@@ -285,7 +285,7 @@ function DiscordPersonal({
             return (
               <article
                 key={b.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded border border-line-default p-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-3"
               >
                 <div>
                   <p>

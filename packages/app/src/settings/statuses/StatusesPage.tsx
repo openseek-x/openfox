@@ -27,6 +27,7 @@ import type { TaskStatus, TaskStatusCategory } from "@openfox/api";
 import { useT } from "@openfox/i18n";
 import {
   Button,
+  Card,
   Icon,
   IconButton,
   Menu,
@@ -264,9 +265,12 @@ export function StatusesPage() {
           title={t("settings.statuses.heading")}
           subtitle={t("settings.statuses.subtitle")}
         />
-        <div className="rounded-xl border border-line-soft bg-surface-card px-4 py-3 text-body-sm text-fg-secondary shadow-card">
+        <Card
+          variant="subtle"
+          className="px-4 py-3 text-body-sm text-fg-secondary"
+        >
           {t("settings.statuses.intro")}
-        </div>
+        </Card>
       </div>
       {statusesQuery.isLoading ? (
         <ListSkeleton label={t("settings.statuses.loading")} />
@@ -411,7 +415,7 @@ function CategorySection({
           ref={setNodeRef}
           aria-labelledby={headingId}
           className={cn(
-            "flex min-h-14 flex-col rounded-xl border border-line-soft bg-surface-card shadow-card",
+            "flex min-h-14 flex-col rounded-[10px] border border-line-subtle bg-surface-card",
             isOver && "border-line-focus",
           )}
         >
@@ -482,7 +486,7 @@ function StatusRow({
         transition,
       }}
       className={cn(
-        "flex h-14 items-center gap-3 border-b border-line-soft bg-surface-card px-3 last:border-b-0 first:rounded-t-xl last:rounded-b-xl",
+        "flex h-14 items-center gap-3 border-b border-line-subtle bg-surface-card px-3 last:border-b-0 first:rounded-t-[10px] last:rounded-b-[10px]",
         isDragging && "relative z-10 shadow-popover",
       )}
     >

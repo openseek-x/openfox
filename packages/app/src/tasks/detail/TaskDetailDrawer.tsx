@@ -169,6 +169,7 @@ export interface TaskDetailFrameProps {
 export function TaskDetailView({
   orgId,
   displayId,
+  forceCompact = false,
   onOpenTask,
   onDeleted,
   onExpand,
@@ -182,6 +183,8 @@ export function TaskDetailView({
 }: {
   orgId: string;
   displayId: string;
+  /** 右侧打开 AI 对话分栏时强制收起属性右栏，避免四栏挤压 */
+  forceCompact?: boolean;
   onOpenTask: (displayId: string) => void;
   onDeleted: () => void;
   /** 抽屉：展开到全页；全页：还原抽屉 */
@@ -291,6 +294,7 @@ export function TaskDetailView({
               {task && (
                 <DetailBody
                   triageInHeader={!!triageWorkbench}
+                  forceCompact={forceCompact}
                   orgId={orgId}
                   task={task}
                   onOpenTask={onOpenTask}
@@ -784,6 +788,7 @@ export function taskPrompt(
 
 function DetailBody({
   triageInHeader,
+  forceCompact = false,
   orgId,
   task,
   onOpenTask,
@@ -791,6 +796,7 @@ function DetailBody({
   orgId: string;
   task: TaskDetail;
   triageInHeader: boolean;
+  forceCompact?: boolean;
   onOpenTask: (displayId: string) => void;
 }) {
   const t = useT();
@@ -834,15 +840,21 @@ function DetailBody({
     (conversations.data && !conversations.hasNextPage
       ? conversations.list.length
       : undefined);
-  // 阶段 9g · 量到容器窄于 720px 时走窄布局（不渲染右栏）；宽布局下右侧信息栏常驻展开
+  // 容器窄于 720px 或右侧展开 AI 对话分栏时走紧凑布局，将右栏属性收进顶部横向胶囊
   const container = useRef<HTMLDivElement | null>(null);
-  const narrow = useIsNarrow(container, 720);
+  const measuredNarrow = useIsNarrow(container, 720);
+  const narrow = forceCompact || measuredNarrow;
 
   return (
     // 容器查询保留：ResizeObserver 首次回调前（或环境不支持时）窄容器仍把属性栏移到正文下方，避免正文挤出左栏
     <div ref={container} className="@container h-full">
-      <div className="grid h-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto] @[720px]:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex min-w-0 flex-col gap-5 overflow-y-auto px-6 py-5 *:shrink-0">
+      <div
+        className={cn(
+          "grid h-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto]",
+          !forceCompact && "@[720px]:grid-cols-[minmax(0,1fr)_300px]",
+        )}
+      >
+        <div className="flex min-w-0 flex-col gap-4 overflow-y-auto px-6 py-5 *:shrink-0">
           {readOnly && (
             <RetiredBanner
               message={
@@ -878,9 +890,9 @@ function DetailBody({
                       aria-label={`${t("tasks.detail.changeType")}: ${task.type_name}`}
                       disabled={readOnly}
                       onClick={toggle}
-                      className="inline-flex h-6 max-w-full items-center gap-2 rounded-md bg-surface-muted px-2 text-body-sm group-has-focus-visible/type:bg-surface-hover group-has-focus-visible/type:underline"
+                      className="inline-flex h-6 max-w-full items-center gap-1.5 rounded-md bg-info-soft px-2 text-caption font-medium text-info transition-colors hover:bg-info-soft/80 group-has-focus-visible/type:underline"
                     >
-                      <TaskTypeIcon icon={task.type_icon} size={14} />
+                      <TaskTypeIcon icon={task.type_icon} size={13} />
                       <span className="truncate">{task.type_name}</span>
                     </button>
                   )}
@@ -935,7 +947,7 @@ function DetailBody({
                   readOnly={readOnly}
                   label={t("tasks.detail.titleLabel")}
                   value={task.title}
-                  className="text-[24px] leading-8 font-semibold hover:bg-surface-hover focus:bg-transparent"
+                  className="text-heading font-semibold hover:bg-surface-hover focus:bg-transparent"
                   required
                   maxLength={500}
                   onSave={(title) =>

@@ -113,7 +113,7 @@ export function MessageAttachments({
           return (
             <li
               key={attachment.id}
-              className="flex w-full max-w-[420px] flex-wrap items-center gap-3 rounded-xl border border-line-default bg-surface-card p-2.5 transition-colors hover:border-line-strong"
+              className="flex w-full max-w-[420px] flex-wrap items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-2.5 transition-colors hover:border-line-default"
             >
               <button
                 type="button"

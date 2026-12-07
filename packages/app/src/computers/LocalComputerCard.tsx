@@ -239,7 +239,7 @@ export function LocalComputerCard({
     <section
       aria-label={t("computers.local.name")}
       aria-busy={local.isLoading || undefined}
-      className="flex flex-col rounded-xl border border-line-soft bg-surface-card shadow-card"
+      className="flex flex-col rounded-[10px] border border-line-subtle bg-surface-card"
     >
       <div className="flex items-center gap-3 px-4 py-3">
         <OsBadge os={os} size={32} />

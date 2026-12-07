@@ -488,7 +488,7 @@ export function PreviewBody({
     <div className="flex flex-col gap-3">
       <ul
         aria-label={t("tasks.move.previewList")}
-        className="flex max-h-[320px] flex-col divide-y divide-line-default overflow-y-auto rounded-xl border border-line-default"
+        className="flex max-h-[320px] flex-col divide-y divide-line-subtle overflow-y-auto rounded-[10px] border border-line-subtle bg-surface-card"
       >
         {rows.map((row) => (
           <PreviewRow key={row.task_id} row={row} />

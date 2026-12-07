@@ -10,10 +10,12 @@ import { useI18n, useT, type MessageKey } from "@openfox/i18n";
 import {
   Button,
   Callout,
+  Card,
   ConfirmDialog,
   Icon,
   Menu,
   MenuItem,
+  PageHeader,
   Spinner,
   Switch,
   Tooltip,
@@ -134,49 +136,60 @@ export function AutomationDetailPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-3 border-b border-line-subtle px-4">
-        <button
-          type="button"
-          onClick={() => navigate(back)}
-          className="flex items-center gap-1 text-body text-fg-muted hover:text-fg-default"
-        >
-          <Icon name="arrow-left" size={14} />
-          {t("automations.detail.back")}
-        </button>
-        <span className="min-w-0 flex-1 truncate text-fg-muted">
+      <PageHeader
+        wrap={false}
+        className="gap-3"
+        leading={
+          <button
+            type="button"
+            onClick={() => navigate(back)}
+            className="flex shrink-0 items-center gap-1 text-body-sm text-fg-muted hover:text-fg-default"
+          >
+            <Icon name="arrow-left" size={14} />
+            {t("automations.detail.back")}
+          </button>
+        }
+        actions={
+          <>
+            <Switch
+              checked={automation.enabled}
+              disabled={!canWrite || toggle.isPending}
+              aria-label={automation.title}
+              onCheckedChange={(enabled) =>
+                toggle.mutate({ automation, enabled })
+              }
+            />
+            {canWrite && (
+              <Menu
+                label={`${automation.title} ${t("automations.more")}`}
+                trigger={({ ref, toggle: openMenu }) => (
+                  <button
+                    ref={ref}
+                    type="button"
+                    aria-label={`${automation.title} ${t("automations.more")}`}
+                    onClick={openMenu}
+                    className="flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-muted"
+                  >
+                    <Icon name="ellipsis" />
+                  </button>
+                )}
+              >
+                <MenuItem
+                  danger
+                  icon={<Icon name="trash-2" />}
+                  onSelect={() => setDeleting(true)}
+                >
+                  {t("automations.delete")}
+                </MenuItem>
+              </Menu>
+            )}
+          </>
+        }
+      >
+        <span className="min-w-0 flex-1 truncate text-body-sm text-fg-muted">
           / {automation.title}
         </span>
-        <Switch
-          checked={automation.enabled}
-          disabled={!canWrite || toggle.isPending}
-          aria-label={automation.title}
-          onCheckedChange={(enabled) => toggle.mutate({ automation, enabled })}
-        />
-        {canWrite && (
-          <Menu
-            label={`${automation.title} ${t("automations.more")}`}
-            trigger={({ ref, toggle: openMenu }) => (
-              <button
-                ref={ref}
-                type="button"
-                aria-label={`${automation.title} ${t("automations.more")}`}
-                onClick={openMenu}
-                className="flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-surface-muted"
-              >
-                <Icon name="ellipsis" />
-              </button>
-            )}
-          >
-            <MenuItem
-              danger
-              icon={<Icon name="trash-2" />}
-              onSelect={() => setDeleting(true)}
-            >
-              {t("automations.delete")}
-            </MenuItem>
-          </Menu>
-        )}
-      </header>
+      </PageHeader>
 
       <div className="min-h-0 flex-1 overflow-auto p-6">
         {/* 主体最大宽 1200；≥900 时右侧为基础信息（240–280） */}
@@ -259,7 +272,7 @@ export function AutomationDetailPage() {
                   {t("automations.detail.noRuns")}
                 </p>
               ) : (
-                <ul className="flex flex-col divide-y divide-line-default rounded-xl border border-line-default">
+                <ul className="flex flex-col divide-y divide-line-subtle overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card">
                   {runItems.map((item) => (
                     <li key={item.id}>
                       <button
@@ -312,7 +325,7 @@ export function AutomationDetailPage() {
             )}
           </div>
 
-          <aside className="flex h-fit flex-col gap-3 rounded-xl border border-line-default p-4 text-body-sm">
+          <aside className="flex h-fit flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4 text-body-sm">
             <h2 className="font-medium">{t("automations.detail.basicInfo")}</h2>
             <Info
               label={t("automations.detail.agent")}
@@ -455,12 +468,12 @@ function TriggerRow({
   const t = useT();
   const kindLabel = t(`automations.trigger.kind.${trigger.kind}` as MessageKey);
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-line-default p-3">
+    <Card className="flex items-center gap-3 p-3">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-muted">
         <Icon name={triggerIcon(trigger.kind)} size={16} />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-body font-medium">{kindLabel}</div>
+        <div className="text-body-sm font-medium">{kindLabel}</div>
         <div className="truncate text-body-sm text-fg-muted">
           {triggerSummary(t, trigger, statuses)}
         </div>
@@ -471,7 +484,7 @@ function TriggerRow({
         aria-label={kindLabel}
         onCheckedChange={onToggle}
       />
-    </div>
+    </Card>
   );
 }
 
@@ -503,7 +516,7 @@ function DeliveryList({
   }
   return (
     <>
-      <ul className="flex flex-col divide-y divide-line-default rounded-xl border border-line-default">
+      <ul className="flex flex-col divide-y divide-line-subtle overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card">
         {items.map((item) => (
           <li key={item.id}>
             <button

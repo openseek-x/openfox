@@ -107,7 +107,7 @@ export function SpaceTarget({
         />
       </FormRow>
       {spaceId === NEW_SPACE && (
-        <div className="flex flex-col gap-3 rounded-xl border border-line-default p-4">
+        <div className="flex flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4">
           <FormRow label={t("imports.newSpace.name")}>
             <TextInput
               aria-label={t("imports.newSpace.name")}

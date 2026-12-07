@@ -179,7 +179,7 @@ export function ViewIconPicker({
               {t("views.icon.uploadUnavailable")}
             </p>
           ) : (
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-line-default py-6 text-body-sm text-fg-muted hover:bg-surface-hover">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-[10px] border border-dashed border-line-subtle py-6 text-body-sm text-fg-muted hover:bg-surface-hover">
               <Icon name="upload" size={20} />
               {uploading
                 ? t("views.icon.uploading")

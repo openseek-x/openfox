@@ -90,6 +90,7 @@ function mount(
     terminal?: boolean;
     failed?: boolean;
     usage?: Run["usage"];
+    compact?: boolean;
   } = {},
 ) {
   const client = new QueryClient({
@@ -120,7 +121,12 @@ function mount(
     <I18nProvider initialLocale="zh-CN">
       <ApiProvider api={api}>
         <QueryClientProvider client={client}>
-          <ContextUsage orgId="o1" runId="r1" effective={{ runtime, model }} />
+          <ContextUsage
+            compact={options.compact}
+            orgId="o1"
+            runId="r1"
+            effective={{ runtime, model }}
+          />
         </QueryClientProvider>
       </ApiProvider>
     </I18nProvider>
@@ -424,5 +430,27 @@ describe("ContextUsage", () => {
     expect(screen.getByText("↓ 1K tok")).toBeVisible();
     expect(screen.getByText("↑ 500 tok")).toBeVisible();
     expect(screen.queryByText(/缓存命中/)).toBeNull();
+  });
+
+  it("compact 模式在底栏渲染紧凑环形指示器并在提示中保留完整 Token 与上下文信息", () => {
+    mount([event(1, { current_tokens: 200, window_tokens: 1000 })], {
+      compact: true,
+      usage: {
+        input: 15200,
+        cached_input: 7600,
+        output: 800,
+        cache_write_input: 0,
+        reasoning_output: 0,
+      },
+    });
+    const indicator = screen.getByRole("status");
+    expect(indicator).toHaveAttribute("data-context-usage", "compact");
+    expect(indicator.getAttribute("title")).toContain("20%");
+    expect(indicator.getAttribute("title")).toContain("16K tok");
+    expect(indicator.getAttribute("title")).toContain("缓存命中 50%");
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "20",
+    );
   });
 });

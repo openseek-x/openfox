@@ -433,7 +433,7 @@ export function BrowserPanel({ session }: { session: BrowserSession }) {
               }
             }}
             className={cn(
-              "h-8 min-w-0 flex-1 rounded-lg! border-line-subtle! bg-surface-card! px-2.5 text-body-sm shadow-card",
+              "h-8 min-w-0 flex-1 rounded-lg! border-line-subtle! bg-surface-card! px-2.5 text-body-sm",
               !addressFocused && "[&_input]:text-center",
               (addressFocused ? Boolean(address) : hasRealUrl) && "pr-8",
             )}
@@ -745,7 +745,7 @@ export function BrowserPanel({ session }: { session: BrowserSession }) {
         ) : (
           (!active || active.url === "about:blank") && (
             <div className="flex h-full flex-col items-center justify-center gap-4 bg-surface-canvas/30 p-8 text-center">
-              <div className="flex size-12 items-center justify-center rounded-2xl border border-line-subtle bg-surface-card text-fg-muted shadow-card">
+              <div className="flex size-12 items-center justify-center rounded-2xl border border-line-subtle bg-surface-card text-fg-muted">
                 <Icon name="globe" size={20} />
               </div>
               <div className="space-y-1">

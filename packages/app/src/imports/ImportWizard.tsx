@@ -1119,7 +1119,7 @@ export function ImportWizard({
           <h2 className="mb-3 px-1 text-title font-semibold">
             {t("imports.wizard.providerTitle", { brand: displayBrand })}
           </h2>
-          <div className="rounded-xl border border-line-default bg-surface-card">
+          <div className="rounded-[10px] border border-line-subtle bg-surface-card">
             <nav
               aria-label={t("imports.wizard.steps")}
               className="overflow-x-auto border-b border-line-soft"
@@ -1172,7 +1172,7 @@ export function ImportWizard({
   return (
     <section
       aria-label={t("imports.wizard.title")}
-      className="flex rounded-xl border border-line-default bg-surface-card"
+      className="flex rounded-[10px] border border-line-subtle bg-surface-card"
     >
       <nav
         aria-label={t("imports.wizard.steps")}

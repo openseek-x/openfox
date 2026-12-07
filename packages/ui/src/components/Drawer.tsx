@@ -114,7 +114,7 @@ export function Drawer({
         style={{ width }}
         onKeyDown={modal ? undefined : (event) => closeOnEscape(event, onClose)}
         className={cn(
-          "absolute top-11 bottom-[9px] flex flex-col overflow-hidden rounded-xl border border-line-floating bg-surface-card shadow-dialog outline-none",
+          "absolute top-11 bottom-[9px] flex flex-col overflow-hidden rounded-xl border border-line-floating bg-surface-card shadow-drawer outline-none",
           !modal && "pointer-events-auto",
           "transition-transform duration-300 ease-drawer",
           side === "left" ? "left-[9px]" : "right-[9px]",
@@ -134,7 +134,7 @@ export function Drawer({
           />
           <h2
             id={titleId}
-            className="min-w-0 flex-1 truncate text-body font-semibold"
+            className="min-w-0 flex-1 truncate text-body-sm font-medium"
           >
             {title}
           </h2>

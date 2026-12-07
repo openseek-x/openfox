@@ -161,10 +161,10 @@ function ShortcutsBody({ prefs }: { prefs: UserPreferences }) {
                     update.mutate({ send_shortcut: option.value }, saveOptions);
                 }}
                 className={cn(
-                  "flex min-h-[68px] w-full items-center gap-3 rounded-xl border p-4 text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none",
+                  "flex min-h-[60px] w-full items-center gap-3 rounded-[10px] border px-4 py-3 text-left transition-[background-color,border-color] duration-150 motion-reduce:transition-none",
                   selected
-                    ? "border-primary/80 bg-surface-muted/75 shadow-card"
-                    : "border-line-soft bg-surface-card shadow-card hover:border-line-default hover:bg-surface-hover",
+                    ? "border-primary/65 bg-surface-muted/75"
+                    : "border-line-subtle bg-surface-card hover:border-line-default hover:bg-surface-hover/70",
                 )}
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">

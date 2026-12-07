@@ -365,7 +365,7 @@ export function CreateSpaceDialog({
                   setStep(nextStep("purpose", value)!);
                 }}
                 className={cn(
-                  "flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl border border-line-default px-2 text-body-sm hover:bg-surface-hover",
+                  "flex h-[72px] flex-col items-center justify-center gap-1.5 rounded-[10px] border border-line-subtle bg-surface-card px-2 text-body-sm transition-colors hover:border-line-default hover:bg-surface-hover/60",
                   purpose === value && "border-line-focus bg-surface-active",
                 )}
               >
@@ -593,7 +593,7 @@ export function CreateSpaceDialog({
                     aria-checked={visibility === value}
                     onClick={() => setVisibility(value)}
                     className={cn(
-                      "flex items-start gap-2 rounded-xl border border-line-default p-3 text-left hover:bg-surface-hover",
+                      "flex items-start gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-3 text-left transition-colors hover:border-line-default hover:bg-surface-hover/60",
                       visibility === value && "border-line-focus",
                     )}
                   >
@@ -680,7 +680,7 @@ function IterationModeDialog({
           <label
             key={value}
             className={cn(
-              "flex cursor-pointer items-start gap-2 rounded-xl border border-line-default p-3",
+              "flex cursor-pointer items-start gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-3 transition-colors hover:border-line-default hover:bg-surface-hover/60",
               mode === value && "border-line-focus",
             )}
           >

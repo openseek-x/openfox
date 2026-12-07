@@ -114,7 +114,7 @@ export function MembersNavigation({ orgId }: { orgId: string }) {
           )}
         </Menu>
       </div>
-      <label className="of-input-frame mx-1 mb-2 flex h-8 items-center gap-2 rounded-lg border border-line-soft bg-surface-card/90 px-2.5 text-body-sm shadow-card focus-within:border-line-focus focus-within:ring-2 focus-within:ring-line-focus/15">
+      <label className="of-input-frame mx-1 mb-2 flex h-8 items-center gap-2 rounded-lg border border-line-subtle bg-surface-card/90 px-2.5 text-body-sm focus-within:border-line-focus focus-within:ring-2 focus-within:ring-line-focus/15">
         <Icon name="search" className="text-fg-muted" />
         <input
           type="search"

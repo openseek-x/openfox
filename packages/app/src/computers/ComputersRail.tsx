@@ -297,7 +297,7 @@ function PopoverGroup({
 }
 
 const rowClass =
-  "flex w-full items-center gap-3 rounded-xl border border-line-default px-3 py-2.5 text-left hover:bg-surface-hover";
+  "flex w-full items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-3 py-2.5 text-left transition-colors hover:border-line-default hover:bg-surface-hover/60";
 
 function PopoverRow({
   device,

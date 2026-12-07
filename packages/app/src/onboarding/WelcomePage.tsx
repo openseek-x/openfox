@@ -68,7 +68,7 @@ export function WelcomePage() {
               {t("welcome.start")}
             </Button>
           </div>
-          <ol className="flex flex-col gap-3 rounded-xl border border-line-soft bg-surface-canvas p-5">
+          <ol className="flex flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-canvas p-5">
             <li className="text-body-sm text-fg-muted">
               {t("welcome.duration")}
             </li>

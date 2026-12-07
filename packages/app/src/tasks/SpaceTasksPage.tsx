@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 
 import type { TaskListQuery } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Button, Icon, Kbd, Spinner, cn } from "@openfox/ui";
+import { Button, Icon, Kbd, PageHeader, Spinner, cn } from "@openfox/ui";
 
 import { keys, useApi } from "../context";
 import { NotFoundPage } from "../pages/StatePages";
@@ -211,7 +211,21 @@ function SpaceTasksContent({
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-subtle px-4 py-1.5">
+      <PageHeader
+        className="gap-x-3 gap-y-1 py-1.5"
+        actions={
+          <Button
+            size="28"
+            disabled={Boolean(readOnlyReason)}
+            title={readOnlyReason || undefined}
+            leading={<Icon name="plus" />}
+            className="shrink-0 whitespace-nowrap"
+            onClick={() => create()}
+          >
+            {t("tasks.new")}
+          </Button>
+        }
+      >
         <nav
           aria-label={t("tasks.breadcrumb")}
           className="flex min-w-0 flex-1 items-center gap-1.5 text-body"
@@ -225,21 +239,11 @@ function SpaceTasksContent({
             size={12}
             className="shrink-0 text-fg-subtle"
           />
-          <h1 className="shrink-0 font-semibold text-fg-default">
+          <h1 className="shrink-0 font-medium text-fg-default">
             {t("tasks.title")}
           </h1>
         </nav>
-        <Button
-          size="28"
-          disabled={Boolean(readOnlyReason)}
-          title={readOnlyReason || undefined}
-          leading={<Icon name="plus" />}
-          className="shrink-0 whitespace-nowrap"
-          onClick={() => create()}
-        >
-          {t("tasks.new")}
-        </Button>
-      </header>
+      </PageHeader>
       <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b border-line-subtle px-4 py-1 text-body-sm">
         <div
           role="group"

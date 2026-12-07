@@ -9,12 +9,13 @@ import type {
 import { useT } from "@openfox/i18n";
 import {
   Button,
+  EmptyState,
   Icon,
   IconButton,
+  Menu,
+  MenuItem,
   Spinner,
   TextInput,
-  Tooltip,
-  cn,
 } from "@openfox/ui";
 
 import { EstimationContext } from "../spaces/EstimateField";
@@ -48,7 +49,7 @@ import {
 import { useTaskCounts, type Person, type TaskSource } from "./queries";
 import { TaskTable } from "./table/TaskTable";
 
-/** 空态 / 加载 / 失败的居中提示（Figma 空态模板） */
+/** 空态 / 加载 / 失败的居中提示（收口复用 @openfox/ui EmptyState） */
 export function TaskState({
   icon,
   title,
@@ -63,18 +64,13 @@ export function TaskState({
   busy?: boolean;
 }) {
   return (
-    <div
-      role={busy ? "status" : undefined}
-      aria-busy={busy || undefined}
-      className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center"
-    >
-      {icon}
-      <h2 className="text-title font-semibold tracking-[-0.01em] text-fg-default">
-        {title}
-      </h2>
-      {desc && <p className="max-w-md text-body-sm text-fg-muted">{desc}</p>}
-      {actions && <div className="mt-1 flex items-center gap-2">{actions}</div>}
-    </div>
+    <EmptyState
+      icon={icon}
+      title={title}
+      description={desc}
+      actions={actions}
+      busy={busy}
+    />
   );
 }
 
@@ -318,45 +314,53 @@ export function TaskWorkspace({
         <div
           role="toolbar"
           aria-label={t("tasks.toolbar")}
-          className="@container flex min-h-12 flex-wrap items-center gap-2 px-4 py-1"
+          className="@container flex min-h-11 flex-wrap items-center gap-1.5 border-b border-line-subtle px-4 py-1"
         >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 basis-[280px] flex-wrap items-center gap-1.5">
             {leading}
           </div>
-          {/* 可见布局分段控件：使用 role="group" + aria-pressed，避免与显示设置弹窗内 role="radio" 冲突 */}
-          <div
-            role="group"
-            aria-label={t("tasks.displayMenu.layout")}
-            className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full bg-surface-muted p-0.5"
+          {/* 单图标视图切换菜单：收敛顶栏工具区，与查找/筛选/显示/统计保持轻盈一致 */}
+          <Menu
+            label={t("tasks.displayMenu.layout")}
+            placement="bottom-end"
+            className="min-w-[144px]"
+            trigger={({ ref, toggle, open }) => {
+              const current =
+                layoutOptions.find((item) => item.id === display.layout) ??
+                layoutOptions[0]!;
+              return (
+                <IconButton
+                  ref={ref}
+                  label={t("tasks.displayMenu.layout")}
+                  tooltip={t(`tasks.displayMenu.${current.id}`)}
+                  icon={<Icon name={current.icon} />}
+                  variant="round"
+                  size="28"
+                  aria-haspopup="menu"
+                  aria-expanded={open}
+                  onClick={toggle}
+                />
+              );
+            }}
           >
             {layoutOptions.map((item) => {
               const selected = !statsOpen && display.layout === item.id;
-              const label = t(`tasks.displayMenu.${item.id}`);
               return (
-                <Tooltip key={item.id} content={label}>
-                  <button
-                    type="button"
-                    aria-label={label}
-                    aria-pressed={selected}
-                    onClick={() => {
-                      if (statsOpen) setStatsOpen(false);
-                      if (display.layout !== item.id)
-                        setDisplay({ ...display, layout: item.id });
-                    }}
-                    className={cn(
-                      "inline-flex h-7 items-center justify-center gap-1 rounded-full px-2 text-body-sm whitespace-nowrap transition-colors motion-reduce:transition-none",
-                      selected
-                        ? "bg-surface-card font-medium text-fg-default shadow-card"
-                        : "text-fg-secondary hover:text-fg-default",
-                    )}
-                  >
-                    <Icon name={item.icon} size={14} />
-                    <span className="hidden @3xl:inline">{label}</span>
-                  </button>
-                </Tooltip>
+                <MenuItem
+                  key={item.id}
+                  icon={<Icon name={item.icon} size={14} />}
+                  selected={selected}
+                  onSelect={() => {
+                    if (statsOpen) setStatsOpen(false);
+                    if (display.layout !== item.id)
+                      setDisplay({ ...display, layout: item.id });
+                  }}
+                >
+                  {t(`tasks.displayMenu.${item.id}`)}
+                </MenuItem>
               );
             })}
-          </div>
+          </Menu>
           <span ref={setBoardToolbar} className="contents" />
           {finding || find ? (
             <TextInput
@@ -385,6 +389,7 @@ export function TaskWorkspace({
               tooltip
               icon={<Icon name="search" />}
               variant="round"
+              size="28"
               onClick={() => setFinding(true)}
             />
           )}
@@ -421,6 +426,7 @@ export function TaskWorkspace({
             tooltip
             icon={<Icon name="bar-chart" />}
             variant="round"
+            size="28"
             active={statsOpen}
             aria-pressed={statsOpen}
             onClick={() => setStatsOpen((v) => !v)}

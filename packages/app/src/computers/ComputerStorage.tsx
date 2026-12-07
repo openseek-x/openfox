@@ -280,7 +280,7 @@ export function StorageSection({
           </div>
         </InfoCard>
       ) : (
-        <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-default px-4 py-3">
+        <div className="flex items-center gap-3 rounded-[10px] border border-dashed border-line-subtle px-4 py-3">
           <p className="min-w-0 flex-1 text-body-sm text-fg-muted">
             {t("connect.storage.empty")}
           </p>

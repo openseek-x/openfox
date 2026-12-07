@@ -7,7 +7,7 @@ import {
   type SlackOAuthSession,
 } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Button, Callout, Dialog } from "@openfox/ui";
+import { Button, Callout, Card, Dialog } from "@openfox/ui";
 import { useApi } from "../context";
 import { slackAuthorizeURL, slackError, slackReason } from "./slack-model";
 import { useSlackWrite } from "./slack-hooks";
@@ -186,7 +186,7 @@ export function SlackComplete({
   const t = useT();
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface-app p-6">
-      <div className="flex w-full max-w-[560px] flex-col gap-4 rounded-xl border border-line-default bg-surface-card p-6">
+      <Card className="flex w-full max-w-[560px] flex-col gap-4 p-6">
         <h1 className="text-title font-medium">
           {t("integrations.slack.session")}
         </h1>
@@ -201,7 +201,7 @@ export function SlackComplete({
         >
           {t("integrations.slack.return")}
         </Link>
-      </div>
+      </Card>
     </main>
   );
 }

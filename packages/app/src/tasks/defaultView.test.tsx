@@ -189,12 +189,20 @@ it("keeps space default active when switching toolbar layouts without a shared d
   const user = userEvent.setup();
   const defaultTab = await screen.findByRole("button", { name: "空间默认" });
   expect(defaultTab).toHaveAttribute("aria-pressed", "true");
-  // 工具栏直接暴露 4 种布局切换，切换列表不误退到个人视图
-  const layoutGroup = screen.getByRole("group", { name: "布局" });
-  await user.click(within(layoutGroup).getByRole("button", { name: "列表" }));
+  // 工具栏通过单图标布局菜单切换 4 种视图，切换列表不误退到个人视图
+  await user.click(screen.getByRole("button", { name: "布局" }));
+  const layoutMenu = screen.getByRole("menu", { name: "布局" });
+  await user.click(
+    within(layoutMenu).getByRole("menuitemradio", { name: "列表" }),
+  );
+  await user.click(screen.getByRole("button", { name: "布局" }));
   expect(
-    within(layoutGroup).getByRole("button", { name: "列表" }),
-  ).toHaveAttribute("aria-pressed", "true");
+    within(screen.getByRole("menu", { name: "布局" })).getByRole(
+      "menuitemradio",
+      { name: "列表" },
+    ),
+  ).toHaveAttribute("aria-checked", "true");
+  await user.keyboard("{Escape}");
   expect(screen.getByRole("button", { name: "空间默认" })).toHaveAttribute(
     "aria-pressed",
     "true",

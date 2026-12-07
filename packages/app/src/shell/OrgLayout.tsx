@@ -398,6 +398,8 @@ function TitleBar({
           <Icon name={navigationOpen ? "panel-left-close" : "panel-left"} />
         }
         size="28"
+        variant="ghost"
+        className="text-fg-muted"
         aria-expanded={navigationOpen}
         aria-controls={navigationIsDrawer ? undefined : "org-sidebar-panel"}
         aria-haspopup={navigationIsDrawer ? "dialog" : undefined}
@@ -701,193 +703,198 @@ function Navigation({
   return (
     <nav
       aria-label={t("shell.a11y.navigation")}
-      className="relative flex min-w-0 flex-1 flex-col overflow-y-auto px-1.5 pt-1.5 pb-3"
+      className="relative flex min-w-0 flex-1 flex-col overflow-hidden"
     >
-      <div className="flex h-11 shrink-0 items-center gap-1 pr-1 pl-2.5">
+      <div className="flex h-11 shrink-0 items-center gap-1 px-2.5 pt-1">
         <h2 className="min-w-0 flex-1 truncate text-body font-semibold tracking-[-0.01em] text-fg-default">
           {t("shell.home")}
         </h2>
         {showNewTask && <NewTaskButton orgId={orgId} />}
       </div>
-      <div className="flex flex-col gap-0.5">
-        <NavRow
-          to={`${base}/inbox`}
-          icon="inbox"
-          label={t("shell.inbox")}
-          trailing={
-            unread > 0 ? (
-              <Badge
-                tone={inbox.data?.inbox_important_unread ? "danger" : "neutral"}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-3">
+        <div className="flex flex-col gap-0.5">
+          <NavRow
+            to={`${base}/inbox`}
+            icon="inbox"
+            label={t("shell.inbox")}
+            trailing={
+              unread > 0 ? (
+                <Badge
+                  tone={
+                    inbox.data?.inbox_important_unread ? "danger" : "neutral"
+                  }
+                >
+                  {unread}
+                </Badge>
+              ) : undefined
+            }
+          />
+          <NavRow
+            to={`${base}/my-tasks`}
+            icon="user-check"
+            label={t("shell.myTasks")}
+          />
+          <NavRow
+            to={`${base}/assistant`}
+            icon="bot-face"
+            label={t("shell.assistant")}
+          />
+          <NavRow
+            to={`${base}/agents`}
+            icon="bot"
+            label={t("shell.allAgents")}
+            title={t("shell.allAgentsHint")}
+          />
+          <NavRow
+            to={`${base}/market`}
+            icon="store"
+            label={t("shell.market")}
+            title={t("shell.marketHint")}
+          />
+        </div>
+
+        {spaces.data?.some((space) => space.triage_favorited) && (
+          <>
+            <SectionLabel label={t("chat.list.favorites")} />
+            {spaces.data
+              .filter((space) => space.triage_favorited)
+              .map((space) => (
+                <NavRow
+                  key={space.id}
+                  to={`${base}/spaces/${space.id}/triage`}
+                  icon="star"
+                  label={`${t("spaces.triage.title")} · ${space.name}`}
+                />
+              ))}
+          </>
+        )}
+        <div className="group flex items-center pr-1">
+          <SectionLabel label={t("shell.chat")} />
+          {/* 「+」平时隐藏，悬停分组行或展开浮层时出现（与「我的空间」分组行一致） */}
+          <span className="of-row-actions mt-3 ml-auto">
+            <NewChatButton orgId={orgId} variant="section" />
+          </span>
+        </div>
+        <DirectChatList orgId={orgId} compact rail="home" />
+        {conversations.isLoading ? (
+          <RowsSkeleton rows={2} />
+        ) : conversations.list.length === 0 ? (
+          <p className="px-2.5 py-1 text-body-sm text-fg-muted">
+            {conversations.isError
+              ? t("chat.list.loadFailed")
+              : t("chat.list.noAgentConversations")}
+          </p>
+        ) : (
+          conversations.list
+            .slice(0, 5)
+            .map((item) => (
+              <ConversationItem
+                key={item.id}
+                to={conversationDestination(orgId, item, "home")}
+                conversation={item}
+                selected={conversationId === item.id}
+              />
+            ))
+        )}
+
+        <div ref={spaceRef} className="group flex items-center pr-1">
+          <SectionLabel
+            label={t("shell.mySpaces")}
+            open={spacesOpen}
+            onToggle={() => setSpacesOpen((v) => !v)}
+          />
+          {/* 阶段 3a · 「+」平时隐藏，悬停分组行时出现（Figma 页 10 · 0.5） */}
+          <span className="of-row-actions mt-3 ml-auto">
+            <JoinOrCreateSpace orgId={orgId} variant="icon" />
+          </span>
+        </div>
+        {spacesOpen &&
+          // 阶段 3a：只列已加入的空间，按个人顺序（服务端已排序）
+          joinedSpaces(spaces.data).map((space) => (
+            <div key={space.id} className="flex flex-col gap-0.5">
+              {/* 点空间名折叠 / 展开它的子项，状态按组织存在本机 */}
+              <button
+                type="button"
+                aria-expanded={!collapsedSpaces.includes(space.id)}
+                onClick={() => toggleSpace(space.id)}
+                className="group/space flex h-[30px] items-center gap-2 rounded-lg pr-1.5 pl-2 text-left text-body-sm font-medium text-fg-secondary transition-colors duration-100 hover:bg-surface-sidebar-hover hover:text-fg-default motion-reduce:transition-none"
               >
-                {unread}
-              </Badge>
-            ) : undefined
-          }
-        />
-        <NavRow
-          to={`${base}/my-tasks`}
-          icon="user-check"
-          label={t("shell.myTasks")}
-        />
-        <NavRow
-          to={`${base}/assistant`}
-          icon="bot-face"
-          label={t("shell.assistant")}
-        />
-        <NavRow
-          to={`${base}/agents`}
-          icon="bot"
-          label={t("shell.allAgents")}
-          title={t("shell.allAgentsHint")}
-        />
-        <NavRow
-          to={`${base}/market`}
-          icon="store"
-          label={t("shell.market")}
-          title={t("shell.marketHint")}
-        />
-      </div>
-
-      {spaces.data?.some((space) => space.triage_favorited) && (
-        <>
-          <SectionLabel label={t("chat.list.favorites")} />
-          {spaces.data
-            .filter((space) => space.triage_favorited)
-            .map((space) => (
-              <NavRow
-                key={space.id}
-                to={`${base}/spaces/${space.id}/triage`}
-                icon="star"
-                label={`${t("spaces.triage.title")} · ${space.name}`}
-              />
-            ))}
-        </>
-      )}
-      <div className="group flex items-center pr-1">
-        <SectionLabel label={t("shell.chat")} />
-        {/* 「+」平时隐藏，悬停分组行或展开浮层时出现（与「我的空间」分组行一致） */}
-        <span className="of-row-actions mt-3 ml-auto">
-          <NewChatButton orgId={orgId} variant="section" />
-        </span>
-      </div>
-      <DirectChatList orgId={orgId} compact rail="home" />
-      {conversations.isLoading ? (
-        <RowsSkeleton rows={2} />
-      ) : conversations.list.length === 0 ? (
-        <p className="px-2.5 py-1 text-body-sm text-fg-muted">
-          {conversations.isError
-            ? t("chat.list.loadFailed")
-            : t("chat.list.noAgentConversations")}
-        </p>
-      ) : (
-        conversations.list
-          .slice(0, 5)
-          .map((item) => (
-            <ConversationItem
-              key={item.id}
-              to={conversationDestination(orgId, item, "home")}
-              conversation={item}
-              selected={conversationId === item.id}
-            />
-          ))
-      )}
-
-      <div ref={spaceRef} className="group flex items-center pr-1">
-        <SectionLabel
-          label={t("shell.mySpaces")}
-          open={spacesOpen}
-          onToggle={() => setSpacesOpen((v) => !v)}
-        />
-        {/* 阶段 3a · 「+」平时隐藏，悬停分组行时出现（Figma 页 10 · 0.5） */}
-        <span className="of-row-actions mt-3 ml-auto">
-          <JoinOrCreateSpace orgId={orgId} variant="icon" />
-        </span>
-      </div>
-      {spacesOpen &&
-        // 阶段 3a：只列已加入的空间，按个人顺序（服务端已排序）
-        joinedSpaces(spaces.data).map((space) => (
-          <div key={space.id} className="flex flex-col gap-0.5">
-            {/* 点空间名折叠 / 展开它的子项，状态按组织存在本机 */}
-            <button
-              type="button"
-              aria-expanded={!collapsedSpaces.includes(space.id)}
-              onClick={() => toggleSpace(space.id)}
-              className="group/space flex h-[30px] items-center gap-2 rounded-lg pr-1.5 pl-2 text-left text-body-sm font-medium text-fg-secondary transition-colors duration-100 hover:bg-surface-sidebar-hover hover:text-fg-default motion-reduce:transition-none"
-            >
-              <SpaceIcon icon={space.icon} />
-              <span className="truncate">{space.name}</span>
-              {space.visibility === "private" && (
-                <Icon
-                  name="lock"
-                  size={12}
-                  className="text-fg-muted"
-                  label={t("spaces.access.private")}
-                />
-              )}
-              <Icon
-                name="chevron-down"
-                size={12}
-                className={cn(
-                  "shrink-0 text-fg-muted transition-transform",
-                  collapsedSpaces.includes(space.id)
-                    ? "-rotate-90"
-                    : "pointer-fine:opacity-0 pointer-fine:group-hover/space:opacity-100 pointer-fine:group-focus-visible/space:opacity-100",
+                <SpaceIcon icon={space.icon} />
+                <span className="truncate">{space.name}</span>
+                {space.visibility === "private" && (
+                  <Icon
+                    name="lock"
+                    size={12}
+                    className="text-fg-muted"
+                    label={t("spaces.access.private")}
+                  />
                 )}
-              />
-            </button>
-            {!collapsedSpaces.includes(space.id) && (
-              <div className="ml-[15px] flex flex-col gap-0.5 border-l border-line-subtle pl-2">
-                <NavRow
-                  to={`${base}/spaces/${space.id}/tasks`}
-                  icon="square-check"
-                  label={t("shell.space.tasks")}
+                <Icon
+                  name="chevron-down"
+                  size={12}
+                  className={cn(
+                    "shrink-0 text-fg-muted transition-transform",
+                    collapsedSpaces.includes(space.id)
+                      ? "-rotate-90"
+                      : "pointer-fine:opacity-0 pointer-fine:group-hover/space:opacity-100 pointer-fine:group-focus-visible/space:opacity-100",
+                  )}
                 />
-                {/* 任务的下一级：迭代 / 分拣台 / 视图 / 专项（Figma 03 页 S5a） */}
-                <SpaceTaskNav
-                  orgId={orgId}
-                  spaceId={space.id}
-                  features={space.features}
-                />
-                <NavRow
-                  to={`${base}/spaces/${space.id}/agents`}
-                  icon="bot"
-                  label={t("shell.space.agents")}
-                  title={t("shell.space.agentsHint")}
-                />
-                {/* 阶段 5a · Agent 自动化（Figma 侧栏：Agents / Agent 自动化 / 文档库 / 技能） */}
-                <NavRow
-                  to={`${base}/spaces/${space.id}/automations`}
-                  icon="zap"
-                  label={t("automations.navLabel")}
-                  title={t("automations.navSubtitle")}
-                />
-                <NavRow
-                  to={`${base}/spaces/${space.id}/docs`}
-                  icon="book-open"
-                  label={t("shell.space.docs")}
-                />
-                <NavRow
-                  to={`${base}/spaces/${space.id}/skills`}
-                  icon="sparkles"
-                  label={t("shell.space.skills")}
-                />
-                {/* 空间「空间设置」：空间设置快捷菜单（Figma 03 页 S5b） */}
-                <SpaceMoreMenu orgId={orgId} spaceId={space.id} />
-              </div>
-            )}
-          </div>
-        ))}
+              </button>
+              {!collapsedSpaces.includes(space.id) && (
+                <div className="ml-[15px] flex flex-col gap-0.5 border-l border-line-subtle pl-2">
+                  <NavRow
+                    to={`${base}/spaces/${space.id}/tasks`}
+                    icon="square-check"
+                    label={t("shell.space.tasks")}
+                  />
+                  {/* 任务的下一级：迭代 / 分拣台 / 视图 / 专项（Figma 03 页 S5a） */}
+                  <SpaceTaskNav
+                    orgId={orgId}
+                    spaceId={space.id}
+                    features={space.features}
+                  />
+                  <NavRow
+                    to={`${base}/spaces/${space.id}/agents`}
+                    icon="bot"
+                    label={t("shell.space.agents")}
+                    title={t("shell.space.agentsHint")}
+                  />
+                  {/* 阶段 5a · Agent 自动化（Figma 侧栏：Agents / Agent 自动化 / 文档库 / 技能） */}
+                  <NavRow
+                    to={`${base}/spaces/${space.id}/automations`}
+                    icon="zap"
+                    label={t("automations.navLabel")}
+                    title={t("automations.navSubtitle")}
+                  />
+                  <NavRow
+                    to={`${base}/spaces/${space.id}/docs`}
+                    icon="book-open"
+                    label={t("shell.space.docs")}
+                  />
+                  <NavRow
+                    to={`${base}/spaces/${space.id}/skills`}
+                    icon="sparkles"
+                    label={t("shell.space.skills")}
+                  />
+                  {/* 空间「空间设置」：空间设置快捷菜单（Figma 03 页 S5b） */}
+                  <SpaceMoreMenu orgId={orgId} spaceId={space.id} />
+                </div>
+              )}
+            </div>
+          ))}
 
-      <div className="flex shrink-0 flex-col gap-1 pb-3">
-        <SectionLabel label={t("shell.organization")} />
-        <NavRow
-          to={`${base}/settings/integrations`}
-          icon="puzzle"
-          label={t("shell.integrations")}
-        />
+        <div className="flex shrink-0 flex-col gap-1 pb-2">
+          <SectionLabel label={t("shell.organization")} />
+          <NavRow
+            to={`${base}/settings/integrations`}
+            icon="puzzle"
+            label={t("shell.integrations")}
+          />
+        </div>
       </div>
 
-      <div className="mt-auto flex flex-col gap-1 border-t border-line-subtle pt-2">
+      {/* 固定底栏：独立于上方滚动区，避免窄高窗口下半截裁切进阶指引 */}
+      <div className="flex shrink-0 flex-col gap-1 border-t border-line-subtle px-1.5 py-2">
         {/* 阶段 4c · 进阶指引入口可在开始使用页隐藏（只影响本机）；阶段 8f 起就地展开 */}
         <AdvancedGuide
           orgId={orgId}

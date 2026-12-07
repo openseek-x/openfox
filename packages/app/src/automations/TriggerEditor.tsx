@@ -52,7 +52,7 @@ export function TriggerEditor({
   return (
     <section
       aria-label={`${t("automations.form.triggersLabel")} ${index + 1}`}
-      className="flex flex-col gap-3 rounded-xl border border-line-default p-4"
+      className="flex flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4"
     >
       {/* 头部：序号与删除；下方的触发方式 Select 与卡片内容等宽，弹层宽度跟随它 */}
       <div className="flex items-center gap-2">

@@ -6,7 +6,7 @@ export function Message({ className, ...props }: ComponentProps<"div">) {
     <div
       {...props}
       data-slot="message"
-      className={cn("group/message flex min-w-0 flex-col gap-2", className)}
+      className={cn("group/message flex min-w-0 flex-col gap-1.5", className)}
     />
   );
 }
@@ -23,7 +23,7 @@ export function MessageContent({
       className={cn(
         "min-w-0 text-body leading-6 [overflow-wrap:anywhere]",
         variant === "user"
-          ? "max-w-[85%] rounded-2xl rounded-br-md bg-surface-muted/85 px-4 py-2.5 whitespace-pre-wrap"
+          ? "max-w-[85%] rounded-2xl rounded-br-md bg-surface-muted/85 px-3.5 py-2 whitespace-pre-wrap"
           : "w-full",
         className,
       )}
@@ -37,7 +37,7 @@ export function MessageActions({ className, ...props }: ComponentProps<"div">) {
       {...props}
       data-slot="message-actions"
       className={cn(
-        "flex min-h-7 flex-wrap items-center gap-1 text-caption text-fg-muted [&>span]:ml-2",
+        "flex min-h-6 flex-wrap items-center gap-1 text-caption text-fg-muted [&>span]:ml-1.5",
         className,
       )}
     />

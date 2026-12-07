@@ -115,6 +115,7 @@ export function Composer({
   showAssistantActions,
   landingComposer,
   workDirectory,
+  contextIndicator,
   notice,
   slashAgent,
 }: {
@@ -144,6 +145,8 @@ export function Composer({
   showAssistantActions?: boolean;
   landingComposer?: boolean;
   workDirectory?: ReactNode;
+  /** 底栏右侧紧凑上下文占用环形指示器 */
+  contextIndicator?: ReactNode;
   notice?: ReactNode;
   /** 阶段 12f · 斜杠菜单用的 Agent 详情（绑定技能、电脑与 Runtime）；小队对话与拿不到时不启用 */
   slashAgent?: SpaceAgent;
@@ -894,6 +897,7 @@ export function Composer({
               </>
             )}
           </div>
+          {contextIndicator}
           <IconButton
             ref={quickAnchor}
             label={t("chat.composer.quickReply")}

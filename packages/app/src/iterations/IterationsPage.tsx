@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 
 import type { Iteration } from "@openfox/api";
 import { useI18n, useT } from "@openfox/i18n";
-import { Button, Icon, Segmented, Spinner } from "@openfox/ui";
+import { Button, Icon, PageHeader, Segmented, Spinner } from "@openfox/ui";
 
 import { SpacePageTitle } from "../spaces/SpacePageTitle";
 import { useSpaceDetail } from "../spaces/queries";
@@ -82,7 +82,29 @@ export function IterationsPage() {
   const nextPlanned = iterations.find((item) => item.status === "planned");
   return (
     <div className="flex h-full flex-col">
-      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line-subtle px-4 py-1">
+      <PageHeader
+        actions={
+          <>
+            {canManage && (
+              <Link
+                className="text-body-sm text-fg-muted hover:text-fg-default"
+                to={settingsLink}
+              >
+                {t("spaces.iteration.mode")}
+              </Link>
+            )}
+            {canManage && manual && (
+              <Button
+                size="28"
+                leading={<Icon name="plus" />}
+                onClick={() => setCreating(true)}
+              >
+                {t("spaces.iteration.newIteration")}
+              </Button>
+            )}
+          </>
+        }
+      >
         <SpacePageTitle
           space={space.data.name}
           title={t("spaces.iteration.title")}
@@ -97,26 +119,7 @@ export function IterationsPage() {
           ]}
           className="ml-2"
         />
-        <div className="ml-auto flex items-center gap-2">
-          {canManage && (
-            <Link
-              className="text-body-sm text-fg-muted hover:text-fg-default"
-              to={settingsLink}
-            >
-              {t("spaces.iteration.mode")}
-            </Link>
-          )}
-          {canManage && manual && (
-            <Button
-              size="28"
-              leading={<Icon name="plus" />}
-              onClick={() => setCreating(true)}
-            >
-              {t("spaces.iteration.newIteration")}
-            </Button>
-          )}
-        </div>
-      </header>
+      </PageHeader>
       {retired && (
         <div className="px-4 pt-3">
           <RetiredBanner message={t("spaces.task.retiredBanner")} />
@@ -124,7 +127,7 @@ export function IterationsPage() {
       )}
       <div className="min-h-0 flex-1 overflow-auto p-4">
         {!manual && scope === "current" && !list.isLoading && !hasActive && (
-          <p className="mx-auto mb-3 max-w-[900px] rounded-xl bg-surface-muted px-4 py-3 text-body-sm text-fg-muted">
+          <p className="mx-auto mb-3 max-w-[900px] rounded-[10px] border border-line-subtle bg-surface-muted/60 px-4 py-3 text-body-sm text-fg-muted">
             {nextPlanned
               ? t("spaces.iteration.cooldownNotice", {
                   date: formatIterationRange(
@@ -196,7 +199,7 @@ function IterationRow({
   const t = useT();
   const counts = iterationCounts(item);
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-line-soft bg-surface-card px-4 py-3 shadow-card transition-[border-color,background-color] duration-150 hover:border-line-strong hover:bg-surface-hover/50 motion-reduce:transition-none">
+    <li className="flex items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3 transition-[border-color,background-color] duration-150 hover:border-line-default hover:bg-surface-hover/60 motion-reduce:transition-none">
       <Link
         to={`/o/${orgId}/spaces/${spaceId}/iterations/${item.id}`}
         className="flex min-w-0 flex-1 items-center gap-3"

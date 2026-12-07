@@ -38,7 +38,7 @@ export function DraftAnnotations({
   return (
     <section
       aria-label={t("artifacts.review.chatComments")}
-      className="mb-2 overflow-hidden rounded-2xl border border-line-subtle bg-surface-card shadow-card"
+      className="mb-2 overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card"
     >
       <div className="flex items-center gap-1.5 border-b border-line-subtle bg-surface-canvas/70 px-3 py-1.5 text-caption font-medium text-fg-muted">
         <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />

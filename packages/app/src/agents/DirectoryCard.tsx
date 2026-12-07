@@ -2,6 +2,7 @@ import type { AgentDirectoryEntry } from "@openfox/api";
 import { useT } from "@openfox/i18n";
 import {
   Badge,
+  Card,
   Icon,
   IconButton,
   Menu,
@@ -73,15 +74,16 @@ export function DirectoryCard({
         : t("agents.status.offline");
   const statusTone = unbound ? "warning" : entry.online ? "success" : "muted";
   return (
-    <div
-      className="group relative flex min-h-[76px] items-center gap-3 rounded-xl border border-line-soft bg-surface-card px-4 py-2.5 shadow-card transition-[border-color,background-color,box-shadow] duration-150 hover:border-line-strong hover:bg-surface-hover/60 focus-within:border-line-strong focus-within:bg-surface-hover/60 has-[[aria-expanded=true]]:border-line-strong has-[[aria-expanded=true]]:bg-surface-hover/60 motion-reduce:transition-none"
+    <Card
+      variant="interactive"
+      className="group relative flex min-h-[76px] items-center gap-3 px-4 py-2.5 focus-within:border-line-default focus-within:bg-surface-hover/60 has-[[aria-expanded=true]]:border-line-default has-[[aria-expanded=true]]:bg-surface-hover/60"
       data-testid={`directory-card-${entry.id}`}
     >
       <button
         type="button"
         aria-label={entry.name}
         onClick={() => actions.onOpen(entry)}
-        className="absolute inset-0 rounded-xl"
+        className="absolute inset-0 rounded-[10px]"
       />
       {crew ? (
         <CrewAvatar
@@ -160,7 +162,7 @@ export function DirectoryCard({
         </div>
       </div>
       <div className="of-row-actions relative flex shrink-0 items-center gap-1 pointer-fine:absolute pointer-fine:group-hover:relative pointer-fine:group-focus-within:relative pointer-fine:has-[[aria-expanded=true]]:relative">
-        <div className="flex h-7 items-center rounded-md border border-line-default bg-surface-card">
+        <div className="flex h-7 items-center rounded-md border border-line-subtle bg-surface-card">
           <button
             type="button"
             aria-disabled={noChat || undefined}
@@ -258,6 +260,6 @@ export function DirectoryCard({
           </MenuItem>
         </Menu>
       </div>
-    </div>
+    </Card>
   );
 }
