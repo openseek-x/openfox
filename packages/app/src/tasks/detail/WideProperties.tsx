@@ -34,22 +34,22 @@ function PropertySection({
   const [open, setOpen] = useState(true);
   const id = useId();
   return (
-    <section className="rounded-xl border border-line-soft bg-surface-canvas/40">
+    <section className="border-t border-line-subtle pt-3">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="flex h-9 w-full items-center justify-between rounded-xl px-3 text-caption font-semibold text-fg-muted transition-colors duration-100 hover:bg-surface-hover hover:text-fg-secondary motion-reduce:transition-none"
+        className="mb-1 flex h-7 items-center gap-1 rounded-md px-2 text-caption font-medium text-fg-muted transition-colors duration-100 hover:bg-surface-hover hover:text-fg-secondary motion-reduce:transition-none"
       >
-        {title}
+        <span>{title}</span>
         <Icon
           name={open ? "chevron-down" : "chevron-right"}
-          size={14}
-          className="text-fg-muted"
+          size={12}
+          className="text-fg-subtle"
         />
       </button>
-      <div id={id} hidden={!open} className="px-1 pb-2">
+      <div id={id} hidden={!open} className="pb-2">
         {children}
       </div>
     </section>

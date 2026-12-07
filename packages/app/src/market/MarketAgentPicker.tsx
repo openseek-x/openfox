@@ -136,7 +136,7 @@ export function MarketAgentPicker({
       width={640}
       className="h-[min(38rem,calc(100dvh-2rem))] gap-0! overflow-hidden rounded-[14px]! p-0! [&>div]:flex [&>div]:min-h-0 [&>div]:flex-1 [&>div]:flex-col"
     >
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line-default px-4">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
         <IconButton
           label={t("common.back")}
           icon={<Icon name="arrow-left" />}
@@ -144,7 +144,7 @@ export function MarketAgentPicker({
           onClick={onBack}
         />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-body font-semibold">{title}</h3>
+          <h3 className="truncate text-body font-medium">{title}</h3>
           <p className="truncate text-caption text-fg-muted">{name}</p>
         </div>
         <IconButton
@@ -180,7 +180,7 @@ export function MarketAgentPicker({
             placeholder={t("market.skill.agentSearch")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-8 w-full rounded-full border border-line-default bg-surface-card pr-3 pl-8 text-body outline-none focus:border-accent"
+            className="h-8 w-full rounded-full border border-line-soft bg-surface-card pr-3 pl-8 text-body-sm outline-none focus:border-accent"
           />
         </label>
         <div className="mt-3 flex flex-col gap-0.5">
@@ -261,7 +261,7 @@ export function MarketAgentPicker({
           )}
         </div>
       </div>
-      <footer className="flex shrink-0 justify-end border-t border-line-default px-6 py-3">
+      <footer className="flex shrink-0 justify-end border-t border-line-subtle px-6 py-3">
         <Button
           size="28"
           loading={busy}

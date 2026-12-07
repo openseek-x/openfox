@@ -90,7 +90,7 @@ export function SharedSnapshotPage() {
   return (
     <div className="min-h-screen bg-surface-app">
       <main className="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-10">
-        <header className="flex flex-col gap-1.5 rounded-2xl border border-line-floating bg-surface-card p-6 shadow-card">
+        <header className="flex flex-col gap-1.5 rounded-[10px] border border-line-subtle bg-surface-card p-6">
           <h1 className="text-subheading font-semibold tracking-[-0.015em] break-words text-fg-default">
             {data.title}
           </h1>
@@ -131,7 +131,7 @@ function SnapshotItem({
   return (
     <li
       id={`item-${index}`}
-      className="flex flex-col gap-1.5 rounded-xl border border-line-floating bg-surface-card px-5 py-4 shadow-card"
+      className="flex flex-col gap-1.5 rounded-[10px] border border-line-subtle bg-surface-card px-5 py-4"
     >
       <div className="flex items-center gap-2 text-body-sm">
         <span className="font-medium">{item.author}</span>

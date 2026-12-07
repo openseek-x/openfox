@@ -350,10 +350,16 @@ test("artifact reader: dark HTML, light Markdown, narrow panel and source switch
   await expect(info.locator("time")).toHaveAttribute("datetime", ts);
   await page.keyboard.press("Escape");
   await expect(info).toHaveCount(0);
-  await expect(page.getByText("936K tok", { exact: true })).toBeVisible();
-  await expect(page.getByText("缓存命中 91%", { exact: true })).toBeVisible();
+  const usage = page
+    .locator('[data-slot="prompt-input"]')
+    .locator('[data-context-usage="compact"]');
+  await usage.focus();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toContainText("936K tok");
+  await expect(tooltip).toContainText("缓存命中 91%");
   await expect(
-    page.getByRole("progressbar", { name: "上下文" }),
+    usage.getByRole("progressbar", { name: "上下文" }),
   ).toHaveAttribute("aria-valuenow", "5");
   await expect(
     page.getByText("有效模型与变量来源", { exact: true }),

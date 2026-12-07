@@ -17,6 +17,7 @@ import {
   MenuItem,
   MenuLabel,
   MenuSeparator,
+  PageHeader,
   Popover,
   useToast,
   type IconName,
@@ -68,8 +69,10 @@ function useTicker(active: boolean) {
 /** 状态徽标：已完成 / 工作中 · 计时 / 执行异常 / 等你回复 / 等你审阅 / 排队中 */
 export function StatusBadge({
   conversation,
+  compactWhenNarrow = false,
 }: {
   conversation: ConversationSummary;
+  compactWhenNarrow?: boolean;
 }) {
   const t = useT();
   const status = displayStatus(conversation);
@@ -80,15 +83,21 @@ export function StatusBadge({
   const elapsed = working
     ? elapsedMs(conversation.run?.started_at, new Date(now))
     : null;
+  const label =
+    elapsed !== null
+      ? t("chat.header.working", {
+          status: t(meta.label),
+          duration: formatDuration(elapsed, t),
+        })
+      : t(meta.label);
   return (
-    <Badge tone={meta.tone} className="shrink-0 gap-1 whitespace-nowrap">
+    <Badge tone={meta.tone} title={compactWhenNarrow ? label : undefined}>
       <Icon name={meta.icon} size={12} />
-      {elapsed !== null
-        ? t("chat.header.working", {
-            status: t(meta.label),
-            duration: formatDuration(elapsed, t),
-          })
-        : t(meta.label)}
+      {compactWhenNarrow ? (
+        <span className="sr-only @lg:not-sr-only">{label}</span>
+      ) : (
+        label
+      )}
     </Badge>
   );
 }
@@ -98,10 +107,12 @@ export function ConversationStatusMenu({
   conversation,
   onDetails,
   readOnly = false,
+  compactWhenNarrow = false,
 }: {
   conversation: ConversationSummary;
   onDetails?: () => void;
   readOnly?: boolean;
+  compactWhenNarrow?: boolean;
 }) {
   const t = useT();
   const me = useMe();
@@ -125,8 +136,13 @@ export function ConversationStatusMenu({
       invalidateConversation(client, orgId, conversation.id);
     },
   });
-  if (!canMark && !onDetails)
-    return <StatusBadge conversation={conversation} />;
+  const badge = (
+    <StatusBadge
+      conversation={conversation}
+      compactWhenNarrow={compactWhenNarrow}
+    />
+  );
+  if (!canMark && !onDetails) return badge;
   const label = t(
     onDetails ? "tasks.detail.statusActions" : "tasks.detail.markConversation",
   );
@@ -150,7 +166,7 @@ export function ConversationStatusMenu({
           {status === "IDLE" || status === "ABORTED" ? (
             <Icon name="ellipsis" size={16} className="text-fg-muted" />
           ) : (
-            <StatusBadge conversation={conversation} />
+            badge
           )}
         </button>
       )}
@@ -464,7 +480,7 @@ export function ConversationHeader({
     : [];
 
   return (
-    <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle px-4">
+    <PageHeader wrap={false} compact className="px-4">
       <AgentAvatar
         agentId={agent.id}
         name={agent.name}
@@ -474,7 +490,7 @@ export function ConversationHeader({
       />
       <span
         title={crew?.name ?? agent.name}
-        className="min-w-0 max-w-[40%] truncate text-body font-semibold text-fg-default"
+        className="min-w-0 max-w-[40%] truncate text-body font-medium text-fg-default"
       >
         {crew?.name ?? agent.name}
       </span>
@@ -635,6 +651,6 @@ export function ConversationHeader({
         />
       )}
       {workspaceReview.dialog}
-    </header>
+    </PageHeader>
   );
 }

@@ -112,7 +112,7 @@ export function QuickCommandGroup({
           items={items.map((item) => item.id)}
           strategy={verticalListSortingStrategy}
         >
-          <ul className="flex flex-col rounded-xl border border-line-default">
+          <ul className="flex flex-col rounded-[10px] border border-line-subtle bg-surface-card">
             {items.map((item) => (
               <QuickCommandRow
                 key={item.id}

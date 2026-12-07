@@ -73,16 +73,16 @@ const navLinks = () =>
 afterEach(() => localStorage.clear());
 
 describe("侧栏「任务」下一级", () => {
-  it("默认只固定迭代与视图，带图标展示，其余从「更多任务项…」进入", async () => {
+  it("默认只固定迭代与视图，采用极简文字树缩进，其余从「更多任务项…」进入", async () => {
     const user = userEvent.setup();
     renderNav();
     expect(navLinks()).toEqual(["迭代", "视图"]);
     const iterLink = screen.getByRole("link", { name: "迭代" });
     expect(iterLink).toHaveAttribute("href", `${BASE}/iterations`);
-    expect(iterLink.querySelector("svg")).not.toBeNull();
+    expect(iterLink.querySelector("svg")).toBeNull();
     expect(
       screen.getByRole("link", { name: "视图" }).querySelector("svg"),
-    ).not.toBeNull();
+    ).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "更多任务项…" }));
     const menu = screen.getByRole("menu", { name: "任务导航" });

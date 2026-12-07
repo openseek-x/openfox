@@ -189,7 +189,7 @@ export function AgentToolsCatalog({
                   <button
                     type="button"
                     key={v.connection?.id ?? v.entry.id}
-                    className="flex min-h-32 flex-col gap-2 rounded-xl border border-line-default bg-surface-card p-3.5 text-left hover:bg-surface-hover"
+                    className="flex min-h-32 flex-col gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-3.5 text-left transition-[border-color,background-color] duration-150 hover:border-line-default hover:bg-surface-hover/60 motion-reduce:transition-none"
                     onClick={() => {
                       setItem(v);
                       setPage(v.entry.id === "custom" ? "form" : "detail");
@@ -312,7 +312,7 @@ export function AgentToolsCatalog({
             </p>
           )}
         </div>
-        <div className="flex justify-end border-t border-line-default px-6 py-3">
+        <div className="flex justify-end border-t border-line-subtle px-6 py-3">
           <Button
             disabled={
               !state.canManage ||
@@ -367,7 +367,7 @@ export function AgentToolsCatalog({
       }
       className={`gap-0 overflow-hidden p-0 [&>div:last-child]:flex [&>div:last-child]:flex-1 [&>div:last-child]:flex-col [&>div:last-child]:overflow-hidden ${page === "catalog" || page === "detail" ? "h-[min(736px,calc(100dvh-2rem))]" : "h-[min(600px,calc(100dvh-2rem))]"}`}
     >
-      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line-default px-4">
+      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line-subtle px-4">
         {page !== "catalog" && !initialConnection && (
           <Button
             variant="ghost"

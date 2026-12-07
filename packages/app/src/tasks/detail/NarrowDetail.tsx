@@ -118,12 +118,12 @@ export function ConversationTabs({
       shown.length,
   );
   const tab =
-    "inline-flex h-[26px] max-w-[260px] min-w-0 items-center gap-1.5 rounded-md border border-line-default px-2 text-caption hover:bg-surface-hover";
+    "inline-flex h-6 max-w-[240px] min-w-0 items-center gap-1.5 rounded-md border border-line-subtle bg-surface-muted/55 px-2 text-caption transition-colors hover:border-line-default hover:bg-surface-hover";
   return (
     <div
       role="group"
       aria-label={t("tasks.detail.conversationTabs")}
-      className="flex min-w-0 flex-1 items-center gap-1.5 border-l border-line-default pl-2"
+      className="flex min-w-0 flex-1 items-center gap-1.5 border-l border-line-subtle pl-2"
     >
       {shown.map((item) => (
         <button
@@ -196,7 +196,7 @@ export function ConversationTabs({
 }
 
 const barButton =
-  "inline-flex h-7 max-w-[200px] min-w-0 items-center gap-2 rounded-md border border-line-default px-2 text-body-sm hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
+  "inline-flex h-6 max-w-[200px] min-w-0 items-center gap-1.5 rounded-md border border-line-subtle bg-surface-muted/55 px-2 text-caption transition-colors hover:border-line-default hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
 
 /** 属性按钮：图标 + 当前值；aria-label 为「属性名: 当前值」。只读时禁用并由 ReadOnlyTip 提示原因。 */
 function BarButton({

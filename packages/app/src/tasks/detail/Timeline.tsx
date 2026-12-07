@@ -365,7 +365,7 @@ function TimelineRow({
             size={16}
           />
         ) : (
-          <Avatar name={a.actor_name || "?"} size={16} />
+          <Avatar name={a.actor_name || "?"} size={16} subtle />
         )}
         <span className="min-w-0 flex-1">{activityText(t, a, book)}</span>
         <time dateTime={a.created_at} className="shrink-0 text-caption">

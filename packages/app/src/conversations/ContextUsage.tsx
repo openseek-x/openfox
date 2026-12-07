@@ -1,6 +1,6 @@
 import { isTerminalRunState, type Run, type RunEvent } from "@openfox/api";
 import { useI18n } from "@openfox/i18n";
-import { Icon } from "@openfox/ui";
+import { Icon, Tooltip } from "@openfox/ui";
 
 import { contextSample, requestedContextModel } from "./contextUsageModel";
 import { stepOf } from "./steps/model";
@@ -11,10 +11,13 @@ export function ContextUsage({
   orgId,
   runId,
   effective,
+  compact: compactMode = false,
 }: {
   orgId: string;
   runId?: string;
   effective?: { runtime: string; model: string } | null;
+  /** 紧凑模式：渲染为输入框底栏右侧环形指示器，悬停查看完整 Token 与上下文明细 */
+  compact?: boolean;
 }) {
   const { t, locale } = useI18n();
   const run = useRun(orgId, runId ?? "");
@@ -111,6 +114,79 @@ export function ContextUsage({
   ]
     .filter(Boolean)
     .join(" · ");
+  const tokenSummary = [
+    total !== null
+      ? `${compact(total)} tok`
+      : [
+          input !== null ? `↓ ${compact(input)} tok` : null,
+          output !== null ? `↑ ${compact(output)} tok` : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
+    cacheHit !== null
+      ? t("chat.contextUsage.cacheHit", { percent: number(cacheHit) })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const fullTooltip = [tokenSummary || null, contextDetails]
+    .filter(Boolean)
+    .join(" · ");
+  const ringIcon =
+    percent !== null ? (
+      <svg
+        role="progressbar"
+        aria-label={t("chat.contextUsage.label")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.min(percent, 100)}
+        aria-valuetext={`${number(percent)}%`}
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        className="shrink-0 -rotate-90"
+      >
+        <circle
+          cx="8"
+          cy="8"
+          r="6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          opacity="0.2"
+        />
+        <circle
+          cx="8"
+          cy="8"
+          r="6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          pathLength="100"
+          strokeDasharray={`${Math.min(percent, 100)} 100`}
+        />
+      </svg>
+    ) : (
+      <Icon name="circle" size={15} />
+    );
+
+  if (compactMode) {
+    return (
+      <Tooltip content={fullTooltip}>
+        <span
+          tabIndex={0}
+          role="status"
+          aria-label={fullTooltip}
+          title={fullTooltip}
+          data-context-usage="compact"
+          className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-line-focus"
+        >
+          {ringIcon}
+        </span>
+      </Tooltip>
+    );
+  }
+
   return (
     <div
       className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-1 text-caption text-fg-muted tabular-nums"
@@ -158,42 +234,7 @@ export function ContextUsage({
         title={contextDetails}
         aria-label={contextDetails}
       >
-        {percent !== null ? (
-          <svg
-            role="progressbar"
-            aria-label={t("chat.contextUsage.label")}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.min(percent, 100)}
-            aria-valuetext={`${number(percent)}%`}
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            className="shrink-0 -rotate-90"
-          >
-            <circle
-              cx="8"
-              cy="8"
-              r="6"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              opacity="0.2"
-            />
-            <circle
-              cx="8"
-              cy="8"
-              r="6"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              pathLength="100"
-              strokeDasharray={`${Math.min(percent, 100)} 100`}
-            />
-          </svg>
-        ) : (
-          <Icon name="circle" size={16} />
-        )}
+        {ringIcon}
         <span className="truncate">
           {percent !== null
             ? t("chat.contextUsage.percent", { percent: number(percent) })

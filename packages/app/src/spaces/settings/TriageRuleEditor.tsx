@@ -230,7 +230,7 @@ export function TriageRules({
           />
         ))}
         {rules.length === 0 && (
-          <div className="rounded-xl border border-dashed border-line-default p-8 text-center text-body-sm text-fg-muted">
+          <div className="rounded-[10px] border border-dashed border-line-subtle bg-surface-canvas/60 p-8 text-center text-body-sm text-fg-muted">
             {t("spaces.triage.noRules")}
           </div>
         )}
@@ -271,7 +271,7 @@ function RuleCard({
   return (
     <div
       className={cn(
-        "rounded-xl border border-line-default bg-surface-card",
+        "rounded-[10px] border border-line-subtle bg-surface-card",
         !rule.enabled && "opacity-70",
       )}
     >

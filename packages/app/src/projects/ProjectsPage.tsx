@@ -8,6 +8,7 @@ import {
   Icon,
   Menu,
   MenuItem,
+  PageHeader,
   Spinner,
   Table,
   TableBody,
@@ -92,10 +93,9 @@ export function ProjectsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
+      <PageHeader actions={projects.length > 0 ? create : undefined}>
         <SpacePageTitle space={space.data.name} title={t("projects.title")} />
-        {projects.length > 0 && <div className="ml-auto">{create}</div>}
-      </header>
+      </PageHeader>
       {space.data.status === "retired" && (
         <div className="px-4 pt-3">
           <RetiredBanner message={t("spaces.task.retiredBanner")} />

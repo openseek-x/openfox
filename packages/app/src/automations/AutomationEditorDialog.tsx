@@ -406,7 +406,7 @@ function AutomationEditorBody({
                 ])
               }
               className={cn(
-                "flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-default text-body text-fg-secondary hover:bg-surface-hover",
+                "flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-line-soft text-body-sm text-fg-secondary transition-colors hover:border-line-default hover:bg-surface-hover",
                 "disabled:cursor-not-allowed disabled:opacity-50",
               )}
             >

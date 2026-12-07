@@ -122,6 +122,7 @@ export function FilterButton({
         tooltip
         icon={<Icon name="list-filter" />}
         variant="round"
+        size="28"
         active={stage !== null || active}
         aria-expanded={stage !== null}
         onClick={() => setStage((s) => (s ? null : "fields"))}

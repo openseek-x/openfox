@@ -701,6 +701,9 @@ for (const { theme, locale } of [
     await mockChat(page, theme, locale);
     const comments = await mockTaskComments(page);
     await page.goto("/o/o1/tasks/OPEN-1?view=chat&conversationId=c1");
+    const taskTab = page.getByRole("tab", { name: /OPEN-1/ });
+    await taskTab.click();
+    await expect(taskTab).toHaveAttribute("aria-selected", "true");
     const composer = page.locator('[data-comment-composer="comment"]');
     const box = composer.getByRole("textbox");
     await expect(box).toBeVisible();
@@ -894,6 +897,19 @@ for (const locale of ["zh-CN", "en-US"] as const) {
     const handle = page.getByRole("separator", {
       name: t("tasks.detail.aiPanelResize"),
     });
+    const views = page.getByRole("tablist", {
+      name: t("tasks.detail.switchView"),
+    });
+    const chatTab = views.getByRole("tab", { name: /对话组件验收/ });
+    await expect(chatTab).toHaveAttribute("aria-selected", "true");
+    const workspaceWidth = await page
+      .locator("[data-org-main]")
+      .evaluate((node) => node.clientWidth);
+    await expect(panel).toHaveCSS("width", `${workspaceWidth}px`);
+    await expect(handle).toBeHidden();
+    await panel
+      .getByRole("button", { name: t("tasks.detail.splitView"), exact: true })
+      .click();
     await expect(panel).toHaveCSS("width", "480px");
     const upperBound = Number(await handle.getAttribute("aria-valuemax"));
     const expandedWidth = Math.min(580, upperBound);
@@ -982,12 +998,9 @@ for (const locale of ["zh-CN", "en-US"] as const) {
     await page.setViewportSize({ width: 900, height: 900 });
     await expect(handle).toBeHidden();
     await expect(panel).toBeVisible();
-    const views = page.getByRole("group", { name: t("tasks.detail.label") });
-    await views
-      .getByRole("button", { name: t("tasks.detail.taskView") })
-      .click();
+    await views.getByRole("tab", { name: /OPEN-1/ }).click();
     await expect(panel).toBeHidden();
-    await views.getByRole("button", { name: t("chat.title") }).click();
+    await chatTab.click();
     await expect(panel).toBeVisible();
     expect(
       await panel.evaluate((node) => node.scrollWidth <= node.clientWidth),

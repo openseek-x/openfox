@@ -143,7 +143,7 @@ function WorkTypeStep({ onPick }: { onPick: (workType: WorkType) => void }) {
             key={type}
             type="button"
             onClick={() => onPick(type)}
-            className="flex h-[76px] flex-col items-center justify-center gap-2 rounded-lg border border-line-default bg-surface-card text-body-sm hover:border-line-strong hover:bg-surface-muted"
+            className="flex h-[76px] flex-col items-center justify-center gap-2 rounded-lg border border-line-subtle bg-surface-card text-body-sm hover:border-line-strong hover:bg-surface-muted"
           >
             <Icon
               name={workTypeIcons[type]}
@@ -237,7 +237,7 @@ function SetupStep({
           {taskTypeKeys.map((key) => (
             <label
               key={key}
-              className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line-default bg-surface-card px-2.5 text-body hover:bg-surface-muted"
+              className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line-subtle bg-surface-card px-2.5 text-body hover:bg-surface-muted"
             >
               <Checkbox
                 checked={selected.has(key)}
@@ -302,7 +302,7 @@ function RuntimeStep({ orgId, onNext }: { orgId: string; onNext: () => void }) {
         desc={t("wizard.runtimeIntro")}
       />
       {bridge && (
-        <section className="flex items-center gap-3 rounded-xl border border-line-default p-4">
+        <section className="flex items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4">
           <Icon name="laptop" className="text-fg-secondary" />
           <span className="flex-1 text-body font-medium">
             {t("wizard.localRuntime")}
@@ -344,7 +344,7 @@ function RuntimeStep({ orgId, onNext }: { orgId: string; onNext: () => void }) {
         {devices.isLoading ? (
           <Skeleton className="h-12 w-full" />
         ) : list.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line-default p-4 text-body-sm text-fg-muted">
+          <p className="rounded-[10px] border border-dashed border-line-subtle p-4 text-body-sm text-fg-muted">
             {t("wizard.noDevices")}
           </p>
         ) : (
@@ -352,7 +352,7 @@ function RuntimeStep({ orgId, onNext }: { orgId: string; onNext: () => void }) {
             {list.map((device) => (
               <li
                 key={device.id}
-                className="flex items-center gap-3 rounded-xl border border-line-default p-3"
+                className="flex items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-3"
               >
                 <Icon name="monitor" className="text-fg-secondary" />
                 <span className="flex-1 truncate text-body">{device.name}</span>

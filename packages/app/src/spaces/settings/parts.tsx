@@ -2,7 +2,7 @@ import { Children, Fragment, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { useT } from "@openfox/i18n";
-import { Icon, cn, type IconName } from "@openfox/ui";
+import { Card, Icon, cn, type IconName } from "@openfox/ui";
 
 // 阶段 3a · 空间设置页的版式部件（Figma 页 17：内容列 max-w 768、分区间距 24、卡片行 p16 + 内缩 16 的分隔线）。
 
@@ -47,9 +47,9 @@ export function SettingsSection({
 }) {
   return (
     <section id={id} aria-label={title} className="flex flex-col gap-3">
-      <header className="flex items-start gap-3 px-1">
+      <header className="flex items-start gap-3 px-0.5">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="text-title font-semibold tracking-[-0.01em] text-fg-default">
+          <h2 className="text-body font-semibold tracking-[-0.01em] text-fg-default">
             {title}
           </h2>
           {description && (
@@ -73,19 +73,14 @@ export function SettingsCard({
 }) {
   const rows = Children.toArray(children).filter(Boolean);
   return (
-    <div
-      className={cn(
-        "flex flex-col rounded-xl border border-line-soft bg-surface-card shadow-card",
-        className,
-      )}
-    >
+    <Card variant="flat" className={cn("flex flex-col", className)}>
       {rows.map((row, index) => (
         <Fragment key={index}>
           {index > 0 && <div className="mx-4 h-px bg-line-subtle" />}
           {row}
         </Fragment>
       ))}
-    </div>
+    </Card>
   );
 }
 
@@ -104,12 +99,14 @@ export function SettingRow({
   danger?: boolean;
 }) {
   return (
-    <div className="flex min-h-[68px] items-center gap-3 p-4">
-      {icon && <Icon name={icon} className="shrink-0 text-fg-secondary" />}
+    <div className="flex min-h-[60px] items-center gap-3 px-4 py-3">
+      {icon && (
+        <Icon name={icon} size={15} className="shrink-0 text-fg-secondary" />
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span
           className={cn(
-            "text-body font-medium",
+            "text-body-sm font-medium",
             danger ? "text-danger" : "text-fg-default",
           )}
         >
@@ -141,17 +138,19 @@ export function SettingNavRow({
   return (
     <Link
       to={to}
-      className="flex min-h-[68px] items-center gap-3 rounded-xl p-4 transition-colors duration-100 hover:bg-surface-hover motion-reduce:transition-none"
+      className="flex min-h-[60px] items-center gap-3 rounded-[10px] px-4 py-3 transition-colors duration-100 hover:bg-surface-hover/70 motion-reduce:transition-none"
     >
-      <Icon name={icon} className="shrink-0 text-fg-secondary" />
+      <Icon name={icon} size={15} className="shrink-0 text-fg-secondary" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body font-medium text-fg-default">{title}</span>
+        <span className="text-body-sm font-medium text-fg-default">
+          {title}
+        </span>
         <span className="text-caption text-fg-muted">{description}</span>
       </div>
       {summary && (
-        <span className="shrink-0 text-body-sm text-fg-muted">{summary}</span>
+        <span className="shrink-0 text-caption text-fg-muted">{summary}</span>
       )}
-      <Icon name="chevron-right" className="shrink-0 text-fg-muted" />
+      <Icon name="chevron-right" size={14} className="shrink-0 text-fg-muted" />
     </Link>
   );
 }
@@ -159,10 +158,10 @@ export function SettingNavRow({
 /** 二级页顶部的返回条「‹ 空间名」。 */
 export function BackBar({ to, label }: { to: string; label: string }) {
   return (
-    <div className="sticky top-0 z-10 bg-surface-card px-6 pt-4 pb-2">
+    <div className="sticky top-0 z-10 bg-surface-card/95 px-6 pt-3 pb-2 backdrop-blur-xs">
       <Link
         to={to}
-        className="inline-flex h-7 items-center gap-1 rounded-lg px-1.5 text-body-sm text-fg-secondary hover:bg-surface-hover"
+        className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-body-sm text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-default"
       >
         <Icon name="chevron-left" size={14} />
         <span className="max-w-[240px] truncate">{label}</span>
@@ -177,7 +176,7 @@ export function RetiredBanner({ message }: { message?: string }) {
   return (
     <div
       role="status"
-      className="flex items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 px-4 py-2.5 text-body-sm text-fg-default"
+      className="flex items-center gap-2 rounded-[10px] border border-warning/25 bg-warning/8 px-4 py-2.5 text-body-sm text-fg-default"
     >
       <Icon name="archive" size={14} className="shrink-0 text-warning" />
       <span>{message ?? t("spaces.retiredBanner")}</span>
@@ -185,7 +184,7 @@ export function RetiredBanner({ message }: { message?: string }) {
   );
 }
 
-/** 二级页的大标题区（24/500 + 说明）。 */
+/** 二级页的大标题区（22/600 + 说明）。 */
 export function PageHeading({
   title,
   description,
@@ -202,7 +201,7 @@ export function PageHeading({
           {title}
         </h1>
         {description && (
-          <p className="text-body text-fg-muted">{description}</p>
+          <p className="text-body-sm text-fg-muted">{description}</p>
         )}
       </div>
       {action}

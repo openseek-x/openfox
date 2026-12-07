@@ -56,22 +56,23 @@ export function PriorityIcon({
       {priority === "URGENT" && (
         <>
           <rect
-            x="1"
-            y="1"
-            width="14"
-            height="14"
+            x="1.5"
+            y="1.5"
+            width="13"
+            height="13"
             rx="3"
-            className="fill-danger"
+            strokeWidth="1.2"
+            className="fill-danger-soft stroke-danger/55"
           />
           <rect
             x="7.25"
-            y="3.75"
+            y="4"
             width="1.5"
-            height="5.5"
+            height="5"
             rx="0.75"
-            fill="#fff"
+            className="fill-danger"
           />
-          <circle cx="8" cy="11.5" r="0.9" fill="#fff" />
+          <circle cx="8" cy="11.2" r="0.9" className="fill-danger" />
         </>
       )}
       {priority === "NONE" && (

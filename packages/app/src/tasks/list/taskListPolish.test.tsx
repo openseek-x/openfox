@@ -113,16 +113,14 @@ describe("OPE-24 任务列表排版与我的任务页头", () => {
     );
   });
 
-  it("我的任务页显示统一可见页头与新建任务按钮", async () => {
+  it("我的任务页收口为单行极简工具栏并保留无障碍标题与单图标布局切换", async () => {
     mountAt(`/o/${ORG}/my-tasks`, []);
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "我的任务" }),
-    ).toBeVisible();
-    const header = screen
-      .getByRole("heading", { level: 1, name: "我的任务" })
-      .closest("header")!;
-    expect(
-      within(header).getByRole("button", { name: "新建任务" }),
-    ).toBeVisible();
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: "我的任务",
+    });
+    expect(heading).toBeInTheDocument();
+    const toolbar = screen.getByRole("toolbar", { name: "任务工具栏" });
+    expect(within(toolbar).getByRole("button", { name: "布局" })).toBeVisible();
   });
 });

@@ -490,7 +490,7 @@ function FeishuBindDialog({
     >
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-2 rounded-xl border border-line-default p-4">
+          <div className="flex flex-col gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-4">
             <span className="text-body font-medium">
               {t("integrations.feishu.dialog.step1Title")}
             </span>
@@ -516,7 +516,7 @@ function FeishuBindDialog({
             </div>
           </div>
           <form
-            className="flex flex-col gap-3 rounded-xl border border-line-default p-4"
+            className="flex flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4"
             onSubmit={(event) => {
               event.preventDefault();
               submit();
@@ -594,7 +594,7 @@ function FeishuBindDialog({
             </div>
           </form>
         </div>
-        <div className="flex flex-col gap-3 rounded-xl border border-line-default p-4">
+        <div className="flex flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4">
           <span className="text-body font-medium">
             {t("integrations.feishu.guide.title")}
           </span>

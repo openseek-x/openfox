@@ -57,7 +57,7 @@ function SpaceGitSettings({
   const contentId = useId();
   return (
     <section
-      className="rounded-xl border border-line-soft bg-surface-card shadow-card"
+      className="rounded-[10px] border border-line-subtle bg-surface-card"
       aria-label={space.name}
     >
       <h3>
@@ -65,7 +65,7 @@ function SpaceGitSettings({
           type="button"
           aria-expanded={expanded}
           aria-controls={contentId}
-          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-surface-hover"
+          className="flex w-full items-center gap-3 rounded-[10px] px-4 py-3 text-left transition-colors hover:bg-surface-hover/70"
           onClick={() => {
             setExpanded(!expanded);
             setVisited(true);
@@ -209,7 +209,7 @@ function GitSettingsForm({
     draft.co_author_enabled !== settings.co_author_enabled;
   return (
     <form
-      className="flex flex-col gap-4 rounded-xl border border-line-default p-4"
+      className="flex flex-col gap-4 rounded-[10px] border border-line-subtle bg-surface-card p-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!readonly && !invalid && changed) save.mutate();

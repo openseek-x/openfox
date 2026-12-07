@@ -1,6 +1,6 @@
 import type { DocNodeDetail } from "@openfox/api";
 import { useI18n, useT } from "@openfox/i18n";
-import { Button, Icon } from "@openfox/ui";
+import { Button, Card, Icon } from "@openfox/ui";
 
 import { formatDateTime } from "../automations/parts";
 import { useApi } from "../context";
@@ -46,7 +46,7 @@ export function FileView({
           className="max-h-[480px] self-center rounded-xl object-contain"
         />
       )}
-      <div className="flex items-center gap-3 rounded-xl border border-line-default p-4">
+      <Card className="flex items-center gap-3 p-4">
         <NodeIcon node={node} size={24} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="truncate text-body font-medium">{title}</h1>
@@ -69,7 +69,7 @@ export function FileView({
         >
           {t("docs.file.download")}
         </Button>
-      </div>
+      </Card>
     </div>
   );
 }

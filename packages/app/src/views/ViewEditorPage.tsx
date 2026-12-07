@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import type { View, ViewVisibility } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Button, Icon, Select, Spinner } from "@openfox/ui";
+import { Button, Card, Icon, PageHeader, Select, Spinner } from "@openfox/ui";
 
 import { useApi } from "../context";
 import { ReadOnlyContext } from "../spaces/readonly";
@@ -111,16 +111,16 @@ function ViewEditor({
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-11 shrink-0 items-center gap-1.5 border-b border-line-subtle px-4 text-body-sm">
+      <PageHeader wrap={false} compact className="gap-1.5 px-4 text-body-sm">
         <Link to={listPath} className="text-fg-muted hover:text-fg-default">
           {t("views.title")}
         </Link>
         <Icon name="chevron-right" size={12} className="text-fg-subtle" />
-        <span className="font-semibold text-fg-default">
+        <span className="font-medium text-fg-default">
           {view ? t("views.editor.editTitle") : t("views.editor.createTitle")}
         </span>
-      </header>
-      <div className="mx-4 mt-3 flex items-start gap-3 rounded-xl border border-line-soft bg-surface-card p-3 shadow-card">
+      </PageHeader>
+      <Card className="mx-4 mt-3 flex items-start gap-3 p-3">
         <ViewIconPicker orgId={orgId} value={icon} onChange={setIcon} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <input
@@ -151,7 +151,7 @@ function ViewEditor({
         >
           {view ? t("common.save") : t("views.editor.create")}
         </Button>
-      </div>
+      </Card>
       <ReadOnlyContext.Provider value>
         <SpaceTaskWorkspace
           orgId={orgId}

@@ -324,7 +324,7 @@ describe("对话页", () => {
       .getByText("第二条回复")
       .closest('[data-slot="agent-turn"]') as HTMLElement;
     expect(await within(first).findByText("阿虎")).toBeVisible();
-    expect(within(first).getByText("Agent")).toBeInTheDocument();
+    expect(within(first).queryByText("Agent")).not.toBeInTheDocument();
     await userEvent.click(
       within(first).getByRole("button", { name: /查看.*信息/ }),
     );

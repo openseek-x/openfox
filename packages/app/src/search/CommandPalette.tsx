@@ -753,12 +753,12 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label={t("commandPalette.title")}
-        className="flex h-[82vh] max-h-[900px] w-[90vw] max-w-[1080px] min-w-[min(560px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-line-default bg-surface-card shadow-dialog"
+        className="flex h-[82vh] max-h-[900px] w-[90vw] max-w-[1080px] min-w-[min(560px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-line-floating bg-surface-card shadow-dialog"
       >
         <h2 className="sr-only">{t("commandPalette.title")}</h2>
         <p className="sr-only">{t("commandPalette.subtitle")}</p>
         <div className="flex shrink-0 items-center gap-2 px-4 pt-4">
-          <div className="of-input-frame flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-line-default px-3 focus-within:border-line-focus">
+          <div className="of-input-frame flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-line-soft px-3 focus-within:border-line-focus">
             <Icon name="search" className="text-fg-muted" />
             {category !== "all" && (
               <button
@@ -957,7 +957,7 @@ export function CommandPalette({
                         (entry.type === "all" ? "" : categoryLabel(entry.type)),
                     })}
                     onClick={() => restoreHistory(entry)}
-                    className="max-w-full truncate rounded-full border border-line-default px-3 py-1 text-body hover:bg-surface-hover"
+                    className="max-w-full truncate rounded-full border border-line-soft px-3 py-1 text-body hover:bg-surface-hover"
                   >
                     {entry.type !== "all" && (
                       <span className="mr-1.5 font-medium text-accent">

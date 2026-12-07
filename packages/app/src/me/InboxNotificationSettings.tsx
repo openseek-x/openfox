@@ -4,6 +4,7 @@ import type { InboxPreference, InboxPreferenceLevel } from "@openfox/api";
 import { useT, type MessageKey } from "@openfox/i18n";
 import {
   Button,
+  Card,
   Select,
   Icon,
   Switch,
@@ -104,10 +105,7 @@ export function InboxNotificationSettings({ onBack }: { onBack: () => void }) {
               open = !collapsed.includes(group.key),
               label = t(text("groups", group.key));
             return (
-              <div
-                key={group.key}
-                className="rounded-xl border border-line-default bg-surface-card"
-              >
+              <Card key={group.key} variant="flat">
                 <div className="flex min-h-16 items-center gap-4 pl-4 pr-8">
                   <button
                     type="button"
@@ -192,7 +190,7 @@ export function InboxNotificationSettings({ onBack }: { onBack: () => void }) {
                     </div>
                   </div>
                 )}
-              </div>
+              </Card>
             );
           })}
       </SettingsSection>

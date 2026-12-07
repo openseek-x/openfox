@@ -330,7 +330,7 @@ function SlackAppCard({
     terminal = ["CANCELLED", "DISCONNECTED"].includes(app.state);
   return (
     <article
-      className="my-2 flex flex-col gap-3 rounded-xl border border-line-default bg-surface-card p-4"
+      className="my-2 flex flex-col gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-4"
       aria-label={app.name || app.team_id || app.id}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

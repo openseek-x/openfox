@@ -7,6 +7,7 @@ import { useT } from "@openfox/i18n";
 import {
   Badge,
   Button,
+  Card,
   ConfirmDialog,
   Dialog,
   Field,
@@ -115,7 +116,7 @@ export function RelationTypesPage() {
           }
         />
       ) : (
-        <div className="rounded-xl border border-line-soft bg-surface-card px-2 shadow-card">
+        <Card variant="flat" className="px-2">
           <Table
             aria-label={t("settings.relationTypes.title")}
             className="table-fixed"
@@ -220,7 +221,7 @@ export function RelationTypesPage() {
               })}
             </TableBody>
           </Table>
-        </div>
+        </Card>
       )}
       {editor && (
         <RelationTypeDialog

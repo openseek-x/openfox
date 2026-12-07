@@ -22,6 +22,7 @@ import {
   Menu,
   MenuItem,
   MenuSeparator,
+  PageHeader,
   Popover,
   Skeleton,
   Spinner,
@@ -262,6 +263,10 @@ function AssistantWorkspace({
       ? null
       : (requested ?? (sessions.isSuccess ? (active[0]?.id ?? null) : null));
   const conversation = useConversation(orgId, sessionId);
+  const activeConversation =
+    sessionId && conversation.data?.id === sessionId
+      ? conversation.data
+      : undefined;
   // 新会话的 id 由前端生成，第一条消息重试时不会重复创建
   const pendingId = useRef<string>(crypto.randomUUID());
   const created = useRef(false);
@@ -318,9 +323,9 @@ function AssistantWorkspace({
     (sessionId !== null && conversation.isLoading) ||
     (requested === null && sessions.isLoading);
 
-  if (conversation.data && conversation.data.agent_id !== assistant.id)
+  if (activeConversation && activeConversation.agent_id !== assistant.id)
     return (
-      <Navigate to={conversationPath(orgId, conversation.data.id)} replace />
+      <Navigate to={conversationPath(orgId, activeConversation.id)} replace />
     );
 
   const header = (
@@ -331,22 +336,22 @@ function AssistantWorkspace({
       sessions={sessions.data ?? []}
       sessionsLoading={sessions.isLoading}
       currentId={sessionId}
-      conversation={conversation.data}
+      conversation={activeConversation}
       onSelect={select}
       onNew={startNew}
     />
   );
 
   const reviewDisabled =
-    !conversation.data ||
-    conversation.data.owner_user_id !== me.data?.id ||
-    conversation.data.lifecycle !== "OPEN" ||
-    Boolean(conversation.data.archived_at);
+    !activeConversation ||
+    activeConversation.owner_user_id !== me.data?.id ||
+    activeConversation.lifecycle !== "OPEN" ||
+    Boolean(activeConversation.archived_at);
 
   return (
     <ConversationFrame
       orgId={orgId}
-      conversationId={conversation.data?.id ?? null}
+      conversationId={activeConversation?.id ?? null}
       reviewDisabled={reviewDisabled}
       header={header}
     >
@@ -365,13 +370,13 @@ function AssistantWorkspace({
           newDefaults={
             assistant.config ? newDefaultsOf(assistant.config) : null
           }
-          conversation={conversation.data}
+          conversation={activeConversation}
           ensureConversation={ensureConversation}
           onConversationCreated={(id) => {
             invalidateConversation(queryClient, orgId, id);
             select(id);
           }}
-          spaceId={conversation.data?.space_id ?? assistant.space_id}
+          spaceId={activeConversation?.space_id ?? assistant.space_id}
           agentDetail={assistant}
           onOpenDirectorySettings={() => setDirectorySettings(true)}
           onOpenSettings={() => settings.open(assistant.id, assistant.space_id)}
@@ -475,7 +480,7 @@ function AssistantHeader({
   };
 
   return (
-    <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle px-4">
+    <PageHeader wrap={false} compact className="px-4">
       <span className="flex size-5 items-center justify-center rounded-full bg-surface-muted">
         <AgentInfoTrigger
           agentId={assistant.id}
@@ -485,7 +490,7 @@ function AssistantHeader({
           <Icon name="bot-face" size={12} />
         </AgentInfoTrigger>
       </span>
-      <span className="text-body font-semibold text-fg-default">
+      <span className="text-body font-medium text-fg-default">
         {t("chat.assistant.title")}
       </span>
       <span className="text-fg-subtle">/</span>
@@ -663,7 +668,7 @@ function AssistantHeader({
           }}
         />
       )}
-    </header>
+    </PageHeader>
   );
 }
 

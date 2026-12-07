@@ -138,7 +138,7 @@ export function TaskStatsView({
           <div
             key={card.key}
             data-testid={`stat-${card.key}`}
-            className="rounded-xl border border-line-default bg-surface-card p-4"
+            className="rounded-[10px] border border-line-subtle bg-surface-card p-4"
           >
             <div className="flex items-center justify-between text-body-sm text-fg-muted">
               {card.label}
@@ -254,7 +254,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-line-default bg-surface-card p-4">
+    <section className="rounded-[10px] border border-line-subtle bg-surface-card p-4">
       <header className="mb-3 flex items-center justify-between">
         <h3 className="text-body font-medium">{title}</h3>
         {typeof aside === "string" ? (

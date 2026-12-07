@@ -50,7 +50,7 @@ export function ModelErrorCard({
   return (
     <section
       role="alert"
-      className="flex min-w-0 flex-col gap-2 rounded-xl border border-line-soft bg-surface-card p-4"
+      className="flex min-w-0 flex-col gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-4"
     >
       <div className="grid grid-cols-[16px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
         <Icon
@@ -222,7 +222,7 @@ export function FileAttachmentCard({
         <span>{t("steps.attachment.generated")}</span>
         <span className="truncate">{artifact.name}</span>
       </p>
-      <div className="flex w-full max-w-[360px] items-center gap-3 rounded-lg border border-line-default bg-surface-card p-3">
+      <div className="flex w-full max-w-[360px] items-center gap-3 rounded-[10px] border border-line-subtle bg-surface-card p-3">
         <span
           aria-hidden
           className={cn(

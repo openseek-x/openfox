@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { WeComBindingCode, WeComPersonalView } from "@openfox/api";
 import { useT } from "@openfox/i18n";
-import { Badge, Button, ConfirmDialog, useToast } from "@openfox/ui";
+import { Badge, Button, Card, ConfirmDialog, useToast } from "@openfox/ui";
 
 import { keys, useApi } from "../context";
 import {
@@ -154,7 +154,7 @@ export function WeComPersonalSection({
         </SettingsCard>
       )}
       {code && (
-        <div className="rounded-xl border border-line-default bg-surface-card p-4">
+        <Card className="p-4">
           <p className="text-body-sm text-fg-muted">
             {t("integrations.wecom.codeHelp")}
           </p>
@@ -166,7 +166,7 @@ export function WeComPersonalSection({
               time: new Date(code.expires_at).toLocaleString(),
             })}
           </p>
-        </div>
+        </Card>
       )}
       {removing && (
         <ConfirmDialog

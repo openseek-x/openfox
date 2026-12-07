@@ -94,7 +94,7 @@ export function ReconcilingRunsPanel({
   return (
     <section
       aria-label={t("governance.computer.pending.title")}
-      className="flex flex-col gap-2 rounded-xl border border-line-default p-4"
+      className="flex flex-col gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-4"
     >
       <h2 className="text-title font-medium text-fg-default">
         {t("governance.computer.pending.title")}
@@ -128,7 +128,7 @@ export function ReconcilingRunsPanel({
           </thead>
           <tbody>
             {runs.data.map((run) => (
-              <tr key={run.run_id} className="border-t border-line-default">
+              <tr key={run.run_id} className="border-t border-line-subtle">
                 {!deviceId && (
                   <td className="py-1.5 pr-3">{run.computer_name}</td>
                 )}

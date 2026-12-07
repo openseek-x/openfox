@@ -6,12 +6,14 @@ import { useT } from "@openfox/i18n";
 import {
   Button,
   Callout,
+  Chip,
   ConfirmDialog,
   Dialog,
   Icon,
   IconButton,
   Menu,
   MenuItem,
+  PageHeader,
   Skeleton,
   TextInput,
   cn,
@@ -209,21 +211,19 @@ export function AgentsPage({ space }: { space?: AgentsPageSpace } = {}) {
           className="flex min-w-0 flex-1 flex-wrap gap-2"
         >
           {FILTERS.map((value) => (
-            <button
+            <Chip
               key={value}
-              type="button"
+              pill
+              size="28"
+              variant="outline"
               role="radio"
               aria-checked={filter === value}
+              active={filter === value}
               onClick={() => setFilter(value)}
-              className={cn(
-                "h-8 shrink-0 rounded-full border px-3.5 text-body-sm whitespace-nowrap transition-colors duration-100 motion-reduce:transition-none",
-                filter === value
-                  ? "border-line-strong bg-surface-active font-medium text-fg-default"
-                  : "border-line-soft text-fg-secondary hover:bg-surface-hover hover:text-fg-default",
-              )}
+              className="px-3.5"
             >
               {t(`agents.directory.filters.${value}`)}
-            </button>
+            </Chip>
           ))}
         </div>
         <TextInput
@@ -427,14 +427,10 @@ export function AgentsPage({ space }: { space?: AgentsPageSpace } = {}) {
   if (!space)
     return (
       <div className="flex h-full flex-col">
-        <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line-subtle px-4 py-1">
-          <h1 className="min-w-0 flex-1 truncate text-body font-semibold text-fg-default">
-            {t("agents.directory.title")}
-          </h1>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {headerActions}
-          </div>
-        </header>
+        <PageHeader
+          title={t("agents.directory.title")}
+          actions={headerActions}
+        />
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="@container mx-auto flex max-w-[1100px] flex-col gap-4 px-6 pt-4 pb-10">
             {body}
@@ -446,7 +442,7 @@ export function AgentsPage({ space }: { space?: AgentsPageSpace } = {}) {
   // 空间页：面包屑页头沿用任务、技能页的写法（空间图标 · 空间名 › Agents）
   return (
     <div className="flex h-full flex-col">
-      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line-subtle px-4 py-1">
+      <PageHeader actions={headerActions}>
         <nav
           aria-label={t("agents.directory.breadcrumb")}
           className="flex min-w-0 flex-1 items-center gap-1.5 text-body"
@@ -460,17 +456,14 @@ export function AgentsPage({ space }: { space?: AgentsPageSpace } = {}) {
             size={12}
             className="shrink-0 text-fg-subtle"
           />
-          <h1 className="shrink-0 font-semibold text-fg-default">
+          <h1 className="shrink-0 font-medium text-fg-default">
             {t("agents.directory.spaceTitle")}
           </h1>
           <span className="hidden shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-caption text-fg-muted sm:inline">
             {t("agents.directory.spaceScope")}
           </span>
         </nav>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {headerActions}
-        </div>
-      </header>
+      </PageHeader>
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="@container mx-auto flex max-w-[1100px] flex-col gap-4 px-6 pt-4 pb-10">
           {body}

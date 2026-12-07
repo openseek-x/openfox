@@ -178,10 +178,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line-soft bg-surface-canvas/50 px-6 py-10 text-center">
-      <p className="text-body font-medium text-fg-default">{title}</p>
+    <div className="flex flex-col items-center gap-2 rounded-[10px] border border-dashed border-line-subtle bg-surface-canvas/60 px-6 py-10 text-center">
+      <p className="text-body-sm font-medium text-fg-default">{title}</p>
       {description && (
-        <p className="max-w-sm text-body-sm text-fg-muted">{description}</p>
+        <p className="max-w-sm text-caption text-fg-muted">{description}</p>
       )}
       {action}
     </div>

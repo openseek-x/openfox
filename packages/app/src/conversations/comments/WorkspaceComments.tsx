@@ -180,7 +180,7 @@ export function WorkspaceComments({
   const content = query.isError ? (
     <div
       role="alert"
-      className="flex items-center justify-between gap-2 rounded-xl border border-line-subtle bg-surface-card p-3 text-body-sm shadow-card"
+      className="flex items-center justify-between gap-2 rounded-[10px] border border-line-subtle bg-surface-card p-3 text-body-sm"
     >
       <span className="text-danger">{t("artifacts.comments.loadFailed")}</span>
       <Button size="28" variant="outline" onClick={() => void query.refetch()}>
@@ -195,7 +195,7 @@ export function WorkspaceComments({
     <>
       {allThreads.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-line-subtle bg-surface-card text-fg-muted shadow-card">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-line-subtle bg-surface-card text-fg-muted">
             <Icon name="message-circle" size={16} />
           </span>
           <p className="text-caption text-fg-muted">
@@ -423,7 +423,7 @@ function Thread({
   const isOpen = thread.status === "OPEN";
   return (
     <details
-      className="group overflow-hidden rounded-xl border border-line-subtle bg-surface-card shadow-card transition-colors open:border-line-default"
+      className="group overflow-hidden rounded-[10px] border border-line-subtle bg-surface-card transition-colors open:border-line-default"
       aria-label={thread.comments[0]!.body}
     >
       <summary className="flex cursor-pointer list-none items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-hover/40 [&::-webkit-details-marker]:hidden">

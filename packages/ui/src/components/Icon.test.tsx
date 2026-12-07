@@ -8,7 +8,7 @@ describe("功能图标", () => {
     const { container, rerender } = render(<Icon name="star" size={12} />);
     const svg = container.querySelector("svg")!;
     expect(svg).toHaveAttribute("aria-hidden", "true");
-    expect(svg).toHaveAttribute("stroke-width", "2.5");
+    expect(svg).toHaveAttribute("stroke-width", "1.85");
 
     rerender(
       <Icon name="star" label="已收藏" fill="currentColor" strokeWidth={3} />,

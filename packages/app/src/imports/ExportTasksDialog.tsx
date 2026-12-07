@@ -157,7 +157,7 @@ export function ExportTasksDialog({
               {t("imports.export.spaces.empty")}
             </p>
           ) : (
-            <ul className="flex max-h-[240px] flex-col overflow-y-auto rounded-xl border border-line-default">
+            <ul className="flex max-h-[240px] flex-col overflow-y-auto rounded-[10px] border border-line-subtle bg-surface-card">
               {spaces.map((space) => (
                 <li key={space.id}>
                   <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-surface-hover">
@@ -190,7 +190,7 @@ export function ExportTasksDialog({
           {(["csv", "json"] as const).map((value) => (
             <label
               key={value}
-              className="flex cursor-pointer items-start gap-3 rounded-xl border border-line-default px-3 py-2 hover:bg-surface-hover"
+              className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-line-subtle bg-surface-card px-3 py-2 transition-colors hover:border-line-default hover:bg-surface-hover/60"
             >
               <Radio
                 name="export-format"

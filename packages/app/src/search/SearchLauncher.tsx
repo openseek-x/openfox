@@ -61,7 +61,7 @@ export function SearchLauncher({ orgId }: { orgId: string }) {
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="flex h-7 w-full max-w-[320px] min-w-0 items-center gap-2 rounded-lg border border-line-floating bg-surface-card/90 px-2.5 text-body-sm text-fg-muted shadow-card transition-[background-color,border-color,color] duration-150 hover:border-line-default hover:bg-surface-card hover:text-fg-secondary motion-reduce:transition-none"
+        className="flex h-7 w-full max-w-[320px] min-w-0 items-center gap-2 rounded-lg border border-line-floating bg-surface-card/90 px-2.5 text-body-sm text-fg-muted transition-[background-color,border-color,color] duration-150 hover:border-line-default hover:bg-surface-card hover:text-fg-secondary motion-reduce:transition-none"
       >
         <Icon name="search" size={14} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-left">

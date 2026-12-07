@@ -310,7 +310,7 @@ export function DeviceOrganizationsSection({
   if (list.isLoading) return null;
   if (!list.data)
     return (
-      <p className="flex items-center gap-2 rounded-xl border border-dashed border-line-default px-4 py-3 text-body-sm text-fg-muted">
+      <p className="flex items-center gap-2 rounded-[10px] border border-dashed border-line-subtle px-4 py-3 text-body-sm text-fg-muted">
         {t("ops.orgs.loadFailed")}
         <Button variant="ghost" size="28" onClick={() => void list.refetch()}>
           {t("common.retry")}

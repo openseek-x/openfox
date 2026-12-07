@@ -247,7 +247,7 @@ export function ApiConfigStep({
         prefixDefault={defaultPrefix(form.projectKey)}
         prefixHint={t("imports.newSpace.prefixHint")}
       />
-      <div className="rounded-xl border border-line-default bg-surface-card">
+      <div className="rounded-[10px] border border-line-subtle bg-surface-card">
         <OptionRow
           title={t("imports.api.proxy")}
           description=""
@@ -363,7 +363,7 @@ export function CheckStep({
           {stats.map(([key, value]) => (
             <div
               key={key}
-              className="flex flex-col gap-0.5 rounded-xl border border-line-default bg-surface-card px-4 py-3"
+              className="flex flex-col gap-0.5 rounded-[10px] border border-line-subtle bg-surface-card px-4 py-3"
             >
               <span className="text-caption text-fg-muted">{t(key)}</span>
               <span className="text-title font-bold">{value}</span>
@@ -442,7 +442,7 @@ export function SelectTasksStep({
         title={t("imports.select.title")}
         description={t("imports.select.description")}
       />
-      <div className="flex flex-col rounded-xl border border-line-default bg-surface-card">
+      <div className="flex flex-col rounded-[10px] border border-line-subtle bg-surface-card">
         {rows.map(([key, title, count]) => (
           <OptionRow
             key={key}

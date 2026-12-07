@@ -13,6 +13,7 @@ import {
   Button,
   Icon,
   IconButton,
+  PageHeader,
   Popover,
   Spinner,
   Skeleton,
@@ -521,8 +522,123 @@ function Queue({
               : { width: `clamp(280px, min(${width}px, 100% - 720px), 520px)` }
           }
         >
-          <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle px-3">
-            <h1 className="shrink-0 text-body font-semibold">
+          <PageHeader
+            wrap={false}
+            compact
+            actions={
+              <div className="flex items-center gap-1">
+                {(canConfigure || members.length > 0) && (
+                  <button
+                    type="button"
+                    ref={responsibilityAnchor}
+                    aria-label={t(
+                      !members.length
+                        ? "spaces.triage.configure"
+                        : responsibility?.action === "notify"
+                          ? "spaces.triage.membersNotify"
+                          : "spaces.triage.membersAssign",
+                    )}
+                    title={
+                      canConfigure ? t("spaces.triage.configure") : undefined
+                    }
+                    aria-haspopup={members.length ? "dialog" : undefined}
+                    onMouseEnter={() => delayMembers(true)}
+                    onMouseLeave={() => delayMembers(false)}
+                    onFocus={() => delayMembers(true)}
+                    onBlur={() => delayMembers(false)}
+                    onClick={() =>
+                      canConfigure &&
+                      navigate(
+                        `/o/${orgId}/settings/spaces/${spaceId}/triage#triage-responsibility`,
+                      )
+                    }
+                    className="flex h-7 min-w-7 items-center justify-center rounded-full text-fg-muted hover:bg-surface-hover"
+                  >
+                    {members.length ? (
+                      <span className="flex -space-x-1">
+                        {members.slice(0, 4).map((m) => (
+                          <Avatar key={m.id} name={m.email} size={24} />
+                        ))}
+                        {members.length > 4 && (
+                          <span>+{members.length - 4}</span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="flex size-[18px] items-center justify-center rounded-full border border-dashed border-current">
+                        <Icon name="user" size={12} />
+                      </span>
+                    )}
+                  </button>
+                )}
+                {members.length > 0 && (
+                  <Popover
+                    open={hoverMembers}
+                    onOpenChange={setHoverMembers}
+                    anchorRef={responsibilityAnchor}
+                    placement="bottom-end"
+                    className="w-72 p-0"
+                  >
+                    <div
+                      onMouseEnter={() => delayMembers(true)}
+                      onMouseLeave={() => delayMembers(false)}
+                    >
+                      <div className="border-b border-line-subtle px-3 py-2.5 text-body font-medium">
+                        {t(
+                          responsibility?.action === "notify"
+                            ? "spaces.triage.membersNotify"
+                            : "spaces.triage.membersAssign",
+                        )}
+                      </div>
+                      <div className="max-h-72 overflow-y-auto p-2">
+                        {members.map((m) => (
+                          <div
+                            key={m.id}
+                            className="flex min-h-11 items-center gap-3 px-1 py-2"
+                          >
+                            <Avatar name={m.email} size={28} />
+                            <span className="truncate text-body">
+                              {m.email}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </Popover>
+                )}
+                <FilterButton
+                  fields={[
+                    "priority",
+                    "type",
+                    "assignee",
+                    "crew",
+                    "subscriber",
+                    "label",
+                    "estimate",
+                    "content",
+                    "relation",
+                    "date",
+                    "creator",
+                    "project",
+                    "iteration",
+                    ...customFields.map(
+                      (f) => `cf_${f.id}` as CustomFilterField,
+                    ),
+                  ]}
+                  conditions={conditions}
+                  onChange={setConditions}
+                  options={options}
+                />
+                <TriageDisplay {...display} />
+                <IconButton
+                  label={t("spaces.triage.create")}
+                  icon={<Icon name="plus" />}
+                  disabled={!canCreate}
+                  onClick={create}
+                />
+              </div>
+            }
+          >
+            <h1 className="shrink-0 text-body font-medium">
               {t("spaces.triage.title")}
             </h1>
             <span
@@ -553,111 +669,7 @@ function Queue({
               }
               onClick={() => favorite.mutate()}
             />
-            <div className="ml-auto flex items-center gap-1">
-              {(canConfigure || members.length > 0) && (
-                <button
-                  type="button"
-                  ref={responsibilityAnchor}
-                  aria-label={t(
-                    !members.length
-                      ? "spaces.triage.configure"
-                      : responsibility?.action === "notify"
-                        ? "spaces.triage.membersNotify"
-                        : "spaces.triage.membersAssign",
-                  )}
-                  title={
-                    canConfigure ? t("spaces.triage.configure") : undefined
-                  }
-                  aria-haspopup={members.length ? "dialog" : undefined}
-                  onMouseEnter={() => delayMembers(true)}
-                  onMouseLeave={() => delayMembers(false)}
-                  onFocus={() => delayMembers(true)}
-                  onBlur={() => delayMembers(false)}
-                  onClick={() =>
-                    canConfigure &&
-                    navigate(
-                      `/o/${orgId}/settings/spaces/${spaceId}/triage#triage-responsibility`,
-                    )
-                  }
-                  className="flex h-7 min-w-7 items-center justify-center rounded-full text-fg-muted hover:bg-surface-hover"
-                >
-                  {members.length ? (
-                    <span className="flex -space-x-1">
-                      {members.slice(0, 4).map((m) => (
-                        <Avatar key={m.id} name={m.email} size={24} />
-                      ))}
-                      {members.length > 4 && <span>+{members.length - 4}</span>}
-                    </span>
-                  ) : (
-                    <span className="flex size-[18px] items-center justify-center rounded-full border border-dashed border-current">
-                      <Icon name="user" size={12} />
-                    </span>
-                  )}
-                </button>
-              )}
-              {members.length > 0 && (
-                <Popover
-                  open={hoverMembers}
-                  onOpenChange={setHoverMembers}
-                  anchorRef={responsibilityAnchor}
-                  placement="bottom-end"
-                  className="w-72 p-0"
-                >
-                  <div
-                    onMouseEnter={() => delayMembers(true)}
-                    onMouseLeave={() => delayMembers(false)}
-                  >
-                    <div className="border-b border-line-soft px-3 py-2.5 text-body font-medium">
-                      {t(
-                        responsibility?.action === "notify"
-                          ? "spaces.triage.membersNotify"
-                          : "spaces.triage.membersAssign",
-                      )}
-                    </div>
-                    <div className="max-h-72 overflow-y-auto p-2">
-                      {members.map((m) => (
-                        <div
-                          key={m.id}
-                          className="flex min-h-11 items-center gap-3 px-1 py-2"
-                        >
-                          <Avatar name={m.email} size={28} />
-                          <span className="truncate text-body">{m.email}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </Popover>
-              )}
-              <FilterButton
-                fields={[
-                  "priority",
-                  "type",
-                  "assignee",
-                  "crew",
-                  "subscriber",
-                  "label",
-                  "estimate",
-                  "content",
-                  "relation",
-                  "date",
-                  "creator",
-                  "project",
-                  "iteration",
-                  ...customFields.map((f) => `cf_${f.id}` as CustomFilterField),
-                ]}
-                conditions={conditions}
-                onChange={setConditions}
-                options={options}
-              />
-              <TriageDisplay {...display} />
-              <IconButton
-                label={t("spaces.triage.create")}
-                icon={<Icon name="plus" />}
-                disabled={!canCreate}
-                onClick={create}
-              />
-            </div>
-          </header>
+          </PageHeader>
           <FilterChips
             conditions={conditions}
             onChange={setConditions}
@@ -789,14 +801,21 @@ function Queue({
               rejectReplacement={location.pathname}
               frame={({ title, actions, children }) => (
                 <>
-                  <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-subtle px-3">
-                    {narrow && (
-                      <IconButton
-                        label={t("common.back")}
-                        icon={<Icon name="chevron-left" />}
-                        onClick={() => select(null)}
-                      />
-                    )}
+                  <PageHeader
+                    wrap={false}
+                    compact
+                    className="gap-2"
+                    leading={
+                      narrow ? (
+                        <IconButton
+                          label={t("common.back")}
+                          icon={<Icon name="chevron-left" />}
+                          onClick={() => select(null)}
+                        />
+                      ) : undefined
+                    }
+                    actions={actions}
+                  >
                     <span
                       className={cn(
                         "min-w-0 flex-1 truncate text-body font-medium",
@@ -807,8 +826,7 @@ function Queue({
                     >
                       {title}
                     </span>
-                    {actions}
-                  </header>
+                  </PageHeader>
                   <div className="relative min-h-0 flex-1">{children}</div>
                 </>
               )}

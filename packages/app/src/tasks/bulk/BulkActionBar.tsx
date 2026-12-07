@@ -154,7 +154,7 @@ export function BulkActionBar({
       <div
         role="toolbar"
         aria-label={t("tasks.bulk.bar")}
-        className="sticky bottom-4 z-20 mx-auto mt-2 flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-line-default bg-surface-card py-1.5 pr-1.5 pl-3.5 shadow-popover"
+        className="sticky bottom-4 z-20 mx-auto mt-2 flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-line-floating bg-surface-card py-1.5 pr-1.5 pl-3.5 shadow-popover"
       >
         <span className="pr-2 text-body text-fg-secondary">
           {t("tasks.bulk.selected", { count: selection.size })}

@@ -136,13 +136,13 @@ export const CardBody = memo(function CardBody({
   return (
     <article
       className={cn(
-        "flex flex-col gap-[var(--density-card-gap,8px)] rounded-xl border border-line-soft bg-surface-card p-[var(--density-card-padding,12px)] shadow-card",
+        "flex flex-col gap-[var(--density-card-gap,6px)] rounded-[10px] border border-line-subtle bg-surface-card p-[var(--density-card-padding,10px)] shadow-card",
         overlay
           ? "rotate-1 border-line-strong shadow-popover"
-          : "transition-[border-color,background-color,box-shadow] duration-150 group-hover:border-line-strong group-hover:bg-surface-hover/50 motion-reduce:transition-none",
+          : "transition-[border-color,background-color,box-shadow] duration-150 group-hover:border-line-default group-hover:bg-surface-hover/45 motion-reduce:transition-none",
       )}
     >
-      <div className="flex h-5 items-center gap-2">
+      <div className="flex h-4 items-center gap-2">
         {show("id") && (
           <span
             title={displayIdOf(task)}
@@ -151,8 +151,8 @@ export const CardBody = memo(function CardBody({
             {displayIdOf(task)}
           </span>
         )}
-        <span className="ml-auto pr-6">
-          {show("assignee") && <AssigneeStack task={task} />}
+        <span className="ml-auto pr-5">
+          {show("assignee") && <AssigneeStack task={task} size={16} />}
         </span>
       </div>
       <div className="flex items-start gap-1.5">
@@ -165,12 +165,13 @@ export const CardBody = memo(function CardBody({
         )}
         <TaskTypeIcon
           icon={task.type_icon}
+          size={14}
           label={task.type_name}
-          className="mt-0.5 text-fg-muted"
+          className="mt-0.5 text-info/80"
         />
         <span
           data-board-title
-          className="min-w-0 flex-1 text-body leading-snug font-medium break-words"
+          className="min-w-0 flex-1 text-body-sm leading-[1.45] font-medium break-words text-fg-default"
         >
           {task.title}
         </span>
