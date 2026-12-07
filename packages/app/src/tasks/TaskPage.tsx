@@ -553,7 +553,8 @@ function TaskAiPanel({
   const me = useMe();
   const location = useLocation();
   const query = useConversation(orgId, conversationId);
-  const conversation = query.data;
+  const conversation =
+    query.data?.id === conversationId ? query.data : undefined;
   const readOnly = useTaskReadOnly(orgId, task?.space_id);
   const settings = useAgentSettingsParam();
   const crewState = useCrewMembers(

@@ -147,7 +147,8 @@ function ExistingConversation({
     missing,
     `/o/${orgId}/${params.get("rail") === "home" ? "inbox" : "chat"}`,
   );
-  const conversation = query.data;
+  const conversation =
+    query.data?.id === conversationId ? query.data : undefined;
   const settings = useAgentSettingsParam();
   const crewState = useCrewMembers(
     orgId,

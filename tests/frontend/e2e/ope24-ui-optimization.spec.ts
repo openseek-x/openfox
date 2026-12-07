@@ -1100,3 +1100,170 @@ test("OPE-44 full-repo sweep: iterations, projects, triage, trash, space setting
   await expectWindowFits(page);
   await snap(page, "ope44-sweep-dark-space-settings-1440x900");
 });
+
+test("O44-07: 任务会话顶部页签快速切换后立即输入草稿归属目标会话且发送刷新隔离", async ({
+  page,
+}) => {
+  await mockApp(page, { locale: "zh-CN", theme: "light" });
+  const convA = {
+    ...linkedConversation,
+    id: "cA",
+    title: "会话A",
+    run: null,
+    status: "IDLE",
+  };
+  const convB = {
+    ...linkedConversation,
+    id: "cB",
+    title: "会话B",
+    run: null,
+    status: "IDLE",
+  };
+  const stored: Record<string, Array<Record<string, unknown>>> = {
+    cA: [],
+    cB: [],
+  };
+  let postCount = 0;
+
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    const pathname = url.pathname;
+    const method = route.request().method();
+    if (pathname === `${org}/conversations` && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          conversations: [convA, convB],
+          next_cursor: null,
+        }),
+      });
+      return;
+    }
+    if (pathname === `${org}/conversations/cA` && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(convA),
+      });
+      return;
+    }
+    if (pathname === `${org}/conversations/cB` && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(convB),
+      });
+      return;
+    }
+    const msgMatch =
+      /^\/api\/v1\/organizations\/o1\/conversations\/(cA|cB)\/messages$/.exec(
+        pathname,
+      );
+    if (msgMatch) {
+      const cid = msgMatch[1]!;
+      if (method === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ messages: stored[cid], next_cursor: 0 }),
+        });
+        return;
+      }
+      if (method === "POST") {
+        postCount += 1;
+        const payload = route.request().postDataJSON() as { body: string };
+        const msg = {
+          id: `m-${cid}-${stored[cid]!.length + 1}`,
+          conversation_id: cid,
+          seq: stored[cid]!.length + 1,
+          author_kind: "USER",
+          author_id: "u1",
+          kind: "TEXT",
+          body: payload.body,
+          created_at: "2026-12-07T10:00:00Z",
+        };
+        stored[cid]!.push(msg);
+        await route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify(msg),
+        });
+        return;
+      }
+    }
+    await route.fallback();
+  });
+
+  await page.goto("/o/o1/tasks/OPENFOX-1234?view=chat&conversationId=cA");
+  const aside = page.getByRole("complementary", { name: "AI 面板" });
+  const tabA = aside.getByRole("tab", { name: /会话A/ });
+  const tabB = aside.getByRole("tab", { name: /会话B/ });
+  const box = aside.getByRole("textbox", { name: "输入消息" });
+  const send = aside.getByRole("button", { name: "发送" });
+  await expect(tabA).toHaveAttribute("aria-selected", "true");
+  await expect(tabB).toBeVisible();
+  await expect(box).toBeEnabled();
+
+  // 1. 立即输入：A→B（B 首次未缓存）
+  await tabB.click();
+  await box.fill("立即草稿 A→B");
+  await page.waitForTimeout(450);
+  await expect(tabB).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveValue("立即草稿 A→B");
+  await tabA.click();
+  await expect(tabA).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveValue("");
+
+  // 2. 立即输入：A→B（已缓存）与 B→A
+  await tabB.click();
+  await box.fill("立即草稿 A→B 二次");
+  await page.waitForTimeout(450);
+  await expect(box).toHaveValue("立即草稿 A→B 二次");
+  await tabA.click();
+  await box.fill("立即草稿 B→A");
+  await page.waitForTimeout(450);
+  await expect(tabA).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveValue("立即草稿 B→A");
+  await tabB.click();
+  await expect(tabB).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveValue("立即草稿 A→B 二次");
+  expect(postCount).toBe(0);
+
+  // 3. 对照：等目标选中后再输入（A→B 与 B→A）
+  await box.fill("");
+  await tabA.click();
+  await expect(tabA).toHaveAttribute("aria-selected", "true");
+  await box.fill("");
+  await tabB.click();
+  await expect(tabB).toHaveAttribute("aria-selected", "true");
+  await box.fill("等选中草稿 A→B");
+  await tabA.click();
+  await expect(tabA).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveValue("");
+  await box.fill("等选中草稿 B→A");
+  await tabB.click();
+  await expect(tabB).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveValue("等选中草稿 A→B");
+  expect(postCount).toBe(0);
+
+  // 4. 回归发送与刷新
+  await box.fill("正式留言 B");
+  await send.click();
+  await expect.poll(() => postCount).toBe(1);
+  await expect(aside.getByText("正式留言 B")).toBeVisible();
+  await tabA.click();
+  await expect(tabA).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveValue("等选中草稿 B→A");
+  await box.fill("正式留言 A");
+  await send.click();
+  await expect.poll(() => postCount).toBe(2);
+  await expect(aside.getByText("正式留言 A")).toBeVisible();
+
+  await page.reload();
+  await expect(aside.getByText("正式留言 A")).toBeVisible();
+  await expect(aside.getByText("正式留言 B")).toHaveCount(0);
+  await tabB.click();
+  await expect(aside.getByText("正式留言 B")).toBeVisible();
+  await expect(aside.getByText("正式留言 A")).toHaveCount(0);
+});
