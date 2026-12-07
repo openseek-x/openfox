@@ -484,11 +484,7 @@ function TaskWorkspaceTabs({
               }
               className="flex min-w-0 items-center gap-1.5 focus-visible:outline-none"
             >
-              <Icon
-                name="hifox-bot"
-                size={14}
-                className="shrink-0 text-fg-muted"
-              />
+              <Icon name="bot" size={14} className="shrink-0 text-fg-muted" />
               <span className="truncate">{t("chat.title")}</span>
             </button>
             {activeView === "chat" && (
@@ -734,18 +730,14 @@ function TaskAiPanel({
   else if (foreign)
     body = (
       <PageState
-        icon={
-          <Icon name="hifox-alert-circle" size={28} className="text-danger" />
-        }
+        icon={<Icon name="circle-alert" size={28} className="text-danger" />}
         title={t("tasks.detail.aiPanelNotInTask")}
       />
     );
   else if (!conversation)
     body = (
       <PageState
-        icon={
-          <Icon name="hifox-alert-circle" size={28} className="text-danger" />
-        }
+        icon={<Icon name="circle-alert" size={28} className="text-danger" />}
         title={missing ? t("chat.page.notFound") : t("chat.page.loadFailed")}
         action={
           !missing && (
@@ -776,7 +768,7 @@ function TaskAiPanel({
         }
         empty={
           <div className="flex flex-col items-center gap-3 text-center">
-            <Icon name="hifox-bot" size={32} className="text-fg-muted" />
+            <Icon name="bot" size={32} className="text-fg-muted" />
             <p className="text-body text-fg-secondary">
               {t("chat.page.readyEmpty", {
                 title: conversationTitle(conversation) ?? t("chat.untitled"),

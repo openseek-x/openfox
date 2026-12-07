@@ -1,4 +1,4 @@
-// Display order follows the reviewed HiFox directory. Only first-party published remote URLs are prefilled.
+// Display order follows the reviewed tool directory. Only first-party published remote URLs are prefilled.
 export interface ToolCatalogEntry {
   id: string;
   name: string;

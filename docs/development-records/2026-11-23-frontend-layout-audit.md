@@ -58,7 +58,7 @@
 
 ## 本地测试数据
 
-临时集群按顺序执行已有的 db/migrations 中 172 个 SQL 文件、tests/integration/db/fixture.sql、tests/frontend/fixture.sql，以及 tests/frontend 中的 hifox-batch3-fixture.sql 和 hifox-batch6-fixture.sql。为进入真实详情页，在同一临时数据库额外执行如下事务。应用数据库无需执行这些语句。
+临时集群按顺序执行已有的 db/migrations 中 172 个 SQL 文件、tests/integration/db/fixture.sql、tests/frontend/fixture.sql，以及 tests/frontend 中的 batch3-fixture.sql 和 batch6-fixture.sql。为进入真实详情页，在同一临时数据库额外执行如下事务。应用数据库无需执行这些语句。
 
 ```sql
 \set org '00000000-0000-0000-0000-0000000000a1'

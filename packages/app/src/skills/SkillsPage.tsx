@@ -166,7 +166,7 @@ export function SkillsPage() {
       {empty ? (
         <div className="flex flex-1 items-center justify-center p-6">
           <div className="flex w-[448px] max-w-full flex-col items-start gap-4">
-            <Icon name="hifox-empty-skills" size={72} />
+            <Icon name="sparkles" size={72} />
             <div className="flex flex-col gap-2">
               <h2 className="text-body font-medium">
                 {t("skills.emptyTitle")}

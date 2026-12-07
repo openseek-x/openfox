@@ -47,7 +47,7 @@ import {
   useMe,
 } from "./queries";
 
-/** 悬停打开 / 离开关闭的延迟（与 HiFox HoverCard 一致） */
+/** 悬停打开 / 离开关闭的延迟 */
 export const HOVER_OPEN_MS = 250;
 export const HOVER_CLOSE_MS = 80;
 

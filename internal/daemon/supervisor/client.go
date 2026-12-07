@@ -86,6 +86,7 @@ type Lease struct {
 	RenewMillis     int64     `json:"renew_interval_ms"`
 	CancelRequested bool      `json:"cancel_requested"`
 	Challenge       string    `json:"challenge,omitempty"`
+	ExecutionToken  string    `json:"execution_token,omitempty"`
 }
 
 type HistoryMessage struct {
@@ -111,6 +112,9 @@ type RunContext struct {
 	ActorID                 string                  `json:"actor_id,omitempty"`
 	AutomationOrigin        bool                    `json:"automation_origin,omitempty"`
 	SocialTools             bool                    `json:"social_tools,omitempty"`
+	IsAssistant             bool                    `json:"is_assistant,omitempty"`
+	SpaceName               string                  `json:"space_name,omitempty"`
+	SpacePrefix             string                  `json:"space_prefix,omitempty"`
 	// CrewDelegate 仅在 Run 是小队对话里队长（且不是委派产生的运行）时为 true，才声明 crew_delegate 工具。
 	CrewDelegate       bool                   `json:"crew_delegate,omitempty"`
 	MCPServers         []mcpconnect.RunServer `json:"mcp_servers,omitempty"`

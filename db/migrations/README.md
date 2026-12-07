@@ -8,7 +8,7 @@ runs migrations implicitly.
 
 ## 当前执行顺序
 
-中心按以下文件名排序并记录校验和。历史编号与发布编号的对应关系保存在[重编号清单](../hifox-live-migration-map.json)。第 174、175 项的运行记录见[本机电脑设置](../../docs/development-records/2026-11-24-local-computer-settings.md)。
+中心按以下文件名排序并记录校验和。第 174、175 项的运行记录见[本机电脑设置](../../docs/development-records/2026-11-24-local-computer-settings.md)。
 
 <!-- migration-index -->
 - [000001_db001_tenant_rls.sql](000001_db001_tenant_rls.sql)
@@ -187,6 +187,8 @@ runs migrations implicitly.
 - [000174_device_workflow_permission.sql](000174_device_workflow_permission.sql)
 - [000175_default_device_max_runs.sql](000175_default_device_max_runs.sql)
 - [000176_agent_report_comment_attachments.sql](000176_agent_report_comment_attachments.sql)
+- [000177_run_execution_cli.sql](000177_run_execution_cli.sql)
+- [000178_run_execution_token_tenant_context.sql](000178_run_execution_token_tenant_context.sql)
 <!-- /migration-index -->
 
 ## 迁移设计与运维记录
@@ -1055,38 +1057,38 @@ to `SET ROLE openfox_migrator`. The metadata schema is not granted to
 - Apply `000111_runtime_session_export.sql` before enabling the updated API, device executor and client. It widens the device command kind and adds an RLS-protected export table for metadata, an RSA-wrapped AES key and a one-hour ciphertext object; session payloads are never stored in PostgreSQL. The cleanup function exposes only expired export rows to the context worker, which deletes objects before rows and retries failures. There is no backfill. Codex rollout JSONL staging stays local on the exporting computer for at most 24 hours. For application rollback, stop new exports and drain in-flight commands, then retain the additive schema; no production down migration is provided. The complete migration runner was applied twice in a fresh network-disabled PostgreSQL 16 container (111 then 0 migrations).
 - Apply `000112_email_notifications.sql` before starting the email notification worker. It broadens the account notification channel CHECK to include `email` and creates an empty tenant-isolated outbox with a unique notification key, a notification insert trigger, and a control-plane due-work scanner. Only users who explicitly enabled email are queued; old notifications are never backfilled. Pending mail expires after seven days; terminal rows are removed after 30 days. Without SMTP, the worker only expires and cleans up old items, leaving recent pending mail available if SMTP is restored. Changing the CHECK scans and briefly locks the account preference table; adding the trigger briefly locks `notifications`. No new environment key is needed; the worker uses the existing `SMTP_*` settings. To roll back the application, stop the worker and `DROP TRIGGER notifications_enqueue_email_delivery ON openfox.notifications`; retain the additive table and CHECK. Restoring the old CHECK additionally requires removing `email` preference rows, which loses those user choices and therefore needs explicit approval. Do not rewrite an applied migration.
 - Apply `000113_wecom_bot_binding.sql` after 112 and before deploying the WeCom API/workers. It adds tenant-isolated one-time code and personal notification-target tables, global uniqueness for an active WeCom Bot ID across organizations, scoped uniqueness for active WeCom personal user/member bindings, expands the notification channel CHECK to `wecom`, and replaces the IM connection scanner and notification enqueue function. No data backfill; old notification history is not replayed. The CHECK replacement scans and briefly locks the preferences table, and each new index scans its existing connection table. Existing EXECUTE grants on replaced functions are retained and the scanner grant is restated. On application rollback, stop WeCom bot creation and workers, retain bound data and the expanded CHECK; restoring the pre-WeCom trigger and scanner requires a forward migration after draining WeCom connections and outboxes. Do not alter an applied migration checksum.
-- `000125_notification_event_overrides.sql` (HiFox N01) adds `event_overrides={}`, `muted_groups={}`, and a sequence-backed positive `revision` to the existing account channel rows. The volatile revision default assigns distinct non-reused values to old rows and may rewrite/lock this table; measure its size before an authorized deployment. It creates the shared kind/leaf decision function and a tenant/outbox-constrained SECURITY DEFINER boolean accessor, retaining recipient-only notification RLS and comment tombstones. The snapshot trigger retains the four previously discarded off events only after an explicit enabled channel opts in; no history is replayed. Apply after 115, before policy-aware API/workers/client together; old workers must not consume alongside fine settings.
-- `000126_independent_im_notification_channels.sql` (HiFox N02) widens the existing CHECK for Lark/DingTalk and inserts only missing rows from saved Feishu choices. `direct_messages` is always initialized false; absent Feishu rows stay virtual defaults. The existing IM enqueue function accepts new-provider private messages only after their own explicit consent. Apply after 116. No environment keys/dependencies/new worker/outbox or historical delivery backfill. Preserve both migrations and their fine-grained preference values during an application rollback. The historical conservative projection script is absent from this repository. An application that ignores per-channel choices can send unintended notifications. Keep writers and workers stopped until the release can enforce these choices. Follow the [backup and recovery procedure](../../deploy/README.md#backup-and-recovery) for an isolated restore. This batch only rehearsed isolated PostgreSQL 16; no production deployment is authorized.
+- `000125_notification_event_overrides.sql` (N01) adds `event_overrides={}`, `muted_groups={}`, and a sequence-backed positive `revision` to the existing account channel rows. The volatile revision default assigns distinct non-reused values to old rows and may rewrite/lock this table; measure its size before an authorized deployment. It creates the shared kind/leaf decision function and a tenant/outbox-constrained SECURITY DEFINER boolean accessor, retaining recipient-only notification RLS and comment tombstones. The snapshot trigger retains the four previously discarded off events only after an explicit enabled channel opts in; no history is replayed. Apply after 115, before policy-aware API/workers/client together; old workers must not consume alongside fine settings.
+- `000126_independent_im_notification_channels.sql` (N02) widens the existing CHECK for Lark/DingTalk and inserts only missing rows from saved Feishu choices. `direct_messages` is always initialized false; absent Feishu rows stay virtual defaults. The existing IM enqueue function accepts new-provider private messages only after their own explicit consent. Apply after 116. No environment keys/dependencies/new worker/outbox or historical delivery backfill. Preserve both migrations and their fine-grained preference values during an application rollback. The historical conservative projection script is absent from this repository. An application that ignores per-channel choices can send unintended notifications. Keep writers and workers stopped until the release can enforce these choices. Follow the [backup and recovery procedure](../../deploy/README.md#backup-and-recovery) for an isolated restore. This batch only rehearsed isolated PostgreSQL 16; no production deployment is authorized.
 
-- `000132_space_default_view.sql` (HiFox T03) adds nullable `spaces.default_view_id`, a same-organization/same-space composite FK to `views`, and its supporting unique key. The FK deletes only the pointer with `SET NULL (default_view_id)` (PostgreSQL 16). It extends the existing space UPDATE event trigger without duplicating events, preserving all previous columns. Apply after 122 before the new space/view API and client. Historical values stay NULL; no backfill, environment keys, dependencies, RLS or grants change. Unique index/FK creation and ALTERs require DDL locks: only isolated small-data migrations were rehearsed. On application rollback retain the additive schema, pointers, source filters/display and ledger; old clients ignore this new display baseline while existing task ACLs remain. Do not DROP data or rewrite applied checksums. See the [migration SQL](000132_space_default_view.sql) and [default-view integration tests](../../tests/integration/stage3/default_view_test.go).
+- `000132_space_default_view.sql` (T03) adds nullable `spaces.default_view_id`, a same-organization/same-space composite FK to `views`, and its supporting unique key. The FK deletes only the pointer with `SET NULL (default_view_id)` (PostgreSQL 16). It extends the existing space UPDATE event trigger without duplicating events, preserving all previous columns. Apply after 122 before the new space/view API and client. Historical values stay NULL; no backfill, environment keys, dependencies, RLS or grants change. Unique index/FK creation and ALTERs require DDL locks: only isolated small-data migrations were rehearsed. On application rollback retain the additive schema, pointers, source filters/display and ledger; old clients ignore this new display baseline while existing task ACLs remain. Do not DROP data or rewrite applied checksums. See the [migration SQL](000132_space_default_view.sql) and [default-view integration tests](../../tests/integration/stage3/default_view_test.go).
 
-- `000135_conversation_forks.sql` (HiFox C04) adds nullable parent/message/prefix metadata with a consistency CHECK; no backfill, source FK, new grant or configuration. Apply the complete 114–126 chain in order before the new API; do not skip the separately owned 125 while this batch is being integrated. The tested 125 SHA256 is `99d55e8a18377b2830e2046b82e5fdf5802ecfd266054d0b5a58729b25e8a30b`. Fresh isolated 113→126 and a second zero-change run passed. ALTER TABLE requires a DDL lock; production scale/locks are unverified and execution is not authorized. Keep snapshot data, prefix metadata, read-only proposal gates, historical Run isolation and dynamic reference ACLs on rollback. Reverting directly to a pre-fork server could make copied pending actions executable and is unsafe. See the [migration SQL](000135_conversation_forks.sql) and [fork integration tests](../../tests/integration/stage2/conversation_forks_test.go).
+- `000135_conversation_forks.sql` (C04) adds nullable parent/message/prefix metadata with a consistency CHECK; no backfill, source FK, new grant or configuration. Apply the complete 114–126 chain in order before the new API; do not skip the separately owned 125 while this batch is being integrated. The tested 125 SHA256 is `99d55e8a18377b2830e2046b82e5fdf5802ecfd266054d0b5a58729b25e8a30b`. Fresh isolated 113→126 and a second zero-change run passed. ALTER TABLE requires a DDL lock; production scale/locks are unverified and execution is not authorized. Keep snapshot data, prefix metadata, read-only proposal gates, historical Run isolation and dynamic reference ACLs on rollback. Reverting directly to a pre-fork server could make copied pending actions executable and is unsafe. See the [migration SQL](000135_conversation_forks.sql) and [fork integration tests](../../tests/integration/stage2/conversation_forks_test.go).
 
-### HiFox A04 / I03 / R06 增量（2026-11-13）
+### A04 / I03 / R06 增量（2026-11-13）
 
 本批125（工作时间）、127（CNB工作/回链）、128（电脑Runtime默认值）已在与本目录相同谱系的隔离库验证，113→128共15项、再次执行0项。126属于C04已交付。禁止与其他分支同号SQL混用；应用要求先执行对应迁移，回退保留列/工作记录/密文，且须满足各单项的停用、排空和能力依赖门禁。未执行生产迁移。
 
 完整SQL、验证与非破坏回退见 内部记录「A04」（独立源码包未附）、内部记录「I03 SQL」（独立源码包未附）、内部记录「R06」（独立源码包未附）。无新增环境变量；R06复用已有密钥文件设置。
 
-### HiFox I19 增量129（2026-11-13）
+### I19 增量129（2026-11-13）
 
 `000138_wecom_group_authorizations.sql` SHA256 `e8054e410236bb6b889f35b3c2ddb969dafdb9ad052ba3f9c74deb6dbc311754`：一张群授权历史表、两列可空队列版本、发现索引及既有回复触发函数增量，无旧数据回填。主树隔离库113→129共16项、二跑0；备份恢复七表指纹一致。新服务/worker前先执行129。新增环境键/依赖无。
 
 完整SQL及回退门禁见 内部记录「I19 SQL」（独立源码包未附）。完整旧应用回退须先移除有群历史的机器人并排空运行/队列（同时影响该bot私聊/通知）；不能只关新字段后启动不理解它的旧应用。保留表/列/消息/任务，未执行生产。
 
-### HiFox I08 增量130（2026-11-13）
+### I08 增量130（2026-11-13）
 
 `000139_codeup_mr_work.sql` SHA256 `18d6cfee5bed604c36e3c58d36342c9d2587a7cb0de336de934dff87cdd9e876`：新增租户隔离的 Codeup MR 工作表、业务唯一键/租约/回链结果状态及扫描函数的 Codeup 分支，保留127的CNB分支。无历史回填。主树隔离库113→130共17项、二跑0；先迁移，再更新API/SyncWorker/UI，最后显式选库并手工配置平台webhook。
 
 回退先取消Codeup选库并停止对应接收/执行，等待在途请求结束，再恢复迁移前扫描函数并回退应用；保留新表、Git链接、投递及密文，不重发未知评论。完整SQL和演练见内部记录「I08记录」（独立源码包未附）。新增环境配置/依赖无，仅隔离库执行，未操作生产或真实云效平台。
 
-### HiFox R03 增量132（2026-11-14）
+### R03 增量132（2026-11-14）
 
 `000140_codebuddy_runtime.sql` SHA256 `a0dbbeb64ed091d040c18abff92e5ae8f27ce6ef457a098888b6fc865d1681e6`：只扩展 conversations 与 device_runtime_defaults 的 Runtime CHECK，保留其他约束值，无数据回填/RLS/授权变更。131保留给未批准P03，没有占位。主树隔离113→114…130→132执行18项，二跑0；未来补入131时本次一次性库须重新克隆完整链，不能倒插历史。
 
 先迁移再更新应用；回退先停止CodeBuddy新执行并排空/取消Run、显式归档或重配Agent，保留CHECK/密文/历史，不自动替换Runtime。完整SQL/配置/隔离回退与未验证边界见内部记录「R03」（独立源码包未附）和内部记录「主树验收」（独立源码包未附）。仅隔离库执行，未部署。
 
-### HiFox P01/P02/I04 增量133–135（2026-11-14）
+### P01/P02/I04 增量133–135（2026-11-14）
 
 仅隔离库执行；完整当前清单为1…130、132、133、134、135。131仍保留给未批准P03，无占位SQL。runner要求已应用历史是当前文件清单的前缀；验证必须从113模板新克隆，不能向已应用134/135的旧测试库倒插132/133。
 
@@ -1099,7 +1101,7 @@ to `SET ROLE openfox_migrator`. The metadata schema is not granted to
 回退先停新绑定、导入/同步入口和相关worker并排空事务，保留迁移、身份与来源映射、人工映射和已导入任务。旧worker不了解verified_binding_id时不得继续处理这些配置。I04另有按组织停用/清密文的回退脚本，须按记录执行；不得删任务、收缩CHECK或改迁移历史来模拟回退。三包合并后的验证结果见内部记录「batch12」（独立源码包未附）。
 
 
-### HiFox I12 增量137（2026-11-14）
+### I12 增量137（2026-11-14）
 
 `000145_azure_devops.sql` SHA256 `7750f4e67b83d9f049ff5ada3089de0a8825372e3e457f4157e05945d5d25582`：Azure 共享 OAuth grant、身份 claim、owned Hook、事件 work、PR 回链、Boards crawl/node 共七张租户隔离表；扩展连接引用、导入源、OAuth 密文上限、来源 revision 与 Git 展示名。组合外键、RLS、唯一约束及有界扫描函数随文件建立；无业务回填或远端调用，原 Git 来源唯一索引保留。完整 SQL、配置与锁影响见 内部记录「I12 交付记录」（独立源码包未附）。
 
@@ -1107,41 +1109,41 @@ to `SET ROLE openfox_migrator`. The metadata schema is not granted to
 
 回退先停止新 Azure 意图、使连接失效并清理自有 Hook/在途回链，再撤应用配置；保留导入副本、Git links、映射、UNKNOWN 和必要人工清理坐标以及扩展 schema。清理凭据不刷新，最长当前 token 到期与24小时的较小值；已发远端评论不自动删除。本地解绑不等于撤销远端 consent。没有执行破坏性 down SQL 或生产迁移；根联合验收见 内部记录「第十四批记录」（独立源码包未附）。
 
-### HiFox R05 增量138（2026-11-14，实施中）
+### R05 增量138（2026-11-14，实施中）
 
 `000146_hermes_runtime.sql` SHA256 `37eb7bd78e25e3781f9574acd7204bce644c170eaebc783e06a0130e47e8afdd`：只扩展132的 conversations 与 device_runtime_defaults 两处Runtime CHECK以接受hermes，原值/其他条件保留；无数据回填、RLS、grant或新表列。先迁移再更新中心/daemon/UI。仅独占隔离库验证，113后应用23项（114…130、132…136、138）、二跑0；137属于并行I12，root集成后须从完整谱系重新克隆，不能向该一次性库倒插137。
 
 回退先停止新Hermes执行、取消/排空Run、显式归档/重配Agent，再回退应用，保留CHECK/密文/业务数据，不自动替换Runtime。ALTER/VALIDATE需要DDL锁与扫描，未验证生产规模且未授权生产执行。R05搜索及硬崩溃收尾仍有未完成边界，本迁移通过不等于工作包完成；完整SQL/配置/证据见内部记录「R05实施记录」（独立源码包未附）。
 
 
-### HiFox P03 增量139（2026-11-14）
+### P03 增量139（2026-11-14）
 
 `000147_shortcut_personal_identity.sql` SHA256 `9688f236d232411d13c4d4fa2655115de6374dd74cf0501b63d4aefe10817137`：Shortcut PERSONAL身份同组织/workspace/外部UUID部分唯一索引，及本人身份/默认无Token、显式评论授权才有密文的形状CHECK。无业务回填、新表/列、RLS或全局配置变化。131继续空缺，不再作为P03号；前文131预留仅是历史阶段记录。
 
 先迁移139，再API/worker与UI。独占新库从113完整应用114…130、132…139共25项，账本138条逐SHA匹配，二跑0；两项DDL回退/原SQL恢复演练前后账本和6类业务摘要不变，未改迁移历史。索引和CHECK验证需扫描/DDL锁，仅验证隔离小库。应用回退先关闭个人评论并排空在途请求，停止不了解verified来源的旧worker，保留扩展schema/已导入副本和去重记录。完整SQL、配置、失败、回退及未验边界见内部记录「P03记录」（独立源码包未附）。未使用真实平台或生产环境。
 
-### HiFox I09 增量140（2026-11-14）
+### I09 增量140（2026-11-14）
 
 `000148_gitcode.sql` SHA256 `ae952f1fe5841f353fe1b08ad1abdedc5a2d6c1abfaa2f14d2c02c96205d3c73`：GitCode stable repository与durable work两表、复合租户FK/active repo唯一/RLS/lease/due索引，扫描函数仅追加GitCode、保留CNB/Codeup分支。PULL工作仅保存PR REST版本摘要。无业务回填、无个人身份/克隆或新全局配置。131保持空缺。
 
 先140，再API/worker/UI；两独占新库自113完整应用26项、二跑0，139账本逐SHA一致。回退专库事务内恢复130 scanner、撤两表/index后ROLLBACK，账本/schema/scanner前后指纹一致；未执行生产或已提交破坏性down。实际运营回退先停用/处理owned Hook/断开，保留schema、本地副本、映射和UNKNOWN审计。DDL锁/扫描只在隔离小库验证。完整SQL顺序、失败和配置/回退/未验边界见内部记录「I09记录」（独立源码包未附）。
 
 
-### HiFox I11 增量142（2026-11-15）
+### I11 增量142（2026-11-15）
 
 `000150_bitbucket_cloud.sql` SHA256 `4d535fb4c1025d08d30ee4887f32111032a918eb461294496498b911848c632c`：Bitbucket runtime、仓库/空间选择、work/delivery/backlink/comment-source共七表，tenant FK/FORCE RLS、最小授权、身份形状/唯一及密文上限、QUEUED CHECK和有界scanner；保留140/141及其他provider扫描条件。不改公共GitLink索引，无业务回填。完整SQL/配置/风险见内部记录「I11交付」（独立源码包未附）。
 
 先142，再API/worker/UI，再配置两个独立consumer及显式授权、手工Hook。主树独占113模板新库顺序应用114…130、132…142，首28/二0，141账本逐SHA匹配；131仍空缺，不向旧库倒插或改checksum。DDL锁/扫描仅验证隔离小库。回退先用当前版断开连接并停新接收/调度，保留UNKNOWN/历史关联/来源审计及扩展schema，再回退应用和配置；实际浏览器及Go覆盖停用保留数据。破坏性down SQL为无，未删表/库或生产迁移。
 
 
-### HiFox I07 入站增量143（2026-11-15）
+### I07 入站增量143（2026-11-15）
 
 `000151_bugly_inbound.sql` SHA256 `80182958bfb22b9d54fd52320cb21512216cba79d386903dee5b819ef2c120bf`：专属绑定/来源两表及唯一、复合租户FK、RLS/最小授权、秘密入口解析。没有业务回填、全局配置或扫描函数改动；完整语句、执行顺序和风险见内部记录「I07主树交付」（独立源码包未附）。
 
 先142再143，再API/UI。主树新私库从113应用114…130、132…143首29/二0，142账本项且131空，142143 SHA精确核对。回退使用当前版暂停/断开保留任务与来源，再回退应用；实际非破坏回退已演练。无破坏性down或生产执行。I07整包仍有外发协议缺口，迁移通过不代表全包完成。
 
 
-### HiFox I13 增量144（2026-11-15）
+### I13 增量144（2026-11-15）
 
 `000152_codecommit.sql` SHA256 `43d7687a0f56bbcdbf22a7a78b7e76fb2a2671600d477de4a8ad3241dc6f6df2`：新增 CodeCommit 仓库、引用水位、持久工作三表及 delivery 可空摘要列，组合租户外键、唯一、FORCE RLS/最小授权、租约与 due 索引；桥接解析函数及累积 scanner 保留142既有平台分支。无历史业务回填，不改公共 GitLink 唯一索引。完整 SQL 位于该迁移文件，行为与风险见内部记录「I13控制面记录」（独立源码包未附）及内部记录「I13最终交付」（独立源码包未附）。
 
@@ -1149,20 +1151,20 @@ to `SET ROLE openfox_migrator`. The metadata schema is not granted to
 
 回退先使用当前版禁用仓库或断开连接，停新事件/扫描与工作，清凭据并使在途租约失效；保留schema、Git关联、投递摘要、固定发送意图及UNKNOWN，再回退应用。未知评论不重置token或自动重发，远端评论不删除；实际PG及浏览器覆盖禁用/断开/轮换保留数据。无破坏性down SQL、生产迁移或真实AWS写入。
 
-### HiFox I18 增量146（2026-11-15）
+### I18 增量146（2026-11-15）
 
 `000154_telegram.sql` SHA256 `8526eeb82c33d259c36a68b50bd8a8997ecfcb7beabcab068be8e7e614370977`：Telegram控制、身份、群、不可变来源、回复等12张专属表及复合FK/唯一/FORCE RLS/最小GRANT；输入校验、队列预算、秘密路由与累积IM扫描函数。复用145真实source_run_id，无业务回填、依赖或新全局配置。完整语句与锁/权限见内部记录「I18服务记录」（独立源码包未附）。
 
 先145再146，再API/worker/UI，最后显式连接。根新库自113首32/二0，145条账本逐文件SHA一致，131空缺；只在隔离PG16验证，未修改模板或已应用账本。逆DDL仅独占库事务内演练后ROLLBACK，12表及账本恢复。回退先断开、停专属入口/worker，保留schema、历史、固定Bot归属与UNKNOWN；不重发、不自动删除远端Webhook、不提交破坏性down。最终验收见内部记录「I18交付」（独立源码包未附）。
 
 
-### HiFox R02 增量151（2026-11-15）
+### R02 增量151（2026-11-15）
 
 `000158_gemini_runtime.sql` 仅扩展 conversations.runtime_override、device_runtime_defaults.runtime 两处 CHECK 加入 `gemini`，保留原有值及全部权限/版本条件；无新表、列、数据回填或 RLS 变更。SQL 全文及锁/验证顺序在迁移文件中。先按当前累计链执行151，再更新中心/daemon/UI；131、147保持空缺，不修改已执行文件或账本。
 
 新隔离库 `parity_r02_20261115` 从113模板首轮36项、二轮0项，149条账本逐文件SHA一致。仅验证隔离小库，DDL会获取两表锁并校验已有行，不代表生产规模。回退先取消/排空Gemini Run、显式归档或重配相关Agent，再回退应用；保留扩展CHECK、已有加密设置和运行记录，不自动切换Runtime，不执行收缩或删除SQL。整包实施状态与后续累计验证见内部记录「R02方案」（独立源码包未附）。
 
-### HiFox I06 增量152（2026-11-15）
+### I06 增量152（2026-11-15）
 
 `000159_zoho_bugtracker.sql` SHA256 `9e05e0590ebe870d1a37a56b170c2f60f9fa1f441161cbb8bc194a89b9dd49b3`：新增组织OAuth运行状态与一次导入抓取状态两张租户表，组合外键、FORCE RLS、最小GRANT、租约/数量约束；扩导入来源CHECK、个人身份唯一及无凭据约束。另建无租户/秘密数据的单行全局请求预算和两个最小授权函数；扩展已有OAuth维护扫描，保留Asana条件。没有业务回填、远端请求或新worker。
 
@@ -1216,3 +1218,20 @@ ALTER TABLE openfox.attachments ALTER COLUMN uploaded_by SET NOT NULL;
 ```
 
 正式报告评论本身保留（旧版本把它当作普通智能体评论显示），新增列闲置即可。
+
+## 000177 · Run 执行期 CLI 令牌与可信操作回执
+
+先应用 `000177_run_execution_cli.sql`，再升级中心、执行端与 CLI。脚本只做纯扩展（expand-only）：
+
+- `openfox.runs.execution_token_hash` 保存单次 Run 运行期短生命周期 CLI 令牌（`ofx_run_`）的 SHA-256 哈希，仅在 `RUNNING` 且租约未过期时有效，Run 结束、取消或失租后自动失效；
+- `openfox.run_action_receipts` 记录 Run 通过 CLI 执行的真实写操作回执（受标准租户 RLS 隔离），供 Run 终态自动生成可信 `ACTION_EXECUTED` 结果摘要卡；
+- `openfox_private.authenticate_run_execution_token(bytea)` 为最小权限 `SECURITY DEFINER` 认证函数。
+
+回退旧版本时新列、新表与函数闲置即可，无需迁移数据或降级表结构。
+
+## 000178 · Run 令牌认证在组织上下文内校验成员资格
+
+`000177` 的认证函数以 `openfox_migrator` 身份执行。`openfox.runs` 对它开放了只读策略，`openfox.organization_members` 却受 FORCE RLS 约束且只按当前租户上下文放行；认证发生在建立租户上下文之前，导致有效 Run 的令牌也查不到行，CLI 返回 401。
+
+`000178_run_execution_token_tenant_context.sql` 只替换 `openfox_private.authenticate_run_execution_token(bytea)` 的函数体：先按令牌哈希定位 `RUNNING` 且租约有效的 Run，在函数内安装该组织的 `organization_worker` 上下文，校验发起人凭据与成员资格后立即清除上下文。返回列、执行授权和调用方式不变，不新增表、列或策略，不改写数据。应用该迁移后无需重启即可生效；回退旧版本应用时函数照常可用。
+

@@ -46,7 +46,7 @@ QQ 扫码需要另行提供固定版本的 Node、对应运行库和官方 SDK�
 
 `nginx-web.example.conf` serves the static build of `apps/web` and proxies
 `/api/` to `openfox-server`. The desktop app does not bundle the web
-workbench; like HiFox, it loads the web URL served here (set
+workbench; it loads the web URL served here (set
 `OPENFOX_DESKTOP_WEB_URL` or `web_url` in the desktop settings file). Build the
 assets with `pnpm --filter @openfox/web build` and publish `apps/web/dist`.
 

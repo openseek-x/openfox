@@ -60,8 +60,16 @@ import { replyPreviewText } from "./ReplyPreview";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { AgentMessage, SystemMessage, UserMessage } from "./Messages";
 import { AgentTurn } from "./AgentTurn";
-import { activeRunId, mergeMessagePages, timelineItems } from "./model";
-import { ExecutedCard, ProposalCard } from "./ProposalCard";
+import {
+  activeRunId,
+  mergeMessagePages,
+  timelineItems,
+  type TimelineItem,
+} from "./model";
+import { readConfirmation, type Confirmation } from "./assistantCards";
+import { ProposalCard } from "./ProposalCard";
+import { ActionResultCard } from "./ActionResultCard";
+import { groupAgentTurns } from "./groupAgentTurns";
 import {
   appendMessage,
   chatErrorMessage,
@@ -121,7 +129,7 @@ function ConversationViewContent({
   onConversationCreated?: (conversationId: string) => void;
   /** 没有消息时显示的空态 */
   empty: ReactNode;
-  /** 草稿卡确认时的默认空间 */
+  /** 当前会话所在空间 */
   spaceId: string;
   onOpenSettings?: () => void;
   onOpenDirectorySettings?: () => void;
@@ -151,10 +159,24 @@ function ConversationViewContent({
     [messagesQuery.data],
   );
   const runId = activeRunId(conversation);
-  const items = useMemo(
-    () => timelineItems(messages, target ? null : runId),
-    [messages, runId, target],
-  );
+  const defaultAuthor = crew || conversation?.crew_id ? undefined : agent.id;
+  const { items, confirmations } = useMemo(() => {
+    const confirmations = new Map<string, Confirmation>();
+    const visible = messages.filter((message) => {
+      if (message.kind !== "ACTION_PROPOSAL") return true;
+      const confirmation = readConfirmation(message.payload);
+      if (!confirmation || message.author_kind !== "AGENT") return false;
+      confirmations.set(message.id, confirmation);
+      return true;
+    });
+    return {
+      items: groupAgentTurns(
+        timelineItems(visible, target ? null : runId),
+        defaultAuthor,
+      ),
+      confirmations,
+    };
+  }, [messages, runId, target, defaultAuthor]);
   const owner = !conversation || conversation.owner_user_id === me.data?.id;
   const closed = conversation && conversation.lifecycle !== "OPEN";
   const overrides = useConversationOverrides({
@@ -595,8 +617,55 @@ function ConversationViewContent({
   const disabledReason = closed ? t("chat.composer.closed") : null;
   const showEmpty =
     !conversationId ||
-    (messagesQuery.isSuccess && messages.length === 0 && !runId);
+    (messagesQuery.isSuccess && items.length === 0 && !runId);
 
+  const renderMessage = (
+    item: Extract<TimelineItem, { kind: "message" }>,
+    cards?: ReactNode,
+  ) => (
+    <MessageBlock
+      key={item.message.id}
+      cards={cards}
+      focused={item.message.id === target}
+      orgId={orgId}
+      message={item.message}
+      confirmation={confirmations.get(item.message.id)}
+      onFork={
+        conversation &&
+        !conversation.archived_at &&
+        !closed &&
+        (owner || conversation.offer_participant) &&
+        item.message.kind === "TEXT" &&
+        ["USER", "AGENT"].includes(item.message.author_kind)
+          ? () => setForkMessage(item.message.id)
+          : undefined
+      }
+      onReply={
+        closed || item.message.kind !== "TEXT" || !item.message.body.trim()
+          ? undefined
+          : () =>
+              quoteDraft(draftKey, {
+                id: item.message.id,
+                authorKind: item.message.author_kind,
+                ...replyPreviewText(item.message.body),
+              })
+      }
+      runBefore={item.runBefore}
+      model={agent.model}
+      authorName={
+        crew
+          ? crew.members.find(
+              (member) => member.id === item.message.author_agent_id,
+            )?.name
+          : undefined
+      }
+      spaceId={spaceId}
+      onRetry={retryFor(item.runBefore)}
+      retryScope={retryScope}
+      retrying={retry.isPending || retryDirect.isPending}
+      directRetry={directRetry}
+    />
+  );
   const assistantLanding = isAssistant && showEmpty;
   const newChat = !conversationId && !isAssistant;
   const centeredComposer = newChat || assistantLanding;
@@ -639,11 +708,7 @@ function ConversationViewContent({
                 role="alert"
                 className="m-auto flex flex-col items-center gap-2 text-body text-fg-muted"
               >
-                <Icon
-                  name="hifox-alert-circle"
-                  size={20}
-                  className="text-danger"
-                />
+                <Icon name="circle-alert" size={20} className="text-danger" />
                 {t(
                   target &&
                     isApiError(messagesQuery.error) &&
@@ -684,75 +749,66 @@ function ConversationViewContent({
                     )}
                   </div>
                 )}
-                {items.map((item) =>
-                  item.kind === "run" ? (
-                    <RunAgentTurn
-                      key={`run:${item.runId}`}
+                {items.map((item) => {
+                  if (item.kind === "run")
+                    return (
+                      <RunAgentTurn
+                        key={`run:${item.runId}`}
+                        orgId={orgId}
+                        runId={item.runId}
+                        spaceId={spaceId}
+                        authorOf={authorOf}
+                      >
+                        <div data-anchor-run={item.runId}>
+                          <RunTimeline
+                            orgId={orgId}
+                            runId={item.runId}
+                            renderText={renderMarkdown}
+                            showFinalText={!isAssistant}
+                            onRetry={retryFor(item.runId)}
+                            retryScope={retryScope}
+                            retrying={retry.isPending || retryDirect.isPending}
+                            directRetry={directRetry}
+                          />
+                        </div>
+                      </RunAgentTurn>
+                    );
+                  if (item.kind === "message") return renderMessage(item);
+                  const first = item.messages[0]!.message;
+                  const author = authorOf(first.author_agent_id);
+                  // 同轮的卡片接在最后一条正文下方；此前的独立正文仍有各自的消息操作。
+                  const cardStart = item.messages.findIndex(
+                    ({ message }) =>
+                      message.kind === "ACTION_PROPOSAL" ||
+                      message.kind === "ACTION_EXECUTED",
+                  );
+                  const entries =
+                    cardStart > 0
+                      ? item.messages.slice(0, cardStart)
+                      : item.messages;
+                  const cards =
+                    cardStart > 0
+                      ? item.messages
+                          .slice(cardStart)
+                          .map((entry) => renderMessage(entry))
+                      : undefined;
+                  return (
+                    <AgentTurn
+                      key={first.id}
                       orgId={orgId}
-                      runId={item.runId}
                       spaceId={spaceId}
-                      authorOf={authorOf}
+                      agentId={first.author_agent_id ?? author?.id}
+                      author={author}
                     >
-                      <div data-anchor-run={item.runId}>
-                        <RunTimeline
-                          orgId={orgId}
-                          runId={item.runId}
-                          renderText={renderMarkdown}
-                          showFinalText={!isAssistant}
-                          onRetry={retryFor(item.runId)}
-                          retryScope={retryScope}
-                          retrying={retry.isPending || retryDirect.isPending}
-                          directRetry={directRetry}
-                        />
-                      </div>
-                    </RunAgentTurn>
-                  ) : (
-                    <MessageBlock
-                      key={item.message.id}
-                      focused={item.message.id === target}
-                      orgId={orgId}
-                      message={item.message}
-                      onFork={
-                        conversation &&
-                        !conversation.archived_at &&
-                        !closed &&
-                        (owner || conversation.offer_participant) &&
-                        item.message.kind === "TEXT" &&
-                        ["USER", "AGENT"].includes(item.message.author_kind)
-                          ? () => setForkMessage(item.message.id)
-                          : undefined
-                      }
-                      onReply={
-                        closed ||
-                        item.message.kind !== "TEXT" ||
-                        !item.message.body.trim()
-                          ? undefined
-                          : () =>
-                              quoteDraft(draftKey, {
-                                id: item.message.id,
-                                authorKind: item.message.author_kind,
-                                ...replyPreviewText(item.message.body),
-                              })
-                      }
-                      runBefore={item.runBefore}
-                      model={agent.model}
-                      author={authorOf(item.message.author_agent_id)}
-                      authorName={
-                        crew
-                          ? crew.members.find(
-                              (member) =>
-                                member.id === item.message.author_agent_id,
-                            )?.name
-                          : undefined
-                      }
-                      spaceId={spaceId}
-                      onRetry={retryFor(item.runBefore)}
-                      retryScope={retryScope}
-                      retrying={retry.isPending || retryDirect.isPending}
-                      directRetry={directRetry}
-                    />
-                  ),
-                )}
+                      {entries.map((entry, index) =>
+                        renderMessage(
+                          entry,
+                          index === entries.length - 1 ? cards : undefined,
+                        ),
+                      )}
+                    </AgentTurn>
+                  );
+                })}
                 {target && messagesQuery.hasPreviousPage && (
                   <Button
                     variant="ghost-muted"
@@ -923,10 +979,12 @@ function ConversationViewContent({
 }
 
 function MessageBlock({
+  cards,
   onReply,
   onFork,
   orgId,
   message,
+  confirmation,
   focused,
   runBefore,
   model,
@@ -937,16 +995,15 @@ function MessageBlock({
   retryScope,
   retrying,
   directRetry,
-  author,
 }: {
+  cards?: ReactNode;
   onReply?: () => void;
   onFork?: () => void;
   orgId: string;
   message: ConversationMessage;
+  confirmation?: Confirmation;
   focused: boolean;
   runBefore: string | null;
-  /** 头部显示的作者（头像与名字） */
-  author?: ComposerAgent;
   model?: string | null;
   /** 小队对话里 Agent 消息的作者名 */
   authorName?: string;
@@ -962,6 +1019,7 @@ function MessageBlock({
   const hideErrorBody = isDuplicateRunError(message.body, result.data);
   const anchor = {
     "data-message-id": message.id,
+    "data-seq": message.seq,
     className: focused ? "message-search-hit" : undefined,
   };
   if (message.author_kind === "USER")
@@ -988,49 +1046,44 @@ function MessageBlock({
           />
         </div>
       )}
-      <div {...anchor} className={cn("flex flex-col", anchor.className)}>
-        {system ? (
-          <SystemMessage message={message} />
-        ) : message.kind === "ACTION_EXECUTED" ? (
-          <ExecutedCard message={message} />
-        ) : message.kind === "ACTION_PROPOSAL" ? (
-          <ProposalCard
-            orgId={orgId}
-            message={message}
-            defaultSpaceId={spaceId}
-          />
-        ) : (
-          <AgentMessage
-            hideBody={hideErrorBody}
-            onReply={onReply}
-            onFork={onFork}
-            orgId={orgId}
-            message={message}
-            model={model}
-            authorName={authorName}
-            delegatedTo={delegatedTo}
-          >
-            {/* 阶段 10d：本次回复对应 Run 的产物按钮（回复与 Run 经 runBefore 关联） */}
-            {runBefore && (
-              <RunArtifactButtons orgId={orgId} runId={runBefore} />
-            )}
-          </AgentMessage>
-        )}
-      </div>
+      {system || message.kind === "ACTION_EXECUTED" || confirmation ? (
+        <div
+          {...anchor}
+          className={cn("flex min-w-0 flex-col", anchor.className)}
+        >
+          {system ? (
+            <SystemMessage message={message} />
+          ) : confirmation ? (
+            <ProposalCard
+              message={message}
+              confirmation={confirmation}
+              spaceId={spaceId}
+            />
+          ) : (
+            <ActionResultCard message={message} />
+          )}
+        </div>
+      ) : (
+        <AgentMessage
+          cards={cards}
+          focused={focused}
+          hideBody={hideErrorBody}
+          onReply={onReply}
+          onFork={onFork}
+          orgId={orgId}
+          message={message}
+          model={model}
+          authorName={authorName}
+          delegatedTo={delegatedTo}
+        >
+          {/* 阶段 10d：本次回复对应 Run 的产物按钮（回复与 Run 经 runBefore 关联） */}
+          {runBefore && <RunArtifactButtons orgId={orgId} runId={runBefore} />}
+        </AgentMessage>
+      )}
     </>
   );
-  // 系统消息居中显示，不加 Agent 头部
   if (system) return <div className="flex flex-col gap-2">{content}</div>;
-  return (
-    <AgentTurn
-      orgId={orgId}
-      spaceId={spaceId}
-      agentId={message.author_agent_id ?? author?.id}
-      author={author}
-    >
-      {content}
-    </AgentTurn>
-  );
+  return content;
 }
 
 /** 没有对应回复消息的运行（运行中、失败无回复）：按 Run 的 agent_id 找作者，同样显示头部。 */

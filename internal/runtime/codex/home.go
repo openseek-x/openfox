@@ -12,7 +12,7 @@ import (
 	"openfox/internal/runtime"
 )
 
-// 每次 Run 使用独立的 CODEX_HOME（参考 HiFox daemon 的 execenv/codex_home）：
+// 每次 Run 使用独立的 CODEX_HOME：
 //   - 只包含登录凭据 auth.json 与本适配器生成的 config.toml；
 //     不继承用户 CODEX_HOME 中的 config.toml、AGENTS.md、skills、MCP、会话记录等，
 //     使 Agent 的行为不随本机个人配置漂移；

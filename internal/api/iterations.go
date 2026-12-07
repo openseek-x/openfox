@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"openfox/internal/collaboration"
+	"openfox/internal/dispatch"
 	"openfox/internal/policy"
 )
 
@@ -193,6 +194,12 @@ func (h *Handler) createIteration(w http.ResponseWriter, r *http.Request) {
 		}
 		var err error
 		item, err = service.CreateIteration(ctx, tx, call.organizationID, spaceID, call.selected.Actor, collaboration.IterationCreateInput{Name: input.Name, Description: input.Description, StartDate: input.StartDate, EndDate: input.EndDate})
+		if err == nil {
+			recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+				Action: "create_iteration", ResourceType: "iteration", SpaceID: spaceID, ResourceID: item.ID, Name: item.Name,
+				Meta: map[string]string{"status": item.Status},
+			})
+		}
 		return err
 	})
 	if err != nil {
@@ -240,6 +247,12 @@ func (h *Handler) updateIteration(w http.ResponseWriter, r *http.Request) {
 		}
 		var err error
 		item, err = service.UpdateIteration(ctx, tx, call.organizationID, spaceID, iterationID, collaboration.IterationPatchInput{Version: input.Version, Name: input.Name, Description: input.Description})
+		if err == nil {
+			recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+				Action: "update_iteration", ResourceType: "iteration", SpaceID: spaceID, ResourceID: item.ID, Name: item.Name,
+				Meta: map[string]string{"status": item.Status},
+			})
+		}
 		return err
 	})
 	if err != nil {
@@ -316,6 +329,12 @@ func (h *Handler) startIteration(w http.ResponseWriter, r *http.Request) {
 		}
 		var err error
 		item, err = service.StartIteration(ctx, tx, call.organizationID, spaceID, iterationID, input.Version)
+		if err == nil {
+			recordRunReceiptInTx(ctx, tx, call.selected.Auth.principal, dispatch.RunActionReceipt{
+				Action: "start_iteration", ResourceType: "iteration", SpaceID: spaceID, ResourceID: item.ID, Name: item.Name,
+				Meta: map[string]string{"status": item.Status},
+			})
+		}
 		return err
 	})
 	if err != nil {

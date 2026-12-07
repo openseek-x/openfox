@@ -83,7 +83,7 @@ export function QuickAddMenu({
       {importOpen && (
         <>
           <UploadItem
-            icon="hifox-file-input"
+            icon="file-input"
             label={t("docs.create.uploadFile")}
             uploading={actions.uploading}
             onSelect={() => actions.requestUpload(location, "file")}

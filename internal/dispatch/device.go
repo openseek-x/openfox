@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"openfox/internal/conversations"
-	"openfox/internal/secrets"
-
 	"openfox/internal/execution"
+	"openfox/internal/identity"
 	"openfox/internal/membership"
+	"openfox/internal/secrets"
 )
 
 // 设备侧生命周期：所有方法都在 device_request 租户事务中调用，
@@ -255,6 +255,20 @@ func (s Store) ContextForDevice(ctx context.Context, tx pgx.Tx, organizationID, 
 		Scan(&result.Instructions, &result.RunTimeoutSeconds, &result.DirectoryMode, &roots); err != nil {
 		return RunContext{}, err
 	}
+	// 内置「小助手」动态使用最新内置指令，避免存量账号在配置版本里固化旧版草稿指令。
+	var builtinKind string
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE(a.builtin_kind, ''), COALESCE(s.name, ''), COALESCE(s.prefix, '')
+		  FROM openfox.agents a
+		  LEFT JOIN openfox.spaces s ON s.organization_id = a.organization_id AND s.id = $2::uuid
+		 WHERE a.organization_id = openfox_private.current_organization_id() AND a.id = $1::uuid`,
+		run.AgentID, run.SpaceID).Scan(&builtinKind, &result.SpaceName, &result.SpacePrefix); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return RunContext{}, err
+	}
+	if builtinKind == conversations.BuiltinAssistant {
+		result.IsAssistant = true
+		result.Instructions = conversations.AssistantInstructions()
+	}
 	if result.DirectoryMode == "WORKSPACE" && result.WorkspaceSelection == nil {
 		// 阶段 12d（F-02）：仓库来源与分支分开解析，规则见 repo_resolution.go。
 		if result.Repositories, err = loadRunRepositories(ctx, tx, run); err != nil {
@@ -386,9 +400,9 @@ func (s Store) ContextForDevice(ctx context.Context, tx pgx.Tx, organizationID, 
 func assistantActionPrompt(body, action string) string {
 	switch action {
 	case "create_task":
-		return "用户选择了创建任务。请根据以下内容起草任务，待用户确认。\n\n" + body
+		return "用户选择了创建任务。请直接通过 openfox task create 自主创建任务并汇报结果；如缺少关键信息先用文字简短追问，不要输出表单卡片。\n\n" + body
 	case "create_agent":
-		return "用户选择了创建 Agent。请根据以下内容起草 Agent，待用户确认。\n\n" + body
+		return "用户选择了创建 Agent。请先用 openfox agent targets 查看可用电脑与 Runtime，再直接通过 openfox agent create 自主创建并汇报结果；如缺少关键信息先用文字简短追问，不要输出表单卡片。\n\n" + body
 	default:
 		return body
 	}
@@ -484,13 +498,18 @@ func (s Store) Start(ctx context.Context, tx pgx.Tx, organizationID, deviceID, r
 	if !allowed {
 		return Lease{}, ErrAuthorizationRevoked
 	}
+	executionToken, executionTokenHash, err := identity.NewRunExecutionToken()
+	if err != nil {
+		return Lease{}, err
+	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE openfox.runs
 		   SET state = 'RUNNING', started_at = COALESCE(started_at, clock_timestamp()),
 		       lease_expires_at = clock_timestamp() + make_interval(secs => $3),
+		       execution_token_hash = $4,
 		       version = version + 1, updated_at = clock_timestamp()
 		 WHERE organization_id = openfox_private.current_organization_id()
-		   AND id = $1::uuid AND version = $2`, run.ID, run.Version, s.config().LeaseTTL.Seconds()); err != nil {
+		   AND id = $1::uuid AND version = $2`, run.ID, run.Version, s.config().LeaseTTL.Seconds(), executionTokenHash); err != nil {
 		return Lease{}, err
 	}
 	if run.State == execution.StatePreparing {
@@ -506,7 +525,12 @@ func (s Store) Start(ctx context.Context, tx pgx.Tx, organizationID, deviceID, r
 	if err != nil {
 		return Lease{}, err
 	}
-	return s.leaseFor(ctx, tx, started, "")
+	lease, err := s.leaseFor(ctx, tx, started, "")
+	if err != nil {
+		return Lease{}, err
+	}
+	lease.ExecutionToken = executionToken
+	return lease, nil
 }
 
 // Renew 续租并回显 challenge。授权失效时返回 ErrAuthorizationRevoked，

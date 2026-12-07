@@ -255,6 +255,8 @@ func (h *Handler) startDeviceRun(w http.ResponseWriter, r *http.Request) {
 		writeDispatchError(w, r, err)
 		return
 	}
+	// Start 响应携带一次性 Run 执行令牌，禁止任何中间层缓存。
+	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, lease)
 }
 

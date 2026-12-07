@@ -250,7 +250,7 @@ export function ConversationItem({
             />
             {conversation.task && (
               <Icon
-                name="hifox-clipboard-task"
+                name="clipboard-check"
                 size={13}
                 className="shrink-0 text-fg-muted"
               />

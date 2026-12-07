@@ -51,7 +51,7 @@ const SECTIONS: Array<{ id: InboxSection; icon: IconName }> = [
   { id: "cleared", icon: "check-check" },
 ];
 
-/** 收件箱 /o/:orgId/inbox；布局对齐 HiFox 桌面端。 */
+/** 收件箱 /o/:orgId/inbox。 */
 export function InboxPage() {
   const t = useT();
   const api = useApi();

@@ -162,7 +162,7 @@ export function NewTaskButton({
         label={t("shell.newTask")}
         icon={
           inTitleBar ? (
-            <Icon name="hifox-new-chat" size={18} />
+            <Icon name="square-pen" size={18} />
           ) : (
             <Icon name="plus" />
           )

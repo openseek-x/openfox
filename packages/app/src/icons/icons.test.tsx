@@ -7,6 +7,7 @@ import { createApi } from "@openfox/api";
 import { I18nProvider } from "@openfox/i18n";
 import { ToastProvider } from "@openfox/ui";
 import { ApiProvider } from "../context";
+import { assistantActions } from "../conversations/assistantActions";
 import { AgentAvatar, AvatarPicker } from "../agents/AgentAvatar";
 import { readAvatar, type AvatarSpec } from "../agents/model";
 import {
@@ -114,6 +115,27 @@ describe("uploaded icon references", () => {
       "grayscale",
     );
     expect(container.querySelector("[aria-label='私有']")).toBeTruthy();
+  });
+
+  it("默认 Agent 头像、选择器默认按钮和小助手动作使用圆角浅填充机器人，而不是通用 bot", async () => {
+    // 机器人轮廓：宽 19、高 14 的圆角矩形，浅填充，天线向右折；通用 bot 是两侧带短横的方脸
+    const robot = (root: ParentNode) => {
+      const rect = root.querySelector("svg rect[fill-opacity='.14']");
+      expect(rect).toHaveAttribute("width", "19");
+      expect(rect).toHaveAttribute("height", "14");
+      expect(root.querySelector("svg path[d='M12 6V3h3']")).toBeTruthy();
+      expect(root.querySelector("svg path[d='M2 14h2']")).toBeNull();
+    };
+    const first = mount(<AgentAvatar name="Helper" />);
+    robot(screen.getByRole("img", { name: "Helper" }));
+    first.unmount();
+
+    const user = userEvent.setup();
+    mount(<AgentHarness />);
+    await user.click(screen.getByRole("button", { name: "选择头像" }));
+    robot(screen.getByRole("button", { name: "默认图标" }));
+
+    expect(assistantActions.create_agent.icon).toBe("robot-head");
   });
 });
 

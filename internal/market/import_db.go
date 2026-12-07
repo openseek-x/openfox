@@ -16,7 +16,7 @@ import (
 
 // ImportOptions 是导入选项。
 type ImportOptions struct {
-	// Source 写入 market_catalog.source，如 hifox。
+	// Source 写入 market_catalog.source，默认 import。
 	Source string
 	// Prune 删除库里有、而这次数据（selected.json / templates.json）里没有的技能与模板。
 	Prune bool
@@ -62,7 +62,7 @@ func Import(ctx context.Context, conn *pgx.Conn, storage artifacts.Storage, data
 		return report, errors.New("refusing to prune: the import data has no skills or no templates")
 	}
 	if opts.Source == "" {
-		opts.Source = "hifox"
+		opts.Source = "import"
 	}
 	if _, err := conn.Exec(ctx, `SET ROLE openfox_migrator`); err != nil {
 		return report, fmt.Errorf("set role openfox_migrator: %w", err)

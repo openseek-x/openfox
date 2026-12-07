@@ -49,7 +49,7 @@ function open(override?: Override) {
 
 afterEach(() => localStorage.clear());
 
-describe("任务评论快捷回复与 HiFox 一致", () => {
+describe("任务评论快捷回复", () => {
   it("紧凑工具栏、标题菜单和新增入口；切换弹层时只显示一个", async () => {
     const server = open();
     const user = userEvent.setup();

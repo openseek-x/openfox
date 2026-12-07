@@ -9,6 +9,7 @@ import (
 
 	"openfox/internal/agents"
 	"openfox/internal/collaboration"
+	"openfox/internal/dispatch"
 	"openfox/internal/idempotency"
 	"openfox/internal/identity"
 	"openfox/internal/platform/postgres"
@@ -105,6 +106,13 @@ func (h *Handler) createAgent(w http.ResponseWriter, r *http.Request) {
 		writeAgentError(w, r, err)
 		return
 	}
+	meta := map[string]string{"visibility": string(item.Visibility)}
+	if item.Config != nil && item.Config.Runtime != "" {
+		meta["runtime"] = item.Config.Runtime
+	}
+	h.recordRunReceipt(r.Context(), auth.Selection, auth.Auth.principal, dispatch.RunActionReceipt{
+		Action: "create_agent", ResourceType: "agent", SpaceID: item.SpaceID, ResourceID: item.ID, Name: item.Name, Meta: meta,
+	})
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -141,6 +149,10 @@ func (h *Handler) updateAgent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, "INVALID_REQUEST", "request body is invalid")
 		return
 	}
+	if auth.Auth.principal.RunScope != nil && input.Archived != nil && *input.Archived {
+		writeError(w, r, http.StatusForbidden, "CONFIRMATION_REQUIRED", "archiving an agent is a high-risk action; ask the user to confirm via an openfox-action archive_agent confirmation card")
+		return
+	}
 	item, cancellations, err := h.agentStore().UpdateWithCancellation(r.Context(), auth.Selection, agents.Actor{
 		UserID: auth.Actor.UserID, Role: auth.Actor.Role, AuthorizationVersion: auth.Actor.AuthorizationVersion, RequestID: agentRequestID(r),
 	}, r.PathValue("spaceID"), r.PathValue("agentID"), agents.UpdateInput{
@@ -151,6 +163,10 @@ func (h *Handler) updateAgent(w http.ResponseWriter, r *http.Request) {
 		writeAgentError(w, r, err)
 		return
 	}
+	h.recordRunReceipt(r.Context(), auth.Selection, auth.Auth.principal, dispatch.RunActionReceipt{
+		Action: "update_agent", ResourceType: "agent", SpaceID: item.SpaceID, ResourceID: item.ID, Name: item.Name,
+		Meta: map[string]string{"visibility": string(item.Visibility)},
+	})
 	writeJSON(w, http.StatusOK, item)
 	h.publishRunCancels(cancellations)
 }
@@ -233,6 +249,19 @@ func (h *Handler) createAgentConfig(w http.ResponseWriter, r *http.Request) {
 		writeAgentError(w, r, err)
 		return
 	}
+	meta := map[string]string{}
+	if item.Config != nil {
+		if item.Config.Runtime != "" {
+			meta["runtime"] = item.Config.Runtime
+		}
+		if item.Config.Model != "" {
+			meta["model"] = item.Config.Model
+		}
+	}
+	h.recordRunReceipt(r.Context(), auth.Selection, auth.Auth.principal, dispatch.RunActionReceipt{
+		Action: "update_agent", ResourceType: "agent", SpaceID: item.SpaceID, ResourceID: item.ID,
+		Name: item.Name, Meta: meta,
+	})
 	writeJSON(w, http.StatusCreated, item)
 }
 

@@ -15,7 +15,7 @@ import (
 	"openfox/internal/tenancy"
 )
 
-// 任务指派给 Agent 自动执行（参照 HiFox，见 000044；阶段 11b 增加 MENTIONED，见 000114）：
+// 任务指派给 Agent 自动执行（见 000044；阶段 11b 增加 MENTIONED，见 000114）：
 //   - ASSIGNED：找到或创建该任务 + Agent 的指派会话（SHARED、origin = TASK_ASSIGNMENT），以发起人身份发一条消息
 //     并 @Agent，之后走现有的输入物化与派发；
 //   - UNASSIGNED：取消该 Agent 在这个任务上的活跃运行；

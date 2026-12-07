@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"openfox/internal/agents"
+	"openfox/internal/dispatch"
 )
 
 // 首页「全部 Agent 和小队」：组织级目录、个人置顶，以及空间内小队的创建与修改（详情与成员见 agents_ext.go）。
@@ -121,6 +122,9 @@ func (h *Handler) createCrew(w http.ResponseWriter, r *http.Request) {
 		writeAgentError(w, r, err)
 		return
 	}
+	h.recordRunReceipt(r.Context(), auth.Selection, auth.Auth.principal, dispatch.RunActionReceipt{
+		Action: "create_crew", ResourceType: "crew", SpaceID: item.SpaceID, ResourceID: item.ID, Name: item.Name,
+	})
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -148,5 +152,8 @@ func (h *Handler) updateCrew(w http.ResponseWriter, r *http.Request) {
 		writeAgentError(w, r, err)
 		return
 	}
+	h.recordRunReceipt(r.Context(), auth.Selection, auth.Auth.principal, dispatch.RunActionReceipt{
+		Action: "update_crew", ResourceType: "crew", SpaceID: item.SpaceID, ResourceID: item.ID, Name: item.Name,
+	})
 	writeJSON(w, http.StatusOK, item)
 }

@@ -32,7 +32,7 @@ export function NodeIcon({
           ? "file-spreadsheet"
           : node.content_type?.startsWith("image/")
             ? "image"
-            : "hifox-file-down";
+            : "file-down";
   return (
     <Icon
       name={name}

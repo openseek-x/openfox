@@ -59,7 +59,7 @@ export function useInvitationAssignees(
   return { candidates, lookup: admin && open ? invites : undefined };
 }
 
-/** HiFox uses a dashed circle for a pending invite, with the email initial inside. */
+/** A pending invite shows a dashed circle with the email initial inside. */
 export function TaskAssigneeAvatar({
   id,
   kind,

@@ -68,7 +68,7 @@ export function CodeCard({
             timer.current = setTimeout(() => setCopied(false), 1500);
           }}
         >
-          <Icon name={copied ? "copy-check" : "hifox-copy"} size={14} />
+          <Icon name={copied ? "copy-check" : "copy"} size={14} />
           {t(copied ? "chat.messages.copied" : "chat.messages.copy")}
         </button>
       </CodeBlockGroup>

@@ -495,7 +495,7 @@ export function BrowserPanel({ session }: { session: BrowserSession }) {
                   ? "artifacts.browser.stopSelecting"
                   : "artifacts.browser.selectElement",
               )}
-              icon={<Icon name="hifox-scan-eye" size={16} />}
+              icon={<Icon name="scan-eye" size={16} />}
               size="28"
               variant="ghost"
               active={annotation?.enabled ?? false}

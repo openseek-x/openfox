@@ -918,7 +918,7 @@ export function Composer({
               label={
                 stopping ? t("chat.composer.stopping") : t("chat.composer.stop")
               }
-              icon={<Icon name="hifox-circle-stop" size={16} />}
+              icon={<Icon name="circle-stop" size={16} />}
               size="32"
               variant="secondary"
               className="rounded-full!"
@@ -932,7 +932,7 @@ export function Composer({
                 sending ? (
                   <Spinner size={16} />
                 ) : (
-                  <Icon name="hifox-arrow-up" size={18} />
+                  <Icon name="arrow-up" size={18} />
                 )
               }
               size="32"

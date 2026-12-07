@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
@@ -10,12 +11,13 @@ import (
 	"openfox/internal/agents"
 	"openfox/internal/collaboration"
 	"openfox/internal/conversations"
+	"openfox/internal/dispatch"
 	"openfox/internal/membership"
 	"openfox/internal/policy"
 	"openfox/internal/tenancy"
 )
 
-// 首页「小助手」接口（对齐 HiFox：PUT /agents/assistant、会话选择器、草稿卡确认 / 取消）。
+// 首页「小助手」接口（PUT /agents/assistant、会话选择器、草稿卡确认 / 取消）。
 func (h *Handler) registerAssistantRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/organizations/{organizationID}/assistant/work-directory", h.assistantDirectory)
 	mux.HandleFunc("PUT /v1/organizations/{organizationID}/assistant/work-directory", h.assistantDirectory)
@@ -50,24 +52,8 @@ type assistantSessionRequest struct {
 	Archived *bool   `json:"archived"`
 }
 
-// proposalConfirmRequest 是用户在草稿卡上编辑后的字段；按草稿的 action 取用对应字段。
-type proposalConfirmRequest struct {
-	SpaceID     string `json:"space_id"`
-	Description string `json:"description"`
-	// create_agent
-	Name         string `json:"name"`
-	Instructions string `json:"instructions"`
-	ComputerID   string `json:"computer_id"`
-	GrantID      string `json:"grant_id"`
-	Runtime      string `json:"runtime"`
-	Model        string `json:"model"`
-	Visibility   string `json:"visibility"`
-	// create_task
-	StartWorking    *bool  `json:"start_working"`
-	Title           string `json:"title"`
-	AssigneeUserID  string `json:"assignee_user_id"`
-	ExecutorAgentID string `json:"executor_agent_id"`
-}
+// proposalConfirmRequest 是高风险确认条的确认请求体（无表单/选择框字段，留空或传 {} 即可）。
+type proposalConfirmRequest struct{}
 
 func (h *Handler) getAssistant(w http.ResponseWriter, r *http.Request) {
 	auth, ok := h.authenticateAgent(w, r, false)
@@ -150,7 +136,7 @@ func (h *Handler) updateAssistantSession(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, item)
 }
 
-// confirmProposal 按用户编辑后的字段执行草稿：创建 Agent 或任务、标记草稿已确认、追加执行结果，
+// confirmProposal 按已锁定的高风险确认条目标鉴权并执行，标记已确认并追加执行结果，
 // 全部在一个事务里，用当前成员自己的权限。重复确认返回 409 PROPOSAL_RESOLVED。
 func (h *Handler) confirmProposal(w http.ResponseWriter, r *http.Request) {
 	auth, ok := h.authenticateAgent(w, r, true)
@@ -158,7 +144,7 @@ func (h *Handler) confirmProposal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input proposalConfirmRequest
-	if err := decodeJSON(w, r, &input); err != nil {
+	if err := decodeJSON(w, r, &input); err != nil && !errors.Is(err, io.EOF) {
 		writeError(w, r, http.StatusBadRequest, "INVALID_REQUEST", "request body is invalid")
 		return
 	}
@@ -169,55 +155,122 @@ func (h *Handler) confirmProposal(w http.ResponseWriter, r *http.Request) {
 	requestID := collaborationRequestID(w, r)
 	service := conversations.Service{}
 	var proposalMessage, executedMessage conversations.Message
+	var archiveCancellations dispatch.AgentRunCancellation
 	err := h.pool.RunForOrganization(r.Context(), organizationID, tenancy.SourceUserRequest,
 		staticCollaborationSelector(auth.Selection), func(ctx context.Context, tx pgx.Tx) error {
 			proposal, err := service.LockProposal(ctx, tx, organizationID, r.PathValue("conversationID"), r.PathValue("messageID"), conversationActorValue)
 			if err != nil {
 				return err
 			}
-			executed := conversations.ExecutedPayload{Action: proposal.Payload.Action, ProposalID: proposal.MessageID, SpaceID: input.SpaceID}
+			conf := proposal.Payload.Confirmation
+			if conf == nil || !membership.ValidateUUID(conf.TargetID) {
+				return conversations.ErrProposalNotFound
+			}
+			executed := conversations.ExecutedPayload{Action: proposal.Payload.Action, ProposalID: proposal.MessageID, SpaceID: conf.SpaceID}
 			switch proposal.Payload.Action {
-			case conversations.ActionCreateAgent:
-				visibility := agents.Visibility(input.Visibility)
-				if visibility == "" {
-					visibility = agents.VisibilityPrivate
-				}
-				created, err := agents.CreateInTx(ctx, tx, auth.Selection, agentActorValue, input.SpaceID, agents.CreateInput{
-					Name: input.Name, Description: input.Description, Kind: agents.KindCode, Visibility: visibility,
-					Config: agents.ConfigInput{
-						Instructions: input.Instructions, ComputerID: input.ComputerID, GrantID: input.GrantID,
-						Runtime: defaultValue(input.Runtime, "codex"), Model: defaultValue(input.Model, "default"),
-					},
-				})
+			case conversations.ActionDeleteTask:
+				collabService := collaboration.Service{CancelTaskGateRuns: dispatch.CancelTaskGateRuns}
+				access, err := collabService.LoadSpaceAccess(ctx, tx, organizationID, conf.SpaceID, auth.Actor.UserID)
 				if err != nil {
 					return err
 				}
-				proposal.Payload.Agent = &conversations.AgentDraft{Name: created.Name, Description: created.Description, Instructions: input.Instructions}
-				executed.SpaceID, executed.AgentID, executed.Name = created.SpaceID, created.ID, created.Name
-			case conversations.ActionCreateTask:
-				taskID, err := collaboration.NewID()
-				if err != nil {
-					return err
-				}
-				collabService := collaboration.Service{}
-				access, err := collabService.LoadSpaceAccess(ctx, tx, organizationID, input.SpaceID, auth.Actor.UserID)
-				if err != nil {
-					return err
-				}
-				decision := collaborationSpaceDecision(policy.ActionCreateObject, organizationID, collab, access, taskID)
+				decision := collaborationSpaceDecision(policy.ActionDeleteObject, organizationID, collab, access, conf.TargetID)
 				if !decision.Allowed() {
 					return decisionError{decision: decision}
 				}
-				task, err := collabService.CreateTask(ctx, tx, organizationID, input.SpaceID, auth.Actor, collaboration.TaskInput{
-					ID: taskID, Title: input.Title, Description: input.Description, RequestID: requestID,
-					DeferAssignedAgent: input.StartWorking != nil && !*input.StartWorking,
-					AssigneeUserID:     input.AssigneeUserID, ExecutorAgentID: input.ExecutorAgentID,
-				})
+				task, err := collabService.GetTask(ctx, tx, organizationID, conf.SpaceID, conf.TargetID, auth.Actor)
 				if err != nil {
 					return err
 				}
-				proposal.Payload.Task = &conversations.TaskDraft{Title: task.Title, Description: task.Description}
-				executed.SpaceID, executed.TaskID, executed.Identifier, executed.Name = task.SpaceID, task.ID, task.DisplayID, task.Title
+				if err := collabService.DeleteTask(ctx, tx, organizationID, conf.SpaceID, task.ID, auth.Actor, task.Version, requestID); err != nil {
+					return err
+				}
+				executed.ResourceType, executed.SpaceID, executed.TaskID, executed.ResourceID, executed.Identifier, executed.Name = "task", task.SpaceID, task.ID, task.ID, task.DisplayID, task.Title
+			case conversations.ActionArchiveAgent:
+				archived, cancels, err := agents.ArchiveInTx(ctx, tx, auth.Selection, agentActorValue, conf.SpaceID, conf.TargetID)
+				if err != nil {
+					return err
+				}
+				archiveCancellations = cancels
+				executed.ResourceType, executed.SpaceID, executed.AgentID, executed.ResourceID, executed.Name = "agent", archived.SpaceID, archived.ID, archived.ID, archived.Name
+			case conversations.ActionCompleteIteration:
+				collabService := collaboration.Service{}
+				access, err := collabService.LoadSpaceAccess(ctx, tx, organizationID, conf.SpaceID, auth.Actor.UserID)
+				if err != nil {
+					return err
+				}
+				decision := collaborationSpaceDecision(policy.ActionManageSpace, organizationID, collab, access, "")
+				if !decision.Allowed() {
+					return decisionError{decision: decision}
+				}
+				if err := access.RequireWritable(); err != nil {
+					return err
+				}
+				current, err := collabService.GetIteration(ctx, tx, organizationID, conf.SpaceID, conf.TargetID)
+				if err != nil {
+					return err
+				}
+				// 按确认条锁定的去向决定未完成任务归属；显式 next/backlog 优先，仅 target 才取目标迭代 ID。
+				target := conf.MoveUnfinishedTo
+				switch target {
+				case "next", "backlog":
+				case "target":
+					if conf.TargetIterationID != "" {
+						target = conf.TargetIterationID
+					} else {
+						target = "backlog"
+					}
+				default:
+					if conf.TargetIterationID != "" {
+						target = conf.TargetIterationID
+					} else {
+						target = "backlog"
+					}
+				}
+				completed, err := collabService.CompleteIteration(ctx, tx, organizationID, conf.SpaceID, current.ID, auth.Actor, current.Version, target)
+				if err != nil {
+					return err
+				}
+				executed.ResourceType, executed.SpaceID, executed.ResourceID, executed.Name = "iteration", conf.SpaceID, completed.ID, completed.Name
+			case conversations.ActionDeleteIteration:
+				collabService := collaboration.Service{}
+				access, err := collabService.LoadSpaceAccess(ctx, tx, organizationID, conf.SpaceID, auth.Actor.UserID)
+				if err != nil {
+					return err
+				}
+				decision := collaborationSpaceDecision(policy.ActionManageSpace, organizationID, collab, access, "")
+				if !decision.Allowed() {
+					return decisionError{decision: decision}
+				}
+				if err := access.RequireWritable(); err != nil {
+					return err
+				}
+				current, err := collabService.GetIteration(ctx, tx, organizationID, conf.SpaceID, conf.TargetID)
+				if err != nil {
+					return err
+				}
+				if err := collabService.DeleteIteration(ctx, tx, organizationID, conf.SpaceID, current.ID, current.Version); err != nil {
+					return err
+				}
+				executed.ResourceType, executed.SpaceID, executed.ResourceID, executed.Name = "iteration", conf.SpaceID, current.ID, current.Name
+			case conversations.ActionDeleteAutomation:
+				collabService := collaboration.Service{}
+				access, err := collabService.LoadSpaceAccess(ctx, tx, organizationID, conf.SpaceID, auth.Actor.UserID)
+				if err != nil {
+					return err
+				}
+				decision := collaborationSpaceDecision(policy.ActionDeleteObject, organizationID, collab, access, conf.TargetID)
+				if !decision.Allowed() {
+					return decisionError{decision: decision}
+				}
+				current, err := h.automationService().Get(ctx, tx, conf.SpaceID, conf.TargetID, true)
+				if err != nil {
+					return err
+				}
+				if err := h.automationService().Delete(ctx, tx, conf.SpaceID, current.ID, current.Version); err != nil {
+					return err
+				}
+				executed.ResourceType, executed.SpaceID, executed.ResourceID, executed.Name = "automation", conf.SpaceID, current.ID, current.Title
 			default:
 				return conversations.ErrProposalNotFound
 			}
@@ -236,6 +289,7 @@ func (h *Handler) confirmProposal(w http.ResponseWriter, r *http.Request) {
 		writeAssistantError(w, r, err)
 		return
 	}
+	h.publishRunCancels(archiveCancellations)
 	writeJSON(w, http.StatusOK, map[string]any{"proposal": proposalMessage, "executed": executedMessage})
 }
 
@@ -267,12 +321,18 @@ func (h *Handler) cancelProposal(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"proposal": result})
 }
 
-// proposalResourceKind 是审计里记录的草稿对象类型（SafeMetadata 只允许白名单键）。
+// proposalResourceKind 是审计里记录的确认对象类型（SafeMetadata 只允许白名单键）。
 func proposalResourceKind(action string) string {
-	if action == conversations.ActionCreateTask {
+	switch action {
+	case conversations.ActionDeleteTask:
 		return "task"
+	case conversations.ActionCompleteIteration, conversations.ActionDeleteIteration:
+		return "iteration"
+	case conversations.ActionDeleteAutomation:
+		return "automation"
+	default:
+		return "agent"
 	}
-	return "agent"
 }
 
 func defaultValue(value, fallback string) string {

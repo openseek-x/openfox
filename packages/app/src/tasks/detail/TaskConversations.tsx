@@ -452,7 +452,7 @@ export function InvokeAgentButton({
       >
         {(close) => (
           <>
-            {/* 阶段 9c-2 · 两级结构照 HiFox；阶段 9f · 根级两项之后是「快捷指令」分组 */}
+            {/* 阶段 9c-2 · 两级结构；阶段 9f · 根级两项之后是「快捷指令」分组 */}
             {level === "root" && (
               <>
                 {levelButton("assign", t("tasks.detail.summonAssign"))}

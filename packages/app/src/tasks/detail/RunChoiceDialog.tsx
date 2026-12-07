@@ -5,7 +5,7 @@ import { useT } from "@openfox/i18n";
 import { Button, Dialog, Radio, TextInput } from "@openfox/ui";
 
 /**
- * 阶段 10b · 选择运行对话（照 HiFox）：该任务已有这个 Agent 打开状态的指派会话时，
+ * 阶段 10b · 选择运行对话：该任务已有这个 Agent 打开状态的指派会话时，
  * 从召唤菜单指派前先问一次在原有对话里运行还是新开对话运行。默认选中原有对话；取消不做任何写入。
  */
 export function RunChoiceDialog({

@@ -1,5 +1,5 @@
 // Package codex 把本机安装的 Codex CLI 适配为 runtime 契约。
-// 执行走 `codex app-server` 的 JSON-RPC 协议（与 HiFox 一致）：每轮显式下发审批与沙箱策略，
+// 执行走 `codex app-server` 的 JSON-RPC 协议：每轮显式下发审批与沙箱策略，
 // 每次 Run 使用独立的 CODEX_HOME。协议按受支持版本矩阵对待，未知的结果不会被当作成功。
 package codex
 
@@ -211,6 +211,9 @@ func (a *Adapter) Start(ctx context.Context, request runtime.RunRequest) (runtim
 	if err != nil {
 		return nil, err
 	}
+	if len(request.CLIEnvironment) > 0 || request.CLIPathDir != "" {
+		prepared.env = mergeCLIEnvironment(prepared.env, request.CLIEnvironment, request.CLIPathDir)
+	}
 	var bridge *toolbridge.Server
 	var mcpTools, dynamicTools []runtime.Tool
 	for _, tool := range request.Tools {
@@ -372,6 +375,40 @@ func (a *Adapter) prepareWithMode(path string, requestEnv map[string]string, req
 		secrets = append(secrets, value)
 	}
 	return preparedProcess{path: path, env: environmentSlice(envMap), redact: redactEnvironment(envMap, secrets...), home: home}, nil
+}
+
+// mergeCLIEnvironment 将 Daemon 注入的 OPENFOX_* 环境变量与 openfox 二进制目录合并进子进程环境。
+func mergeCLIEnvironment(env []string, cliEnv map[string]string, cliPathDir string) []string {
+	m := make(map[string]string, len(env)+len(cliEnv))
+	for _, entry := range env {
+		if k, v, ok := strings.Cut(entry, "="); ok {
+			m[k] = v
+		}
+	}
+	for k, v := range cliEnv {
+		if k == "" || k == "CODEX_HOME" {
+			continue
+		}
+		m[k] = v
+	}
+	if cliPathDir != "" {
+		existing := m["PATH"]
+		if existing == "" {
+			m["PATH"] = cliPathDir
+		} else {
+			found := false
+			for _, item := range filepath.SplitList(existing) {
+				if item == cliPathDir {
+					found = true
+					break
+				}
+			}
+			if !found {
+				m["PATH"] = cliPathDir + string(os.PathListSeparator) + existing
+			}
+		}
+	}
+	return environmentSlice(m)
 }
 
 // configOverrideArgs 只接受成对的 `-c key=value`（`--config` 规范化为 `-c`），作为 codex 根参数放在

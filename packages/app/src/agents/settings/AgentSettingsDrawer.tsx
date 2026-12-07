@@ -153,7 +153,7 @@ const DRAWER_GAP = 9;
 
 /**
  * 展开时面板从主内容区（OrgLayout 的 main[data-org-main]）左缘开始铺，
- * 主导航图标栏和模块侧栏不被遮住、仍可点击（与 HiFox 一致）。
+ * 主导航图标栏和模块侧栏不被遮住、仍可点击。
  * 返回主内容区的左缘；找不到或还没布局（测试环境）时返回 null，由调用方按满宽兜底。
  */
 function useMainLeft(active: boolean): number | null {

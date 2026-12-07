@@ -7,7 +7,7 @@ import { useAgent, useEntitySpace } from "../agents/queries";
 import type { ComposerAgent } from "./Composer";
 
 /**
- * 一轮 Agent 回复的外框：顶部头像 + 名字 + 「Agent」标签，下方依次是执行时间线、正文与操作栏。
+ * 一轮 Agent 回复的外框：顶部显示头像和名字，下方依次是执行时间线、正文与操作栏。
  * 容器宽度 ≥ @lg 时正文与名字左对齐（缩进到头像右侧）；更窄时正文占满整行，避免浪费宽度。
  * group/turn 让操作栏在悬停整轮回复（含时间线）时就显示。
  */
@@ -53,7 +53,7 @@ export function AgentTurn({
       <span className="flex min-w-0 items-center gap-1.5 text-body-sm font-medium text-fg-default">
         <span className="truncate">{name}</span>
       </span>
-      <div className="col-span-2 flex min-w-0 flex-col gap-1.5 @lg:col-span-1 @lg:col-start-2">
+      <div className="col-span-2 flex min-w-0 flex-col gap-2.5 @lg:col-span-1 @lg:col-start-2">
         {children}
       </div>
     </div>
