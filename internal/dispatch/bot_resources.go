@@ -108,6 +108,20 @@ func addBotTaskContext(ctx context.Context, tx pgx.Tx, run dispatchRun, result *
 }
 
 func botReplyBody(ctx context.Context, tx pgx.Tx, run execution.Run, body string) (string, error) {
+	var revoked bool
+	var declaration string
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM openfox.runs r WHERE r.organization_id=openfox_private.current_organization_id() AND r.id=$4 AND r.bot_entry IN ('automation','summon')
+     AND NOT EXISTS(SELECT 1 `+botInvocationScope+` AND o.bots_enabled AND b.status='active')),
+       coalesce((SELECT min(i.body) FROM openfox.conversation_inputs i
+         JOIN openfox.runs r ON r.organization_id=i.organization_id AND r.id=i.run_id
+         WHERE i.organization_id=openfox_private.current_organization_id() AND i.run_id=$4
+           AND r.bot_entry='dm' HAVING count(*)=1),'')`, run.BotID, run.ConversationID, run.ActorID, run.ID).Scan(&revoked, &declaration)
+	if err != nil {
+		return "", err
+	}
+	if revoked {
+		return bots.AccessDenied, nil
+	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT space_id::text,action,object_kind,coalesce(object_id::text,'') FROM openfox.bot_access_events
         WHERE organization_id=$1 AND run_id=$2 AND space_id IS NOT NULL
           ORDER BY 1,2,3,4`, run.OrganizationID, run.ID)
@@ -148,6 +162,14 @@ func botReplyBody(ctx context.Context, tx pgx.Tx, run execution.Run, body string
 	}
 	if len(descriptions) > 0 {
 		return strings.Join(descriptions, "\n\n"), nil
+	}
+	if run.State == execution.StateSucceeded {
+		if preference, requested := bots.PreferenceRequest(declaration); requested {
+			for key, value := range preference {
+				return "已记录组织偏好：" + key + "=" + value + "。", nil
+			}
+			return "未保存。请单独发送一项允许的组织偏好，例如“记住组织偏好：回复语言=中文”。", nil
+		}
 	}
 	return body, nil
 }

@@ -4,6 +4,161 @@
  */
 
 export interface paths {
+    "/v1/organizations/{organizationID}/bots/{botID}/tasks/{taskID}/summon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+                taskID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["summonTaskBot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationID}/bots/{botID}/confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listBotConfirmations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationID}/bots/{botID}/confirmations/{decisionID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+                decisionID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideBotWrite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationID}/bots/{botID}/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getBotMemory"];
+        put: operations["setBotMemory"];
+        post?: never;
+        delete: operations["clearBotMemory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationID}/bots/{botID}/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listBotAutomations"];
+        put?: never;
+        post: operations["createBotAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationID}/bots/{botID}/automations/{automationID}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+                automationID: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listBotAutomationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationID}/bots/{botID}/automations/{automationID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+                automationID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["toggleBotAutomation"];
+        trace?: never;
+    };
+    "/v1/organizations/{organizationID}/bots/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+            };
+            cookie?: never;
+        };
+        get: operations["listBotTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationID}/bots/{botID}/chats/{chatID}/messages": {
         parameters: {
             query?: never;
@@ -14300,7 +14455,7 @@ export interface components {
             /** Format: uuid */
             conversation_id: string;
             /** @enum {string} */
-            entry: "dm" | "mention";
+            entry: "dm" | "mention" | "summon" | "automation";
             state: string;
             wait_reason: string;
             /** Format: date-time */
@@ -14317,7 +14472,58 @@ export interface components {
                 created_at: string;
             }[];
         };
+        BotAutomation: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            space_id?: string;
+            title: string;
+            prompt: string;
+            enabled: boolean;
+            /** @enum {string} */
+            result_target: "main" | "new" | "conversation";
+            /** Format: uuid */
+            conversation_id?: string;
+            /** @enum {string} */
+            kind: "once" | "schedule" | "task_status" | "comment";
+            config: components["schemas"]["AutomationTriggerConfig"];
+            /** Format: date-time */
+            deadline?: string;
+        };
+        BotMemory: {
+            /** @enum {string} */
+            "\u56DE\u590D\u8BED\u8A00"?: "中文" | "英文";
+            /** @enum {string} */
+            "\u65E5\u671F\u683C\u5F0F"?: "YYYY-MM-DD" | "DD/MM/YYYY" | "MM/DD/YYYY";
+            /** @enum {string} */
+            "\u56DE\u590D\u98CE\u683C"?: "简洁" | "详细";
+        };
+        BotConfirmation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            run_id: string;
+            /** Format: uuid */
+            space_id: string;
+            /** Format: uuid */
+            task_id?: string;
+            /** @enum {string} */
+            kind: "task.create" | "task.update" | "task.comment";
+            payload: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            state: "pending" | "confirmed" | "rejected" | "denied";
+            result_id?: string;
+        };
+        BotTemplate: {
+            name: string;
+            instructions: string;
+            recommended_automation: components["schemas"]["BotAutomation"];
+        };
         BotChat: {
+            /** Format: uuid */
+            task_id?: string;
             bot_deleted?: boolean;
             /** Format: uuid */
             id: string;
@@ -14327,6 +14533,8 @@ export interface components {
             updated_at: string;
         };
         OrganizationBot: {
+            /** @default true */
+            write_confirm: boolean;
             /** Format: uuid */
             id: string;
             name: string;
@@ -14353,6 +14561,8 @@ export interface components {
             updated_at: string;
         };
         OrganizationBotPatch: {
+            /** @description 省略时保留现有设置。 */
+            write_confirm?: boolean;
             name?: string;
             avatar?: string;
             description?: string;
@@ -14368,6 +14578,9 @@ export interface components {
             };
         };
         OrganizationBotCreate: {
+            /** @description 省略时开启写前确认。 */
+            write_confirm?: boolean;
+            recommended_automation?: components["schemas"]["BotAutomation"];
             name: string;
             avatar?: string;
             description?: string;
@@ -18238,7 +18451,7 @@ export interface components {
             /** Format: uuid */
             trigger_id: string | null;
             /** @enum {string} */
-            trigger_kind: "manual" | "schedule" | "task_status" | "comment" | "webhook";
+            trigger_kind: "manual" | "schedule" | "once" | "task_status" | "comment" | "webhook";
             status: components["schemas"]["AutomationRunStatus"];
             /** @description 跳过 / 失败原因（如上一次还在运行） */
             reason: string;
@@ -23720,6 +23933,309 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    summonTaskBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+                taskID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    space_id: string;
+                    body?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotChat"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBotConfirmations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        confirmations: components["schemas"]["BotConfirmation"][];
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    decideBotWrite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+                decisionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    confirm: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        state: string;
+                        result_id: string;
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBotMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotMemory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setBotMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotMemory"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    clearBotMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBotAutomations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        automations: components["schemas"]["BotAutomation"][];
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBotAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotAutomation"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBotAutomationRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+                automationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 最近运行 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runs: components["schemas"]["AutomationRun"][];
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    toggleBotAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+                botID: string;
+                automationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBotTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationID: components["parameters"]["OrganizationID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        templates: components["schemas"]["BotTemplate"][];
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listBotMessages: {
         parameters: {
             query?: {
@@ -23791,7 +24307,7 @@ export interface operations {
                 space_id?: string;
                 from?: string;
                 until?: string;
-                entry?: "dm" | "mention";
+                entry?: "dm" | "mention" | "summon" | "automation";
             };
             header?: never;
             path: {

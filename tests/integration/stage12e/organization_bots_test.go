@@ -118,6 +118,66 @@ func TestOrganizationBotCatalog(t *testing.T) {
 		t.Fatalf("read-only write: %d %s", got.Status, got.Body)
 	}
 	admin.must(204, "PUT", path+"/space-grants/"+space, map[string]string{"permission": "write"}, nil)
+	pending := post()
+	if pending.Status != 409 {
+		t.Fatalf("expected pending confirmation: %d %s", pending.Status, pending.Body)
+	}
+	if count := env.count("SELECT count(*) FROM openfox.tasks WHERE organization_id=$1 AND title='Bot write'", env.org); count != 0 {
+		t.Fatalf("write before confirmation: %d", count)
+	}
+	var queue struct{ Confirmations []struct{ ID string } }
+	member.must(200, "GET", path+"/confirmations", nil, &queue)
+	if len(queue.Confirmations) != 1 {
+		t.Fatalf("pending confirmations: %+v", queue)
+	}
+	decision := path + "/confirmations/" + queue.Confirmations[0].ID
+	admin.expectError(404, "NOT_FOUND", "POST", decision, map[string]bool{"confirm": true})
+	var applied map[string]string
+	member.must(201, "POST", decision, map[string]bool{"confirm": true}, &applied)
+	member.must(201, "POST", decision, map[string]bool{"confirm": true}, &applied)
+	if applied["state"] != "confirmed" || env.count("SELECT count(*) FROM openfox.tasks WHERE organization_id=$1 AND title='Bot write'", env.org) != 1 {
+		t.Fatalf("confirmed result: %+v", applied)
+	}
+	currentID := applied["result_id"]
+	for _, state := range []string{"rejected", "denied"} {
+		createKey = qcNewID(t)
+		got := post()
+		if got.Status != 409 {
+			t.Fatalf("write request: %s", got.Body)
+		}
+		member.must(200, "GET", path+"/confirmations", nil, &queue)
+		if len(queue.Confirmations) != 1 {
+			t.Fatal(queue)
+		}
+		if state == "denied" {
+			admin.must(204, "DELETE", path+"/space-grants/"+space, nil, nil)
+		}
+		member.must(201, "POST", path+"/confirmations/"+queue.Confirmations[0].ID, map[string]bool{"confirm": state == "denied"}, &applied)
+		if applied["state"] != state {
+			t.Fatal(applied)
+		}
+		if n := env.count("SELECT count(*) FROM openfox.tasks WHERE organization_id=$1 AND title='Bot write'", env.org); n != 1 {
+			t.Fatal("unexpected write", n)
+		}
+	}
+	admin.must(204, "PUT", path+"/space-grants/"+space, map[string]string{"permission": "write"}, nil)
+	// 更新必须携带所见版本，并在确认后才生效。
+	var current struct{ Version int }
+	member.must(200, "GET", tasks+"/"+currentID, nil, &current)
+	change := bearer.do("PATCH", tasks+"/"+currentID, map[string]any{"title": "确认后的标题", "version": current.Version}, "Authorization", "Bearer "+permit.Token, "Idempotency-Key", qcNewID(t))
+	if change.Status != 409 || change.code() != "BOT_CONFIRMATION_REQUIRED" {
+		t.Fatalf("update confirmation %d %s", change.Status, change.Body)
+	}
+	member.must(200, "GET", path+"/confirmations", nil, &queue)
+	if len(queue.Confirmations) != 1 || env.count("SELECT count(*) FROM openfox.tasks WHERE id=$1 AND title='Bot write'", currentID) != 1 {
+		t.Fatal("更新提前生效")
+	}
+	member.must(201, "POST", path+"/confirmations/"+queue.Confirmations[0].ID, map[string]bool{"confirm": true}, &applied)
+	if applied["state"] != "confirmed" || env.count("SELECT count(*) FROM openfox.tasks WHERE id=$1 AND title='确认后的标题'", currentID) != 1 {
+		t.Fatal("更新未生效")
+	}
+	admin.must(204, "PATCH", path, map[string]bool{"write_confirm": false}, nil)
+	createKey = qcNewID(t)
 	got := post()
 	if got.Status != 201 {
 		t.Fatalf("bot create: %d %s", got.Status, got.Body)

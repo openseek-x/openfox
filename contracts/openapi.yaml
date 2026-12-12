@@ -12,6 +12,37 @@ info:
 servers:
   - url: http://127.0.0.1:8080
 paths:
+  /v1/organizations/{organizationID}/bots/{botID}/tasks/{taskID}/summon:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"taskID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    post: {"operationId":"summonTaskBot","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"space_id":{"type":"string","format":"uuid"},"body":{"type":"string"}},"required":["space_id"]}}}},"responses":{"201":{"description":"成功","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BotChat"}}}},"default":{"$ref":"#/components/responses/Error"}}}
+  /v1/organizations/{organizationID}/bots/{botID}/confirmations:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    get: {"operationId":"listBotConfirmations","responses":{"200":{"description":"成功","content":{"application/json":{"schema":{"type":"object","properties":{"confirmations":{"type":"array","items":{"$ref":"#/components/schemas/BotConfirmation"}}},"required":["confirmations"]}}}},"default":{"$ref":"#/components/responses/Error"}}}
+  /v1/organizations/{organizationID}/bots/{botID}/confirmations/{decisionID}:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"decisionID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    post: {"operationId":"decideBotWrite","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"confirm":{"type":"boolean"}},"required":["confirm"]}}}},"responses":{"201":{"description":"成功","content":{"application/json":{"schema":{"type":"object","properties":{"state":{"type":"string"},"result_id":{"type":"string"}},"required":["state","result_id"]}}}},"default":{"$ref":"#/components/responses/Error"}}}
+  /v1/organizations/{organizationID}/bots/{botID}/memory:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    get: {"operationId":"getBotMemory","responses":{"200":{"description":"成功","content":{"application/json":{"schema":{"$ref":"#/components/schemas/BotMemory"}}}},"default":{"$ref":"#/components/responses/Error"}}}
+    put: {"operationId":"setBotMemory","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/BotMemory"}}}},"responses":{"204":{"description":"成功"},"default":{"$ref":"#/components/responses/Error"}}}
+    delete: {"operationId":"clearBotMemory","responses":{"204":{"description":"成功"},"default":{"$ref":"#/components/responses/Error"}}}
+  /v1/organizations/{organizationID}/bots/{botID}/automations:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    get: {"operationId":"listBotAutomations","responses":{"200":{"description":"成功","content":{"application/json":{"schema":{"type":"object","properties":{"automations":{"type":"array","items":{"$ref":"#/components/schemas/BotAutomation"}}},"required":["automations"]}}}},"default":{"$ref":"#/components/responses/Error"}}}
+    post: {"operationId":"createBotAutomation","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/BotAutomation"}}}},"responses":{"201":{"description":"成功","content":{"application/json":{"schema":{"type":"object","properties":{"id":{"type":"string","format":"uuid"}},"required":["id"]}}}},"default":{"$ref":"#/components/responses/Error"}}}
+  /v1/organizations/{organizationID}/bots/{botID}/automations/{automationID}/runs:
+    parameters: [{ $ref: '#/components/parameters/OrganizationID' }, { name: botID, in: path, required: true, schema: { type: string, format: uuid } }, { name: automationID, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      operationId: listBotAutomationRuns
+      responses:
+        '200': { description: 最近运行, content: { application/json: { schema: { type: object, required: [runs], properties: { runs: { type: array, items: { $ref: '#/components/schemas/AutomationRun' } } } } } } }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/organizations/{organizationID}/bots/{botID}/automations/{automationID}:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"automationID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
+    patch: {"operationId":"toggleBotAutomation","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"enabled":{"type":"boolean"}},"required":["enabled"]}}}},"responses":{"204":{"description":"成功"},"default":{"$ref":"#/components/responses/Error"}}}
+  /v1/organizations/{organizationID}/bots/templates:
+    parameters: [{"$ref":"#/components/parameters/OrganizationID"}]
+    get: {"operationId":"listBotTemplates","responses":{"200":{"description":"成功","content":{"application/json":{"schema":{"type":"object","properties":{"templates":{"type":"array","items":{"$ref":"#/components/schemas/BotTemplate"}}},"required":["templates"]}}}},"default":{"$ref":"#/components/responses/Error"}}}
   /v1/organizations/{organizationID}/bots/{botID}/chats/{chatID}/messages:
     parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"chatID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
     get:
@@ -30,7 +61,7 @@ paths:
     parameters: [{"$ref":"#/components/parameters/OrganizationID"},{"name":"botID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]
     get:
       operationId: listBotRuns
-      parameters: [{"name":"actor_id","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"space_id","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"from","in":"query","schema":{"type":"string","format":"date-time"}},{"name":"until","in":"query","schema":{"type":"string","format":"date-time"}},{"name":"entry","in":"query","schema":{"type":"string","enum":["dm","mention"]}}]
+      parameters: [{"name":"actor_id","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"space_id","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"from","in":"query","schema":{"type":"string","format":"date-time"}},{"name":"until","in":"query","schema":{"type":"string","format":"date-time"}},{"name":"entry","in":"query","schema":{"type":"string","enum":["dm","mention","summon","automation"]}}]
       responses:
         '200': {"description":"成功","content":{"application/json":{"schema":{"type":"object","properties":{"runs":{"type":"array","items":{"$ref":"#/components/schemas/BotRun"}}},"required":["runs"]}}}}
         default: { $ref: '#/components/responses/Error' }
@@ -20807,11 +20838,16 @@ components:
                     kind: {type: string, enum: [direct, space]}
                     id: {type: string, format: uuid}
     BotMessage: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"seq":{"type":"integer"},"author_bot_id":{"type":"string","format":"uuid"},"author_kind":{"type":"string","enum":["USER","BOT","SYSTEM"]},"body":{"type":"string"},"created_at":{"type":"string","format":"date-time"}},"required":["id","seq","author_kind","body","created_at"]}
-    BotRun: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"actor_id":{"type":"string","format":"uuid"},"conversation_id":{"type":"string","format":"uuid"},"entry":{"type":"string","enum":["dm","mention"]},"state":{"type":"string"},"wait_reason":{"type":"string"},"created_at":{"type":"string","format":"date-time"},"started_at":{"type":["string","null"]},"finished_at":{"type":["string","null"]},"access":{"type":"array","items":{"type":"object","properties":{"space_id":{"type":["string","null"]},"action":{"type":"string","enum":["read","write","denied"]},"object_kind":{"type":"string"},"object_id":{"type":["string","null"]},"created_at":{"type":"string","format":"date-time"}},"required":["space_id","action","object_kind","object_id","created_at"]}}},"required":["id","actor_id","conversation_id","entry","state","wait_reason","created_at","started_at","finished_at","access"]}
+    BotRun: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"actor_id":{"type":"string","format":"uuid"},"conversation_id":{"type":"string","format":"uuid"},"entry":{"type":"string","enum":["dm","mention","summon","automation"]},"state":{"type":"string"},"wait_reason":{"type":"string"},"created_at":{"type":"string","format":"date-time"},"started_at":{"type":["string","null"]},"finished_at":{"type":["string","null"]},"access":{"type":"array","items":{"type":"object","properties":{"space_id":{"type":["string","null"]},"action":{"type":"string","enum":["read","write","denied"]},"object_kind":{"type":"string"},"object_id":{"type":["string","null"]},"created_at":{"type":"string","format":"date-time"}},"required":["space_id","action","object_kind","object_id","created_at"]}}},"required":["id","actor_id","conversation_id","entry","state","wait_reason","created_at","started_at","finished_at","access"]}
+    BotAutomation: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"space_id":{"type":"string","format":"uuid"},"title":{"type":"string"},"prompt":{"type":"string"},"enabled":{"type":"boolean"},"result_target":{"type":"string","enum":["main","new","conversation"]},"conversation_id":{"type":"string","format":"uuid"},"kind":{"type":"string","enum":["once","schedule","task_status","comment"]},"config":{"$ref":"#/components/schemas/AutomationTriggerConfig"},"deadline":{"type":"string","format":"date-time"}},"required":["title","prompt","enabled","result_target","kind","config"]}
+    BotMemory: {"type":"object","properties":{"回复语言":{"type":"string","enum":["中文","英文"]},"日期格式":{"type":"string","enum":["YYYY-MM-DD","DD/MM/YYYY","MM/DD/YYYY"]},"回复风格":{"type":"string","enum":["简洁","详细"]}},"additionalProperties":false}
+    BotConfirmation: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"run_id":{"type":"string","format":"uuid"},"space_id":{"type":"string","format":"uuid"},"task_id":{"type":"string","format":"uuid"},"kind":{"type":"string","enum":["task.create","task.update","task.comment"]},"payload":{"type":"object","additionalProperties":true},"state":{"type":"string","enum":["pending","confirmed","rejected","denied"]},"result_id":{"type":"string"}},"required":["id","run_id","space_id","kind","payload","state"]}
+    BotTemplate: {"type":"object","properties":{"name":{"type":"string"},"instructions":{"type":"string"},"recommended_automation":{"$ref":"#/components/schemas/BotAutomation"}},"required":["name","instructions","recommended_automation"]}
     BotChat:
       type: object
       required: [id, title, main, updated_at]
       properties:
+        task_id: { type: string, format: uuid }
         bot_deleted: { type: boolean }
         id: { type: string, format: uuid }
         title: { type: string }
@@ -20820,6 +20856,7 @@ components:
     OrganizationBot:
       type: "object"
       properties:
+        write_confirm: { type: boolean, default: true }
         id:
           type: "string"
           format: "uuid"
@@ -20858,10 +20895,11 @@ components:
         updated_at:
           type: "string"
           format: "date-time"
-      required: ["id","name","avatar","description","instructions","owner_id","ask_policy","status","runtime","grant_count","has_space_grant","updated_at"]
+      required: ["id","name","avatar","description","instructions","owner_id","ask_policy","status","runtime","grant_count","has_space_grant","write_confirm","updated_at"]
     OrganizationBotPatch:
       type: "object"
       properties:
+        write_confirm: { type: boolean, description: 省略时保留现有设置。 }
         name:
           type: "string"
           minLength: 1
@@ -20888,6 +20926,8 @@ components:
     OrganizationBotCreate:
       type: "object"
       properties:
+        write_confirm: { type: boolean, description: 省略时开启写前确认。 }
+        recommended_automation: { $ref: "#/components/schemas/BotAutomation" }
         name:
           type: "string"
           minLength: 1
@@ -26852,7 +26892,7 @@ components:
         id: { type: string, format: uuid }
         automation_id: { type: string, format: uuid }
         trigger_id: { type: [string, 'null'], format: uuid }
-        trigger_kind: { type: string, enum: [manual, schedule, task_status, comment, webhook] }
+        trigger_kind: { type: string, enum: [manual, schedule, once, task_status, comment, webhook] }
         status: { $ref: '#/components/schemas/AutomationRunStatus' }
         reason: { type: string, description: 跳过 / 失败原因（如上一次还在运行） }
         trigger_title: { type: string, description: 触发原因的一句话（如「任务 OPEN-12 变为 已完成」） }

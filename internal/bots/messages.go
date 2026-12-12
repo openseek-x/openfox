@@ -26,12 +26,12 @@ type SendInput struct {
 	BotID    string `json:"bot_id,omitempty"`
 }
 
-func (catalog Catalog) privateChat(ctx context.Context, tx pgx.Tx, botID, chatID string, send bool) error {
-	if err := catalog.authorizeUse(ctx, tx, botID, send); err != nil {
+func (catalog Catalog) CheckPrivateChat(ctx context.Context, tx pgx.Tx, botID, chatID string, send bool) error {
+	if err := catalog.AuthorizeUse(ctx, tx, botID, send); err != nil {
 		return err
 	}
 	var lifecycle string
-	err := tx.QueryRow(ctx, `SELECT lifecycle FROM openfox.conversations WHERE organization_id=$1 AND bot_id=$2 AND owner_user_id=$3 AND id=$4 AND bot_direct_chat_id IS NULL FOR UPDATE`, catalog.OrganizationID, botID, catalog.UserID, chatID).Scan(&lifecycle)
+	err := tx.QueryRow(ctx, `SELECT lifecycle FROM openfox.conversations c WHERE organization_id=$1 AND bot_id=$2 AND owner_user_id=$3 AND id=$4 AND bot_direct_chat_id IS NULL AND (bot_task_id IS NULL OR `+TaskGrantSQL+`) FOR UPDATE`, catalog.OrganizationID, botID, catalog.UserID, chatID).Scan(&lifecycle)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrForbidden
 	}
@@ -45,7 +45,7 @@ func (catalog Catalog) Messages(ctx context.Context, tx pgx.Tx, botID, chatID st
 	if after < 0 {
 		return nil, ErrInvalid
 	}
-	if err := catalog.privateChat(ctx, tx, botID, chatID, false); err != nil {
+	if err := catalog.CheckPrivateChat(ctx, tx, botID, chatID, false); err != nil {
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `SELECT id::text,seq,author_kind,coalesce(author_bot_id::text,''),body,created_at FROM openfox.messages WHERE organization_id=$1 AND conversation_id=$2 AND seq>$3 ORDER BY seq LIMIT 100`, catalog.OrganizationID, chatID, after)
@@ -55,12 +55,22 @@ func (catalog Catalog) Messages(ctx context.Context, tx pgx.Tx, botID, chatID st
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Message])
 }
 
-func (catalog Catalog) Send(ctx context.Context, tx pgx.Tx, botID, chatID string, input SendInput) (Message, error) {
+func (catalog Catalog) Send(ctx context.Context, tx pgx.Tx, botID, chatID string, input SendInput, memberMessage bool) (Message, error) {
 	var message Message
 	if strings.TrimSpace(input.Body) == "" || len(input.Body) > 65536 || !membership.ValidateUUID(input.ClientID) {
 		return message, ErrInvalid
 	}
-	if err := catalog.privateChat(ctx, tx, botID, chatID, true); err != nil {
+	var preference Memory
+	if memberMessage && (input.BotID == "" || input.BotID == botID) {
+		preference, _ = PreferenceRequest(input.Body)
+	}
+	if preference != nil {
+		// 在会话鉴权取得共享锁前锁住偏好所在的行，避免两个成员同时写入时升级锁。
+		if _, err := tx.Exec(ctx, `SELECT id FROM openfox.bots WHERE organization_id=$1 AND id=$2 FOR NO KEY UPDATE`, catalog.OrganizationID, botID); err != nil {
+			return message, err
+		}
+	}
+	if err := catalog.CheckPrivateChat(ctx, tx, botID, chatID, true); err != nil {
 		return message, err
 	}
 	target := botID
@@ -68,7 +78,7 @@ func (catalog Catalog) Send(ctx context.Context, tx pgx.Tx, botID, chatID string
 		if !membership.ValidateUUID(input.BotID) {
 			return message, ErrInvalid
 		}
-		if err := catalog.authorizeUse(ctx, tx, input.BotID, true); err != nil {
+		if err := catalog.AuthorizeUse(ctx, tx, input.BotID, true); err != nil {
 			return message, err
 		}
 		target = input.BotID
@@ -89,6 +99,12 @@ func (catalog Catalog) Send(ctx context.Context, tx pgx.Tx, botID, chatID string
         SELECT $1,$2,n,'USER',$3,$4,$5 FROM seq RETURNING id::text,seq,author_kind,body,created_at`, catalog.OrganizationID, chatID, catalog.UserID, input.Body, input.ClientID).Scan(&message.ID, &message.Sequence, &message.Author, &message.Body, &message.CreatedAt)
 	if err != nil {
 		return message, err
+	}
+	if preference != nil {
+		_, err = tx.Exec(ctx, `UPDATE openfox.bots SET memory=memory || $3::jsonb WHERE organization_id=$1 AND id=$2`, catalog.OrganizationID, botID, preference)
+		if err != nil {
+			return message, err
+		}
 	}
 	err = conversations.EnqueueBotInput(ctx, tx, chatID, message.ID, message.Body, target)
 	return message, err

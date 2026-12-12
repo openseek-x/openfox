@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   newIdempotencyKey,
@@ -23,6 +23,15 @@ import {
 } from "@openfox/ui";
 
 import { AgentAvatar } from "../../agents/AgentAvatar";
+import { useSpaces } from "../../agents/queries";
+import {
+  botError,
+  botKey,
+  botPath,
+  useBots,
+  useBotSettings,
+} from "../../bots/queries";
+import { BotAvatar } from "../../bots/BotsPanel";
 import { useApi } from "../../context";
 import { ConversationStatusMenu } from "../../conversations/ConversationHeader";
 import { useConversations } from "../../conversations/queries";
@@ -299,6 +308,26 @@ export function InvokeAgentButton({
   const [level, setLevel] = useState<"root" | "assign" | "chat">("root");
   // 阶段 9f · 快捷指令：第一次打开菜单后才加载，避免每次打开任务详情都请求
   const [armed, setArmed] = useState(false);
+  const navigate = useNavigate();
+  const settings = useBotSettings(orgId);
+  const bots = useBots(
+    orgId,
+    task.space_id,
+    true,
+    armed && level === "chat" && !!settings.data?.enabled,
+  );
+  const spaces = useSpaces(orgId);
+  const summon = useMutation({
+    mutationFn: (botId: string) =>
+      api.bots.summon(orgId, botId, task.id, task.space_id),
+    onSuccess: (chat, botId) => {
+      void queryClient.invalidateQueries({
+        queryKey: [...botKey(orgId), botId],
+      });
+      navigate(botPath(orgId, botId, chat.id));
+    },
+    onError: (error) => toast(botError(error), { tone: "error" }),
+  });
   const [managing, setManaging] = useState(false);
   const quickCommands = useQuickCommands(orgId, task.space_id, armed);
   const commands = menuCommands(quickCommands.data);
@@ -427,12 +456,14 @@ export function InvokeAgentButton({
             aria-haspopup="menu"
             aria-expanded={open}
             loading={
+              summon.isPending ||
               invoke.isPending ||
               runCommand.isPending ||
               insertCommand.isPending ||
               rerun.isPending
             }
             disabled={
+              summon.isPending ||
               invoke.isPending ||
               runCommand.isPending ||
               insertCommand.isPending ||
@@ -454,7 +485,14 @@ export function InvokeAgentButton({
             {level === "root" && (
               <>
                 {levelButton("assign", t("tasks.detail.summonAssign"))}
-                {levelButton("chat", t("tasks.detail.summonNewChat"))}
+                {levelButton(
+                  "chat",
+                  t(
+                    settings.data?.enabled
+                      ? "bots.summonNewChat"
+                      : "tasks.detail.summonNewChat",
+                  ),
+                )}
                 <MenuLabel>{t("tasks.quickCommands.menuGroup")}</MenuLabel>
                 {commands.length === 0 && (
                   <MenuItem disabled>
@@ -600,6 +638,48 @@ export function InvokeAgentButton({
                 {agent.name}
               </MenuItem>
             ))}
+            {level === "chat" && settings.data?.enabled && (
+              <>
+                <MenuLabel>{t("bots.groupBots")}</MenuLabel>
+                {bots.isError ? (
+                  <MenuItem onSelect={() => void bots.refetch()}>
+                    {t("common.retry")}
+                  </MenuItem>
+                ) : (
+                  !bots.data?.length && (
+                    <MenuItem disabled>
+                      {t(bots.isPending ? "bots.loading" : "bots.noUsable")}
+                    </MenuItem>
+                  )
+                )}
+                {bots.data?.map((bot) => {
+                  const reason =
+                    bot.status !== "active"
+                      ? t("bots.disabled")
+                      : !bot.has_space_grant
+                        ? t("bots.summonNoGrant", {
+                            name: bot.name,
+                            space:
+                              spaces.data?.find(
+                                (space) => space.id === task.space_id,
+                              )?.name ?? task.space_id,
+                          })
+                        : undefined;
+                  return (
+                    <MenuItem
+                      key={bot.id}
+                      icon={<BotAvatar bot={bot} />}
+                      disabled={!!reason || summon.isPending}
+                      disabledReason={reason}
+                      description={reason}
+                      onSelect={() => summon.mutate(bot.id)}
+                    >
+                      {bot.name}
+                    </MenuItem>
+                  );
+                })}
+              </>
+            )}
           </>
         )}
       </Menu>

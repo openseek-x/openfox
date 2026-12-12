@@ -4,6 +4,10 @@ import type { components } from "./schema.gen";
 type Schema = components["schemas"];
 export type OrganizationBot = Schema["OrganizationBot"];
 export type BotCreate = Schema["OrganizationBotCreate"];
+export type BotAutomation = Schema["BotAutomation"];
+export type BotMemory = Schema["BotMemory"];
+export type BotConfirmation = Schema["BotConfirmation"];
+export type BotTemplate = Schema["BotTemplate"];
 export type BotMembers = Schema["OrganizationBotMembers"];
 export type BotChat = Schema["BotChat"];
 export type BotRun = Schema["BotRun"];
@@ -20,6 +24,70 @@ export function createBotsApi(http: HttpClient) {
     path(org, id) + "/space-grants/" + encodeURIComponent(space);
   return {
     bots: {
+      summon: (
+        org: string,
+        bot: string,
+        task: string,
+        space: string,
+        body?: string,
+      ) =>
+        http.request<BotChat>(
+          path(org, bot) + "/tasks/" + encodeURIComponent(task) + "/summon",
+          { method: "POST", body: { space_id: space, body } },
+        ),
+      confirmations: async (org: string, bot: string) =>
+        (
+          await http.request<{ confirmations: BotConfirmation[] }>(
+            path(org, bot) + "/confirmations",
+          )
+        ).confirmations,
+      decide: (org: string, bot: string, id: string, confirm: boolean) =>
+        http.request<{ state: string; result_id: string }>(
+          path(org, bot) + "/confirmations/" + encodeURIComponent(id),
+          { method: "POST", body: { confirm } },
+        ),
+      memory: (org: string, bot: string) =>
+        http.request<BotMemory>(path(org, bot) + "/memory"),
+      setMemory: (org: string, bot: string, memory: BotMemory) =>
+        http.request<void>(path(org, bot) + "/memory", {
+          method: "PUT",
+          body: memory,
+        }),
+      clearMemory: (org: string, bot: string) =>
+        http.request<void>(path(org, bot) + "/memory", { method: "DELETE" }),
+      templates: async (org: string) =>
+        (
+          await http.request<{ templates: BotTemplate[] }>(
+            base(org) + "/templates",
+          )
+        ).templates,
+      automations: async (org: string, bot: string) =>
+        (
+          await http.request<{ automations: BotAutomation[] }>(
+            path(org, bot) + "/automations",
+          )
+        ).automations,
+      createAutomation: (org: string, bot: string, input: BotAutomation) =>
+        http.request<{ id: string }>(path(org, bot) + "/automations", {
+          method: "POST",
+          body: input,
+        }),
+      automationRuns: async (org: string, bot: string, id: string) =>
+        (
+          await http.request<{ runs: Schema["AutomationRun"][] }>(
+            path(org, bot) + "/automations/" + encodeURIComponent(id) + "/runs",
+          )
+        ).runs,
+      toggleAutomation: (
+        org: string,
+        bot: string,
+        id: string,
+        enabled: boolean,
+      ) =>
+        http.request<void>(
+          path(org, bot) + "/automations/" + encodeURIComponent(id),
+          { method: "PATCH", body: { enabled } },
+        ),
       settings: (org: string) =>
         http.request<{ enabled: boolean; can_manage: boolean }>(
           base(org) + "/settings",

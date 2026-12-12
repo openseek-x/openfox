@@ -197,6 +197,10 @@ runs migrations implicitly.
 - [000184_bot_write_attribution.sql](000184_bot_write_attribution.sql)
 - [000185_bot_directory_visibility.sql](000185_bot_directory_visibility.sql)
 - [000186_bot_dispatch.sql](000186_bot_dispatch.sql)
+- [000187_bot_task_chats.sql](000187_bot_task_chats.sql)
+- [000188_bot_confirmations.sql](000188_bot_confirmations.sql)
+- [000189_bot_memory.sql](000189_bot_memory.sql)
+- [000190_bot_automations.sql](000190_bot_automations.sql)
 <!-- /migration-index -->
 
 ## 迁移设计与运维记录

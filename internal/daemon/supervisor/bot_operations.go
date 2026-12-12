@@ -96,6 +96,9 @@ func (client *Client) submitBotTask(ctx context.Context, run RunContext, token, 
 	}
 	headers := http.Header{"Idempotency-Key": []string{run.RunID}}
 	err = client.send(ctx, http.MethodPost, path, token, encoded, true, &receipt, maxResponseBytes, headers)
+	if IsAPIError(err, 409, "BOT_CONFIRMATION_REQUIRED") {
+		return "请在 Bot 主页的「需要你」确认这次写入。", nil
+	}
 	if IsAPIError(err, 403, "") || IsAPIError(err, 404, "") {
 		return bots.AccessDenied, nil
 	}

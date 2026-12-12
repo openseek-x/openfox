@@ -223,6 +223,7 @@ func finishQueued(ctx context.Context, tx pgx.Tx, organizationID, runID string, 
 }
 
 type pendingInput struct {
+	BotAutomation        bool
 	FileComments         bool
 	TriggerKind          workinghours.Trigger
 	RequestedStartAt     *time.Time
@@ -362,7 +363,7 @@ func (s Store) materializeConversation(ctx context.Context, tx pgx.Tx, organizat
 		if input.TargetAgentID != "" {
 			target = input.TargetAgentID
 		}
-		if len(batch) > 0 && (input.FileComments || inputs[0].FileComments) {
+		if len(batch) > 0 && (input.BotAutomation || inputs[0].BotAutomation || input.FileComments || inputs[0].FileComments) {
 			break
 		}
 		if input.TargetBotID != inputs[0].TargetBotID || input.Automatic != inputs[0].Automatic || input.AuthorUserID != actorID || target != runAgentID || conversations.AssistantRetrySourceRun(input.SourceEventID) != retryOf || input.TriggerKind != inputs[0].TriggerKind || !sameTime(input.RequestedStartAt, inputs[0].RequestedStartAt) || input.SlackIdentityID != inputs[0].SlackIdentityID || input.SlackIdentityVersion != inputs[0].SlackIdentityVersion || input.Telegram != inputs[0].Telegram || input.QQ != inputs[0].QQ || input.Discord != inputs[0].Discord || input.Teams != inputs[0].Teams {
@@ -740,7 +741,8 @@ func loadPendingInputs(ctx context.Context, tx pgx.Tx, conversationID string) ([
 		          WHERE e.organization_id = i.organization_id AND e.id = substr(m.client_message_id, 13)::uuid
 		     AND e.kind = 'ASSIGNED' AND e.task_id = c.task_id AND e.agent_id = c.agent_id)
 		     ELSE false END,
- EXISTS(SELECT 1 FROM openfox.message_file_contexts f WHERE f.organization_id=i.organization_id AND f.message_id=i.message_id)
+ EXISTS(SELECT 1 FROM openfox.message_file_contexts f WHERE f.organization_id=i.organization_id AND f.message_id=i.message_id),
+ EXISTS(SELECT FROM openfox.automation_runs ar WHERE i.target_bot_id IS NOT NULL AND ar.organization_id=i.organization_id AND ar.message_id=i.message_id)
 		  FROM openfox.conversation_inputs i
 		  LEFT JOIN openfox.messages m
 		    ON m.organization_id = i.organization_id AND m.id = i.message_id
@@ -770,7 +772,7 @@ func loadPendingInputs(ctx context.Context, tx pgx.Tx, conversationID string) ([
 			&item.Telegram.SourceKind, &item.Telegram.IdentityID, &item.Telegram.IdentityVersion, &item.Telegram.ActorVersion, &item.Telegram.EpochVersion,
 			&item.QQ.Source, &item.QQ.IdentityID, &item.QQ.EpochID, &item.QQ.IdentityVersion, &item.QQ.ActorVersion, &item.QQ.EpochVersion, &item.QQ.Generation,
 			&item.Discord.Source, &item.Discord.IdentityID, &item.Discord.EpochID, &item.Discord.IdentityVersion, &item.Discord.ActorVersion, &item.Discord.EpochVersion, &item.Discord.Generation,
-			&item.Teams.SourceKind, &item.Teams.IdentityID, &item.Teams.IdentityVersion, &item.Teams.ActorVersion, &item.Teams.ScopeID, &item.Teams.ScopeGeneration, &item.Automatic, &item.FileComments); err != nil {
+			&item.Teams.SourceKind, &item.Teams.IdentityID, &item.Teams.IdentityVersion, &item.Teams.ActorVersion, &item.Teams.ScopeID, &item.Teams.ScopeGeneration, &item.Automatic, &item.FileComments, &item.BotAutomation); err != nil {
 			return nil, err
 		}
 		items = append(items, item)

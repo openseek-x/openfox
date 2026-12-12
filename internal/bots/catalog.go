@@ -20,6 +20,7 @@ var (
 )
 
 type Bot struct {
+	WriteConfirm  bool            `json:"write_confirm" db:"write_confirm"`
 	ID            string          `json:"id" db:"id"`
 	Name          string          `json:"name" db:"name"`
 	Avatar        string          `json:"avatar" db:"avatar"`
@@ -39,6 +40,7 @@ type Bot struct {
 }
 
 type Patch struct {
+	WriteConfirm *bool           `json:"write_confirm"`
 	Name         *string         `json:"name"`
 	Avatar       *string         `json:"avatar"`
 	Description  *string         `json:"description"`
@@ -93,7 +95,7 @@ func (catalog Catalog) SetEnabled(ctx context.Context, tx pgx.Tx, enabled bool) 
 func (catalog Catalog) List(ctx context.Context, tx pgx.Tx, botID, spaceID string) ([]Bot, error) {
 	rows, err := tx.Query(ctx, `SELECT b.id::text,b.name,b.avatar,b.description,
         CASE WHEN $3 THEN b.instructions ELSE split_part(b.instructions,E'\n',1) END AS instructions,
-        b.owner_id::text,b.ask_policy,b.status,
+        b.owner_id::text,b.ask_policy,b.status,b.write_confirm,
         CASE WHEN $3 THEN coalesce(b.device_id::text,'') ELSE '' END AS device_id,
         CASE WHEN $3 THEN b.runtime ELSE '' END AS runtime,
         CASE WHEN $3 THEN b.model_config ELSE NULL END AS model_config,
@@ -187,9 +189,9 @@ func (catalog Catalog) Create(ctx context.Context, tx pgx.Tx, input CreateInput)
 		return "", err
 	}
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO openfox.bots (organization_id,name,avatar,description,instructions,owner_id,created_by,device_id,runtime,model_config,status)
-       VALUES ($1,$2,coalesce($3,''),coalesce($4,''),coalesce($5,''),$6,$7,nullif($8,'')::uuid,coalesce($9,''),coalesce($10::jsonb,'{}'),coalesce($11,'active')) RETURNING id::text`,
-		catalog.OrganizationID, *input.Name, input.Avatar, input.Description, input.Instructions, ownerID, catalog.UserID, input.DeviceID, input.Runtime, input.ModelConfig, input.Status).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO openfox.bots (organization_id,name,avatar,description,instructions,owner_id,created_by,device_id,runtime,model_config,status,write_confirm)
+       VALUES ($1,$2,coalesce($3,''),coalesce($4,''),coalesce($5,''),$6,$7,nullif($8,'')::uuid,coalesce($9,''),coalesce($10::jsonb,'{}'),coalesce($11,'active'),coalesce($12,true)) RETURNING id::text`,
+		catalog.OrganizationID, *input.Name, input.Avatar, input.Description, input.Instructions, ownerID, catalog.UserID, input.DeviceID, input.Runtime, input.ModelConfig, input.Status, input.WriteConfirm).Scan(&id)
 	if err != nil {
 		return "", err
 	}
@@ -214,8 +216,8 @@ func (catalog Catalog) Update(ctx context.Context, tx pgx.Tx, id string, patch P
 	_, err := tx.Exec(ctx, `UPDATE openfox.bots SET name=coalesce($3,name),avatar=coalesce($4,avatar),
       description=coalesce($5,description),instructions=coalesce($6,instructions),owner_id=coalesce($7::uuid,owner_id),
       device_id=CASE WHEN $8::text IS NULL THEN device_id ELSE nullif($8,'')::uuid END,runtime=coalesce($9,runtime),
-      model_config=coalesce($10::jsonb,model_config),status=coalesce($11,status),updated_at=clock_timestamp() WHERE organization_id=$1 AND id=$2`,
-		catalog.OrganizationID, id, patch.Name, patch.Avatar, patch.Description, patch.Instructions, patch.OwnerID, patch.DeviceID, patch.Runtime, patch.ModelConfig, patch.Status)
+      model_config=coalesce($10::jsonb,model_config),status=coalesce($11,status),write_confirm=coalesce($12,write_confirm),updated_at=clock_timestamp() WHERE organization_id=$1 AND id=$2`,
+		catalog.OrganizationID, id, patch.Name, patch.Avatar, patch.Description, patch.Instructions, patch.OwnerID, patch.DeviceID, patch.Runtime, patch.ModelConfig, patch.Status, patch.WriteConfirm)
 	return err
 }
 

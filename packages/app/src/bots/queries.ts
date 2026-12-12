@@ -43,6 +43,13 @@ export function useBotChats(org: string, id: string, enabled = true) {
     retry: false,
   });
 }
+export function useBotAutomations(org: string, bot: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...botKey(org), bot, "automations"],
+    queryFn: () => api.bots.automations(org, bot),
+  });
+}
 export function useBotAction<T, U>(
   org: string,
   fn: (input: T) => Promise<U>,

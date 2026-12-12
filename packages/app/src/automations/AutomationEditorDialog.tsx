@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { botPath, useBots, useBotSettings } from "../bots/queries";
+import { BotAutomationDialog } from "../bots/BotAutomations";
+import { emptyAutomation } from "../bots/BotAutomationFields";
 
 import { useQuery } from "@tanstack/react-query";
 
@@ -110,6 +114,15 @@ function AutomationEditorBody({
 }) {
   const t = useT();
   const api = useApi();
+  const navigate = useNavigate();
+  const settings = useBotSettings(orgId);
+  const bots = useBots(
+    orgId,
+    spaceId,
+    true,
+    !automation && !!settings.data?.enabled,
+  );
+  const [botId, setBotId] = useState("");
   const toast = useToast();
   const timezone = browserTimezone();
   const space = useSpaceDetail(orgId, spaceId);
@@ -248,6 +261,45 @@ function AutomationEditorBody({
 
   const sheetClosesEditor = sheet?.closeAfter === true;
 
+  if (!automation && bots.data?.length) {
+    assigneeGroups.push({
+      id: "bots",
+      label: t("bots.groupBots"),
+      options: bots.data.map((bot) => ({
+        value: "BOT:" + bot.id,
+        label: bot.name,
+        icon: <Icon name="bot" size={16} />,
+      })),
+    });
+    const bot = bots.data.find((item) => item.id === botId);
+    if (bot) {
+      const first = triggers[0];
+      const initial = emptyAutomation();
+      if (first && first.kind !== "webhook") {
+        initial.kind = first.kind;
+        initial.config = triggerInput(first).config;
+      }
+      return (
+        <BotAutomationDialog
+          org={orgId}
+          bot={bot.id}
+          name={bot.name}
+          initial={{
+            ...initial,
+            title,
+            prompt,
+            space_id: spaceId,
+          }}
+          onClose={() => setBotId("")}
+          onSaved={() => {
+            onClose();
+            navigate(botPath(orgId, bot.id) + "?tab=automations");
+          }}
+        />
+      );
+    }
+  }
+
   return (
     <>
       <Dialog
@@ -307,6 +359,10 @@ function AutomationEditorBody({
                 selected={assignee ? [`${assignee.kind}:${assignee.id}`] : []}
                 placeholder={t("automations.form.assigneeSearch")}
                 onSelect={(value) => {
+                  if (value.startsWith("BOT:")) {
+                    setBotId(value.slice(4));
+                    return;
+                  }
                   const [kind, id = ""] = value.split(":") as [
                     "AGENT" | "CREW",
                     string,

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"openfox/internal/automations"
 	"openfox/internal/bots"
 	"openfox/internal/collaboration"
 )
@@ -32,11 +33,18 @@ func (h *Handler) registerBotRoutes(mux *http.ServeMux) {
 		admin        bool
 	}{
 		{"GET", "", botRequest.list, false}, {"POST", "", botRequest.create, true},
+		{"GET", "/templates", botRequest.templates, true},
+		{"GET", "/{botID}/automations", botRequest.listBotAutomations, false}, {"POST", "/{botID}/automations", botRequest.createBotAutomation, false}, {"GET", "/{botID}/automations/{automationID}/runs", botRequest.botAutomationRuns, false},
+		{"PATCH", "/{botID}/automations/{automationID}", botRequest.toggleBotAutomation, false},
 		{"GET", "/settings", botRequest.settings, false}, {"PUT", "/settings", botRequest.setSettings, true},
 		{"GET", "/{botID}", botRequest.get, false}, {"PATCH", "/{botID}", botRequest.update, true}, {"DELETE", "/{botID}", botRequest.remove, true},
+		{"GET", "/{botID}/memory", botRequest.memory, true}, {"PUT", "/{botID}/memory", botRequest.setMemory, true}, {"DELETE", "/{botID}/memory", botRequest.setMemory, true},
 		{"GET", "/{botID}/members", botRequest.members, true}, {"PUT", "/{botID}/members", botRequest.setMembers, true},
 		{"GET", "/{botID}/space-grants", botRequest.grants, true}, {"PUT", "/{botID}/space-grants/{spaceID}", botRequest.setGrant, true},
+		{"GET", "/{botID}/confirmations", botRequest.confirmations, false},
+		{"POST", "/{botID}/confirmations/{decisionID}", botRequest.decide, false},
 		{"GET", "/{botID}/runs", botRequest.runs, false}, {"GET", "/{botID}/runs/{runID}", botRequest.runs, false},
+		{"POST", "/{botID}/tasks/{taskID}/summon", botRequest.summon, false},
 		{"GET", "/{botID}/chats", botRequest.chats, false}, {"POST", "/{botID}/chats", botRequest.createChat, false},
 		{"GET", "/{botID}/chats/{chatID}/messages", botRequest.messages, false},
 		{"POST", "/{botID}/chats/{chatID}/messages", botRequest.send, false},
@@ -53,6 +61,7 @@ func (h *Handler) registerBotRoutes(mux *http.ServeMux) {
 				return
 			}
 			var result any
+			var deniedSummon error
 			err := call.run(h, r, func(ctx context.Context, tx pgx.Tx, _ collaboration.Service) error {
 				catalog, err := bots.Open(ctx, tx, call.organizationID, call.selected.Actor.UserID)
 				if err != nil {
@@ -61,9 +70,27 @@ func (h *Handler) registerBotRoutes(mux *http.ServeMux) {
 				if route.admin && !catalog.Admin {
 					return bots.ErrForbidden
 				}
-				result, err = route.operation(botRequest{catalog, call, tx, r.WithContext(ctx), w})
+				req := botRequest{catalog, call, tx, r.WithContext(ctx), w}
+				if route.path == "/{botID}/tasks/{taskID}/summon" {
+					err = pgx.BeginFunc(ctx, tx, func(inner pgx.Tx) error {
+						op := req
+						op.tx = inner
+						var e error
+						result, e = route.operation(op)
+						return e
+					})
+					if errors.Is(err, bots.ErrForbidden) || errors.Is(err, bots.ErrDisabled) {
+						deniedSummon = err
+						return req.audit("bot.summon_denied", req.id(), map[string]string{"source": r.PathValue("taskID")})
+					}
+					return err
+				}
+				result, err = route.operation(req)
 				return err
 			})
+			if err == nil && deniedSummon != nil {
+				err = deniedSummon
+			}
 			if err != nil {
 				writeBotError(w, r, err)
 				return
@@ -153,7 +180,10 @@ func (req botRequest) get() (any, error) {
 	return list[0], nil
 }
 func (req botRequest) create() (any, error) {
-	var input bots.CreateInput
+	var input struct {
+		bots.CreateInput
+		Recommended *automations.BotAutomation `json:"recommended_automation"`
+	}
 	if err := req.decode(&input); err != nil {
 		return nil, err
 	}
@@ -164,9 +194,15 @@ func (req botRequest) create() (any, error) {
 	if !enabled {
 		return nil, bots.ErrDisabled
 	}
-	id, err := req.catalog.Create(req.request.Context(), req.tx, input)
+	id, err := req.catalog.Create(req.request.Context(), req.tx, input.CreateInput)
 	if err != nil {
 		return nil, err
+	}
+	if input.Recommended != nil {
+		input.Recommended.Enabled = false
+		if _, err := (automations.Service{}).CreateBot(req.request.Context(), req.tx, req.catalog, id, *input.Recommended); err != nil {
+			return nil, err
+		}
 	}
 	return map[string]string{"id": id}, req.audit("bot.created", id, nil)
 }
@@ -264,7 +300,7 @@ func (req botRequest) send() (any, error) {
 	if err := req.decode(&input); err != nil {
 		return nil, err
 	}
-	return req.catalog.Send(req.request.Context(), req.tx, req.id(), req.request.PathValue("chatID"), input)
+	return req.catalog.Send(req.request.Context(), req.tx, req.id(), req.request.PathValue("chatID"), input, true)
 }
 func (req botRequest) createChat() (any, error) {
 	var input struct {
