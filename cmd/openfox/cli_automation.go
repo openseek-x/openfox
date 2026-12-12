@@ -132,7 +132,12 @@ func (c *cli) automationCreate(ctx context.Context, args []string) error {
 	agentRef := fs.String("agent", "", "agent id or name (required)")
 	prompt := fs.String("prompt", "", "instruction prompt")
 	promptFile := fs.String("prompt-file", "", "read instruction prompt from file")
-	triggerKind := fs.String("trigger-kind", "", "trigger kind (required): schedule or webhook")
+	botRef := fs.String("bot", "", "organization bot id")
+	target := fs.String("results-to", "main", "main, new or a Bot conversation UUID")
+	deadline := fs.String("deadline", "", "once deadline (RFC3339)")
+	keyword := fs.String("contains", "", "comment keyword")
+	statusID := fs.String("status-id", "", "task status UUID")
+	triggerKind := fs.String("trigger-kind", "", "schedule, webhook, or Bot once, task_status, comment")
 	cronExpr := fs.String("cron", "", "cron expression when --trigger-kind schedule")
 	tz := fs.String("timezone", "Asia/Shanghai", "IANA timezone for schedule trigger")
 	usage := "openfox automation create [--space <prefix|id>] --title <title> --agent <id|name> (--prompt text | --prompt-file file) --trigger-kind schedule|webhook [--cron expr] [--timezone tz]"
@@ -144,6 +149,44 @@ func (c *cli) automationCreate(ctx context.Context, args []string) error {
 	promptText, err := c.readTextOrFile(*prompt, *promptFile)
 	if err != nil {
 		return err
+	}
+	if *botRef != "" {
+		if len(positional) != 0 || *agentRef != "" || !uuidPattern.MatchString(*botRef) {
+			return usageError("invalid Bot automation arguments")
+		}
+		session, err := c.open(ctx, cf, true)
+		if err != nil {
+			return err
+		}
+		body := map[string]any{"title": *title, "prompt": promptText, "kind": *triggerKind, "enabled": true, "result_target": *target}
+		if *spaceRef != "" {
+			id, err := session.resolveSpace(ctx, *spaceRef)
+			if err != nil {
+				return err
+			}
+			body["space_id"] = id
+		}
+		if uuidPattern.MatchString(*target) {
+			body["result_target"] = "conversation"
+			body["conversation_id"] = *target
+		}
+		switch *triggerKind {
+		case "schedule":
+			body["config"] = map[string]any{"schedule": map[string]string{"frequency": "custom", "cron": *cronExpr, "timezone": *tz}}
+		case "once":
+			body["deadline"] = *deadline
+		case "comment":
+			body["config"] = map[string]string{"contains": *keyword}
+		case "task_status":
+			body["config"] = map[string]any{"status_ids": []string{*statusID}}
+		default:
+			return usageError("invalid Bot trigger kind")
+		}
+		result, err := session.write(ctx, http.MethodPost, session.orgPath("bots/"+*botRef+"/automations"), body, "", false)
+		if err != nil {
+			return err
+		}
+		return session.render(result, func(v map[string]any) { fmt.Fprintln(c.stdout, field(v, "id")) })
 	}
 	if len(positional) != 0 || space == "" || strings.TrimSpace(*title) == "" || strings.TrimSpace(*agentRef) == "" || strings.TrimSpace(promptText) == "" {
 		return usageError("usage: %s", usage)

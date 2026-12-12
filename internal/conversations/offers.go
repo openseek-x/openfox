@@ -94,7 +94,7 @@ func (s Service) allowOffer(ctx context.Context, tx pgx.Tx, org string, c offerC
 // Apply the same space visibility predicate used for task comment recipients.
 const offerPeerFrom = ` FROM openfox.organization_members om JOIN openfox.users u ON u.id=om.user_id
  JOIN openfox.spaces s ON s.organization_id=om.organization_id AND s.id=$1
- WHERE om.organization_id=openfox_private.current_organization_id() AND om.status='ACTIVE' AND om.user_id<>$2::uuid AND om.user_id<>$3::uuid AND ` + commentRecipientReadableSQL + `
+ WHERE om.organization_id=openfox_private.current_organization_id() AND om.status='ACTIVE' AND om.user_id<>$2::uuid AND om.user_id<>$3::uuid AND ` + RecipientSpaceReadableSQL + `
  AND ($4<>'TRANSFER' OR NOT EXISTS(SELECT 1 FROM openfox.space_members sm WHERE sm.organization_id=om.organization_id AND sm.space_id=s.id AND sm.user_id=om.user_id AND sm.role='VIEWER'))
  AND ($4='TRANSFER' OR NOT EXISTS(SELECT 1 FROM openfox.conversation_members cm WHERE cm.organization_id=om.organization_id AND cm.conversation_id=$5 AND cm.user_id=om.user_id))`
 
@@ -193,7 +193,7 @@ const pendingOfferFrom = ` FROM openfox.conversation_offers o
  JOIN openfox.organization_members om ON om.organization_id=o.organization_id AND om.user_id=o.recipient_user_id AND om.status='ACTIVE'
  WHERE o.organization_id=openfox_private.current_organization_id() AND o.recipient_user_id=openfox_private.current_actor_id() AND o.status='PENDING'
  AND (t.id IS NOT NULL OR (c.task_id IS NULL AND a.builtin_kind='ASSISTANT' AND o.kind='TRANSFER'))
- AND (o.kind<>'TRANSFER' OR c.owner_user_id=o.sender_user_id) AND ` + commentRecipientReadableSQL
+ AND (o.kind<>'TRANSFER' OR c.owner_user_id=o.sender_user_id) AND ` + RecipientSpaceReadableSQL
 
 // Direct chat card lookup. m is a real message, whose server-issued id matches
 // the offer; the caller cannot choose a message id in the public send API.
@@ -210,7 +210,7 @@ const DirectMessageOfferSQL = `(SELECT jsonb_build_object('id',o.id,'kind',o.kin
  JOIN openfox.spaces s ON s.organization_id=c.organization_id AND s.id=c.space_id
  JOIN openfox.organization_members om ON om.organization_id=o.organization_id AND om.user_id=openfox_private.current_actor_id() AND om.status='ACTIVE'
  WHERE o.organization_id=m.organization_id AND o.id=m.id AND o.sender_user_id=m.author_id
- AND (t.id IS NOT NULL OR (c.task_id IS NULL AND a.builtin_kind='ASSISTANT' AND o.kind='TRANSFER')) AND ` + commentRecipientReadableSQL + `)`
+ AND (t.id IS NOT NULL OR (c.task_id IS NULL AND a.builtin_kind='ASSISTANT' AND o.kind='TRANSFER')) AND ` + RecipientSpaceReadableSQL + `)`
 
 func (s Service) PendingOffers(ctx context.Context, tx pgx.Tx, org string, a Actor) ([]PendingOffer, error) {
 	if err := s.CheckActor(ctx, tx, org, a); err != nil {

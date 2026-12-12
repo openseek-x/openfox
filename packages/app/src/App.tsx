@@ -1,3 +1,4 @@
+import { BotsPage } from "./bots/BotsPage";
 import { SharedSnapshotPage } from "./share/SharedSnapshotPage";
 import { LocalComputerCard } from "./computers/LocalComputerCard";
 import { DirectChatPage } from "./conversations/DirectChat";
@@ -161,6 +162,9 @@ export function AppRoutes() {
       <Route path="/o/:orgId" element={auth(<OrgLayout />)}>
         <Route index element={<Navigate to="inbox" replace />} />
         <Route path="inbox" element={<InboxPage />} />
+        <Route path="bots" element={<BotsPage />} />
+        <Route path="bots/:botId" element={<BotsPage />} />
+        <Route path="bots/:botId/chats/:chatId" element={<BotsPage />} />
         <Route path="my-tasks" element={<MyTasksPage />} />
         {/* 阶段 8c · 任务全页（?view=chat&conversationId= 打开 AI 面板） */}
         <Route path="tasks/:displayId" element={<TaskPage />} />

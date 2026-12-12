@@ -210,6 +210,11 @@ export function DirectChatView({
   const { locale } = useI18n();
   const me = useMe();
   const [body, setBody] = useState("");
+  const bots = useBots(orgId, undefined, true);
+  const [pickedBot, setPickedBot] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [files, setFiles] = useState<DirectChatFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -324,10 +329,15 @@ export function DirectChatView({
       await api.directChats.send(orgId, chat.id, {
         body: body.trim(),
         client_message_id: clientID.current,
+        bot_id:
+          pickedBot && body.includes("@" + pickedBot.name)
+            ? pickedBot.id
+            : undefined,
         attachment_ids: files.map((f) => f.id),
       });
       setBody("");
       setFiles([]);
+      setPickedBot(null);
       clientID.current = crypto.randomUUID();
       if (target) leaveTarget();
       nearBottom.current = true;
@@ -338,7 +348,11 @@ export function DirectChatView({
       setError(
         isApiError(e) && e.code === "DIRECT_CHAT_SELF"
           ? t("chat.human.self")
-          : t("chat.human.sendFailed"),
+          : isApiError(e, "BOT_FORBIDDEN")
+            ? t("bots.restricted")
+            : isApiError(e, "BOT_SPACE_NOT_GRANTED")
+              ? t("bots.unavailable")
+              : t("chat.human.sendFailed"),
       );
     } finally {
       gate.current = false;
@@ -469,8 +483,13 @@ export function DirectChatView({
                 )}
               >
                 <p className="text-caption text-fg-muted">
-                  {own ? t("agents.you") : chat.peer.name} ·{" "}
-                  {new Date(m.created_at).toLocaleString(locale)}
+                  {m.author_bot_id
+                    ? (bots.data?.find((bot) => bot.id === m.author_bot_id)
+                        ?.name ?? "Bot") + " · 组织级"
+                    : own
+                      ? t("agents.you")
+                      : chat.peer.name}{" "}
+                  · {new Date(m.created_at).toLocaleString(locale)}
                 </p>
                 {m.offer ? (
                   <OfferCard orgId={orgId} offer={m.offer} own={own} />
@@ -586,6 +605,14 @@ export function DirectChatView({
               ))}
             </ul>
           )}
+          <BotMentionMenu
+            bots={bots.data ?? []}
+            body={body}
+            select={(bot, value) => {
+              changeBody(value);
+              setPickedBot(bot);
+            }}
+          />
           <textarea
             aria-label={t("chat.human.input")}
             placeholder={t("chat.human.input")}
@@ -644,3 +671,5 @@ export function DirectChatView({
     </div>
   );
 }
+import { useBots } from "../bots/queries";
+import { BotMentionMenu } from "../bots/BotMentionMenu";

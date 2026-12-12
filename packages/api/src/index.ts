@@ -1,3 +1,4 @@
+export * from "./bots";
 export * from "./teams";
 export { ApiError, isApiError } from "./errors";
 export {

@@ -189,6 +189,18 @@ runs migrations implicitly.
 - [000176_agent_report_comment_attachments.sql](000176_agent_report_comment_attachments.sql)
 - [000177_run_execution_cli.sql](000177_run_execution_cli.sql)
 - [000178_run_execution_token_tenant_context.sql](000178_run_execution_token_tenant_context.sql)
+- [000179_organization_bots.sql](000179_organization_bots.sql)
+- [000180_bot_conversations.sql](000180_bot_conversations.sql)
+- [000181_bot_runs.sql](000181_bot_runs.sql)
+- [000182_bot_mentions.sql](000182_bot_mentions.sql)
+- [000183_bot_direct_reply.sql](000183_bot_direct_reply.sql)
+- [000184_bot_write_attribution.sql](000184_bot_write_attribution.sql)
+- [000185_bot_directory_visibility.sql](000185_bot_directory_visibility.sql)
+- [000186_bot_dispatch.sql](000186_bot_dispatch.sql)
+- [000187_bot_task_chats.sql](000187_bot_task_chats.sql)
+- [000188_bot_confirmations.sql](000188_bot_confirmations.sql)
+- [000189_bot_memory.sql](000189_bot_memory.sql)
+- [000190_bot_automations.sql](000190_bot_automations.sql)
 <!-- /migration-index -->
 
 ## 迁移设计与运维记录

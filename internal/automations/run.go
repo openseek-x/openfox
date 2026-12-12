@@ -34,6 +34,7 @@ const SourceManual = "manual"
 
 // Source 描述一次触发的来源与上下文。DedupeKey 在自动化内唯一：同一触发只会产生一条记录。
 type Source struct {
+	SpaceID   string
 	TriggerID string
 	Kind      string
 	Title     string
@@ -50,10 +51,10 @@ type Source struct {
 func (s Service) StartRun(ctx context.Context, tx pgx.Tx, organizationID, automationID string, src Source) (Run, error) {
 	var a runSubject
 	err := tx.QueryRow(ctx, `
-		SELECT space_id::text, title, prompt, assignee_kind, assignee_id::text, created_by::text, enabled, notify_user_ids::text[]
+		SELECT coalesce(space_id::text,bot_space_id::text,''),coalesce(result_target,''),coalesce(result_chat_id::text,''), title, prompt, assignee_kind, assignee_id::text, created_by::text, enabled, notify_user_ids::text[]
 		  FROM openfox.automations
 		 WHERE organization_id = openfox_private.current_organization_id() AND id = $1::uuid
-		 FOR UPDATE`, automationID).Scan(&a.SpaceID, &a.Title, &a.Prompt, &a.AssigneeKind, &a.AssigneeID, &a.CreatedBy, &a.Enabled, &a.NotifyUserIDs)
+		 FOR UPDATE`, automationID).Scan(&a.SpaceID, &a.Target, &a.ChatID, &a.Title, &a.Prompt, &a.AssigneeKind, &a.AssigneeID, &a.CreatedBy, &a.Enabled, &a.NotifyUserIDs)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Run{}, ErrNotFound
 	}
@@ -75,8 +76,21 @@ func (s Service) StartRun(ctx context.Context, tx pgx.Tx, organizationID, automa
 	if src.Requester != nil {
 		createdBy = src.Requester.UserID
 	}
-	if previous != nil && (previous.Status == "queued" || previous.Status == "running") {
+	if a.AssigneeKind != "BOT" && previous != nil && (previous.Status == "queued" || previous.Status == "running") {
 		return s.insertRun(ctx, tx, automationID, src, createdBy, "skipped", reasonPreviousActive, "", "")
+	}
+	if a.AssigneeKind == "BOT" {
+		src.Title = src.Kind
+		events := src.Payload
+		src.Payload = map[string]any{"source_space_id": src.SpaceID}
+		for _, key := range []string{"event_id", "task_id", "comment_id", "status_id", "planned_at"} {
+			if value, ok := events[key]; ok {
+				src.Payload[key] = value
+			}
+		}
+		if src.SpaceID == "" {
+			src.Payload["source_space_id"] = a.SpaceID
+		}
 	}
 	conversationID, messageID, err := openConversation(ctx, tx, organizationID, a, src)
 	if err != nil {
@@ -87,19 +101,23 @@ func (s Service) StartRun(ctx context.Context, tx pgx.Tx, organizationID, automa
 
 // runSubject 是启动运行时需要的自动化字段。
 type runSubject struct {
-	SpaceID      string
-	Title        string
-	Prompt       string
-	AssigneeKind string
-	AssigneeID   string
-	CreatedBy    string
-	Enabled      bool
+	Target, ChatID string
+	SpaceID        string
+	Title          string
+	Prompt         string
+	AssigneeKind   string
+	AssigneeID     string
+	CreatedBy      string
+	Enabled        bool
 	// NotifyUserIDs 是通知人员；会话创建后加为会话成员（VIEWER），他们才能打开结果。
 	NotifyUserIDs []string
 }
 
 // openConversation 在保存点里创建会话并发送消息。失败时回滚保存点，不影响外层事务。
 func openConversation(ctx context.Context, tx pgx.Tx, organizationID string, a runSubject, src Source) (string, string, error) {
+	if a.AssigneeKind == "BOT" {
+		return openBotAutomationChat(ctx, tx, organizationID, a, src)
+	}
 	agentID, err := resolveExecutor(ctx, tx, a)
 	if err != nil {
 		return "", "", err

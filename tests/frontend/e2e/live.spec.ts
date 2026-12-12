@@ -22,6 +22,99 @@ async function login(page: Page, email: string) {
   );
 }
 
+test("组织 Bot 模板、自动化及偏好持久化", async ({ page }, info) => {
+  test.skip(!process.env.OPENFOX_LIVE_OTP_CODE, "需要临时数据库和本地服务端");
+  await login(page, process.env.OPENFOX_LIVE_EMAIL ?? "alice@example.test");
+  await page.goto(`/o/${org}/bots?create=1`);
+  const form = page.getByRole("dialog");
+  await form.getByRole("combobox", { name: "创建模板" }).click();
+  await page.getByRole("option", { name: "日报播报" }).click();
+  const botName = "验收日报 " + Date.now();
+  await form.getByLabel("名称", { exact: true }).fill(botName);
+  await expect(
+    form.getByRole("switch", { name: "写操作需确认" }),
+  ).toBeChecked();
+  await form.getByLabel("提示词").fill("整理团队进展");
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/bots"),
+  );
+  await form.getByRole("button", { name: "创建", exact: true }).click();
+  expect((await created).status()).toBe(201);
+  await page.getByRole("tab", { name: "自动化", exact: true }).click();
+  await expect(
+    page.getByRole("switch", { name: /日报播报/ }),
+  ).not.toBeChecked();
+  await page.getByRole("tab", { name: "设置", exact: true }).click();
+  const language = page.getByRole("combobox", { name: "回复语言" });
+  await language.click();
+  await page.getByRole("option", { name: "英文" }).click();
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      response.url().endsWith("/memory"),
+  );
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await expect(language).toHaveText("英文");
+  await page.screenshot({
+    path: info.outputPath("bot-live-preferences.png"),
+    scale: "css",
+  });
+  await page.getByRole("tab", { name: /空间授权/ }).click();
+  const grant = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      response.url().endsWith("/space-grants/" + space),
+  );
+  await page
+    .getByRole("combobox", { name: "A private space 的权限" })
+    .selectOption("write");
+  expect((await grant).ok()).toBe(true);
+  await page.goto(`/o/${org}/spaces/${space}/tasks`);
+  await page
+    .getByRole("heading", { name: "任务", exact: true, level: 1 })
+    .waitFor();
+  await page.keyboard.press("c");
+  const taskForm = page.getByRole("dialog");
+  await taskForm.getByRole("textbox", { name: "标题" }).fill("Bot 召唤验收");
+  const taskResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/tasks"),
+  );
+  await taskForm.getByRole("button", { name: "创 建" }).click();
+  const task = await (await taskResponse).json();
+  await page.goto(`/o/${org}/tasks/${task.display_id}`);
+  await page
+    .getByRole("button", { name: "召唤 Agent", exact: true })
+    .first()
+    .click();
+  await page
+    .getByRole("menuitem", { name: "选择 Agent 或 Bot 新开对话" })
+    .click();
+  const summoned = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/summon"),
+  );
+  await page.getByRole("menuitem", { name: botName, exact: true }).click();
+  const chatResponse = await summoned;
+  expect(chatResponse.status()).toBe(201);
+  const chat = await chatResponse.json();
+  expect(chat.task_id).toBe(task.id);
+  await expect(page).toHaveURL(new RegExp("/chats/" + chat.id + "$"));
+  await expect(page.getByRole("main")).toContainText(
+    "请协助处理任务 " + task.display_id,
+  );
+  await page.screenshot({
+    path: info.outputPath("bot-live-summoned.png"),
+    scale: "css",
+  });
+});
+
 test("验证码登录、建任务、看板拖动、评论 @、收件箱与租户隔离", async ({
   page,
   browser,

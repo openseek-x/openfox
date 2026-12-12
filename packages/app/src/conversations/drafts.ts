@@ -16,7 +16,11 @@ import {
 } from "./workspaceStorage";
 
 /** 已选的提及（正文里 @名字 对应的用户 / Agent） */
-export type DraftMention = { kind: "user" | "agent"; id: string; name: string };
+export type DraftMention = {
+  kind: "user" | "agent" | "bot";
+  id: string;
+  name: string;
+};
 
 export type DraftReply = {
   id: string;

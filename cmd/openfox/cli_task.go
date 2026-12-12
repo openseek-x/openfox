@@ -144,7 +144,7 @@ func (c *cli) printTask(task map[string]any) {
 
 func (c *cli) runTask(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return usageError("usage: openfox task <list|get|create|update|delete|comment|run|meta>")
+		return usageError("usage: openfox task <list|get|create|update|delete|comment|run|summon|meta>")
 	}
 	switch args[0] {
 	case "list":
@@ -159,6 +159,8 @@ func (c *cli) runTask(ctx context.Context, args []string) error {
 		return ignoreHelp(c.taskDelete(ctx, args[1:]))
 	case "comment":
 		return ignoreHelp(c.taskComment(ctx, args[1:]))
+	case "summon":
+		return ignoreHelp(c.taskSummon(ctx, args[1:]))
 	case "run":
 		return ignoreHelp(c.taskRun(ctx, args[1:]))
 	case "meta":
