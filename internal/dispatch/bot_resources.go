@@ -119,9 +119,6 @@ func botReplyBody(ctx context.Context, tx pgx.Tx, run execution.Run, body string
 	if err != nil {
 		return "", err
 	}
-	if revoked {
-		return bots.AccessDenied, nil
-	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT space_id::text,action,object_kind,coalesce(object_id::text,'') FROM openfox.bot_access_events
         WHERE organization_id=$1 AND run_id=$2 AND space_id IS NOT NULL
           ORDER BY 1,2,3,4`, run.OrganizationID, run.ID)
@@ -132,6 +129,17 @@ func botReplyBody(ctx context.Context, tx pgx.Tx, run execution.Run, body string
 	events, err := pgx.CollectRows(rows, pgx.RowToStructByPos[access])
 	if err != nil {
 		return "", err
+	}
+	if revoked {
+		// 关联触发来源，不能用共享对话所在的空间代替来源。无空间规则也要记录拒投。
+		var source string
+		for _, event := range events {
+			if event.Kind == "automation" || event.Kind == "summon" {
+				source = event.Space
+				break
+			}
+		}
+		return bots.AccessDenied, bots.RecordAccess(ctx, tx, run.ID, source, "denied", "reply", "")
 	}
 	var descriptions []string
 	for _, event := range events {

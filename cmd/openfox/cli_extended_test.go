@@ -58,6 +58,41 @@ func TestCLIBotAutomationSpace(t *testing.T) {
 	}
 }
 
+func TestCLIBotAutomationOnce(t *testing.T) {
+	const botID = "00000000-0000-4000-8000-0000000000f2"
+	const chatID = "00000000-0000-4000-8000-0000000000f3"
+	const deadline = "2030-01-02T10:00:00+08:00"
+	for _, tc := range []struct{ argument, target, chat string }{
+		{"main", "main", ""},
+		{"new", "new", ""},
+		{chatID, "conversation", chatID},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			center, h := newCLICenter(t), newCLIHarness(t)
+			h.login(center)
+			path := "/api/v1/organizations/" + cliOrgID + "/bots/" + botID + "/automations"
+			center.json("POST "+path, 201, `{"id":"rule"}`)
+			if err := h.run("automation", "create", "--bot", botID, "--title", "提醒", "--prompt", "整理进展", "--trigger-kind", "once", "--deadline", deadline, "--results-to", tc.argument); err != nil {
+				t.Fatal(err)
+			}
+			posts := center.requests("POST", path)
+			if len(posts) != 1 {
+				t.Fatalf("创建请求数 %d", len(posts))
+			}
+			var body map[string]any
+			if err := json.Unmarshal([]byte(posts[0].Body), &body); err != nil {
+				t.Fatal(err)
+			}
+			config, ok := body["config"].(map[string]any)
+			chat, present := body["conversation_id"]
+			t.Logf("一次性提醒请求 %s", posts[0].Body)
+			if !ok || len(config) != 0 || body["deadline"] != deadline || body["kind"] != "once" || body["result_target"] != tc.target || present != (tc.chat != "") || (present && chat != tc.chat) {
+				t.Fatalf("一次性提醒请求不符合契约 %v", body)
+			}
+		})
+	}
+}
+
 func TestCLIRunTokenFileAndAgentIterationAutomationCommands(t *testing.T) {
 	const (
 		orgID      = "11111111-1111-4111-8111-111111111111"

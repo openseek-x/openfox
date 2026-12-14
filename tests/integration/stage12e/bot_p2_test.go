@@ -96,25 +96,31 @@ func TestOrganizationBotAutomationDelivery(t *testing.T) {
 	var destination bots.Chat
 	member.must(201, "POST", base+"/chats", map[string]string{"title": "指定会话"}, &destination)
 	worker := env.worker()
+	invoke := newBotCLI(t, env)
 	for _, target := range []string{"main", "new", "conversation"} {
-		var auto struct{ ID string }
-		data := map[string]any{"kind": "once", "result_target": target, "title": "提醒", "prompt": "记住组织偏好：回复语言=英文", "deadline": time.Now().Add(time.Hour), "enabled": true}
+		to := target
 		if target == "conversation" {
-			data["conversation_id"] = destination.ID
+			to = destination.ID
 		}
-		member.must(201, "POST", base+"/automations", data, &auto)
-		env.exec("UPDATE openfox.automation_triggers SET next_run_at=clock_timestamp()-interval '1 second' WHERE automation_id=$1", auto.ID)
+		res := invoke(true, "", "automation", "create", "--bot", bot.ID, "--title", "提醒", "--prompt", "记住组织偏好：回复语言=英文",
+			"--trigger-kind", "once", "--deadline", time.Now().Add(time.Hour).Format(time.RFC3339), "--results-to", to)
+		autoID, _ := res["id"].(string)
+		if autoID == "" {
+			t.Fatal("一次性提醒缺少规则 ID")
+		}
+		env.exec("UPDATE openfox.automation_triggers SET next_run_at=clock_timestamp()-interval '1 second' WHERE automation_id=$1", autoID)
 		for i := 0; i < 2; i++ {
 			if err := worker.RunAutomations(env.ctx); err != nil {
 				t.Fatal(err)
 			}
 		}
 		var state, chat string
-		env.scalar(&state, "SELECT status FROM openfox.automation_runs WHERE automation_id=$1", auto.ID)
-		if state != "started" {
-			t.Fatalf("target %s status %s", target, state)
+		env.scalar(&state, "SELECT status FROM openfox.automation_runs WHERE automation_id=$1", autoID)
+		t.Logf("CLI 一次性提醒 %s 运行状态 %s", target, state)
+		if state != "started" || env.count("SELECT count(*) FROM openfox.automation_runs WHERE automation_id=$1", autoID) != 1 {
+			t.Fatalf("目标 %s 运行状态 %s 或触发次数异常", target, state)
 		}
-		env.scalar(&chat, "SELECT conversation_id::text FROM openfox.automation_runs WHERE automation_id=$1", auto.ID)
+		env.scalar(&chat, "SELECT conversation_id::text FROM openfox.automation_runs WHERE automation_id=$1", autoID)
 		if target == "conversation" && chat != destination.ID {
 			t.Fatalf("wrong recipient: %s", chat)
 		}
@@ -140,6 +146,7 @@ func TestOrganizationBotAutomationDelivery(t *testing.T) {
 		if env.count("SELECT count(*) FROM openfox.messages WHERE conversation_id=$1 AND author_kind='BOT' AND body='提醒已送达'", chat) != 1 {
 			t.Fatal("delivery missing", target)
 		}
+		t.Logf("目标 %s 运行 %s 会话 %s 重扫后送达一次", target, run, chat)
 	}
 	var memory bots.Memory
 	admin.must(200, "GET", base+"/memory", nil, &memory)
@@ -419,5 +426,190 @@ func TestOrganizationBotSharedAutomationAudience(t *testing.T) {
 				t.Fatalf("设备拒绝后的历史 %+v", history)
 			}
 		}
+	}
+}
+
+func TestOrganizationBotSummonAudit(t *testing.T) {
+	env := newQcEnv(t)
+	owner, admin, member := env.owner(), env.admin(), env.member()
+	device := env.registerDevice(owner, env.org)
+	space, _ := env.seedAgent(owner, env.org, qcOwnerID, device.ID)
+	var bot, task struct{ ID string }
+	admin.must(201, "POST", "bots", map[string]string{"name": "召唤审计"}, &bot)
+	owner.must(201, "POST", "spaces/"+space+"/tasks", map[string]string{"title": "召唤测试"}, &task)
+	base := "bots/" + bot.ID
+	grant := base + "/space-grants/" + space
+	path := base + "/tasks/" + task.ID + "/summon"
+	input := map[string]string{"space_id": space, "body": "请查看任务"}
+	member.expectError(403, "BOT_FORBIDDEN", "POST", path, input)
+	admin.must(204, "PUT", grant, map[string]string{"permission": "read"}, nil)
+	admin.must(204, "PUT", base+"/members", bots.MemberSelection{AskPolicy: "members", MemberIDs: []string{qcOwnerID}}, nil)
+	member.expectError(403, "BOT_FORBIDDEN", "POST", path, input)
+	admin.must(204, "PUT", base+"/members", bots.MemberSelection{AskPolicy: "all"}, nil)
+	admin.must(204, "PATCH", base, map[string]string{"status": "disabled"}, nil)
+	member.expectError(409, "BOT_DISABLED", "POST", path, input)
+	admin.must(204, "PATCH", base, map[string]string{"status": "active"}, nil)
+	admin.must(204, "PUT", "bots/settings", map[string]bool{"enabled": false}, nil)
+	member.expectError(409, "BOT_DISABLED", "POST", path, input)
+	admin.must(204, "PUT", "bots/settings", map[string]bool{"enabled": true}, nil)
+	member.must(201, "POST", path, input, nil)
+	admin.must(204, "DELETE", grant, nil, nil)
+	member.expectError(403, "BOT_FORBIDDEN", "POST", path, input)
+	if n := env.count("SELECT count(*) FROM openfox.conversations WHERE bot_id=$1 AND bot_task_id=$2", bot.ID, task.ID); n != 1 {
+		t.Fatalf("只应创建一次会话，实际 %d", n)
+	}
+	const query = `SELECT count(*) FROM openfox.audit_events WHERE organization_id=$1 AND actor_id=$2
+        AND resource_kind='bot' AND resource_id=$3 AND safe_metadata->>'source'=$4 AND action=$5 AND decision=$6 AND reason=$7`
+	for _, tc := range []struct {
+		action, decision, reason string
+		count                    int
+	}{
+		{"bot.summon_denied", "deny", "action_forbidden", 3},
+		{"bot.summon_denied", "deny", "bot_disabled", 2},
+		{"bot.summon_denied", "allow", "allowed", 0},
+		{"bot.summoned", "allow", "allowed", 1},
+	} {
+		n := env.count(query, env.org, qcMemberID, bot.ID, task.ID, tc.action, tc.decision, tc.reason)
+		t.Logf("%s %s/%s=%d", tc.action, tc.decision, tc.reason, n)
+		if n != tc.count {
+			t.Errorf("%s %s/%s 期望 %d，实际 %d", tc.action, tc.decision, tc.reason, tc.count, n)
+		}
+	}
+}
+
+func TestOrganizationBotAutomationRevocation(t *testing.T) {
+	// 同一类失权分别覆盖匹配前、排队中和运行中。每个场景使用独立组织、规则和对话。
+	for _, tc := range []struct{ name, stage, revoke, reason string }{
+		{"D04-01", "before", "bot_use", "创建者无权使用该 Bot"},
+		{"D04-02", "queued", "bot_use", ""},
+		{"D04-03", "running", "bot_use", ""},
+		{"D04-04", "before", "bot_space", "Bot 无权访问来源空间"},
+		{"D04-05", "queued", "bot_space", ""},
+		{"D04-06", "running", "bot_space", ""},
+		{"D04-07", "before", "recipient", "共享对话中有收件人无权访问来源空间"},
+		{"D04-08", "queued", "recipient", ""},
+		{"D04-09", "running", "recipient", ""},
+		{"D04-10", "running", "new_recipient", ""},
+		{"D04-11", "before", "creator_space", "创建者无法访问该空间"},
+		{"D04-12", "queued", "creator_space", ""},
+		{"D04-13", "running", "creator_space", ""},
+		{"disabled", "before", "disabled", "Bot 已停用或组织已关闭 Bot 功能"},
+		{"no_space", "running", "bot_use", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newQcEnv(t)
+			owner, admin := env.owner(), env.admin()
+			device := env.registerDevice(owner, env.org)
+			space, agent := env.seedAgent(owner, env.org, qcOwnerID, device.ID)
+			env.exec("UPDATE openfox.device_grants SET allow_workflows=true WHERE organization_id=$1 AND device_id=$2", env.org, device.ID)
+			var source, bot, chat, rule struct{ ID string }
+			owner.must(201, "POST", "conversations", map[string]string{"space_id": space, "agent_id": agent, "visibility": "SHARED"}, &chat)
+			admin.must(201, "POST", "bots", map[string]string{"name": "共享回投"}, &bot)
+			base := "bots/" + bot.ID
+			data := map[string]any{
+				"title": "权限复核", "prompt": "汇总进展", "result_target": "conversation", "conversation_id": chat.ID,
+				"kind": "once", "deadline": time.Now().Add(time.Hour), "enabled": true, "config": map[string]any{},
+			}
+			// 来源空间与投递会话所属空间不同，拒投事件必须正确关联来源。
+			if tc.name != "no_space" {
+				owner.must(201, "POST", "spaces", map[string]string{"name": "来源" + qcSuffix(t), "visibility": "private", "prefix": qcPrefix(t)}, &source)
+				admin.must(204, "PUT", base+"/space-grants/"+source.ID, map[string]string{"permission": "read"}, nil)
+				owner.must(200, "PUT", "spaces/"+source.ID+"/members/"+qcMemberID, map[string]string{"role": "MEMBER", "status": "ACTIVE"}, nil)
+				data["space_id"] = source.ID
+			}
+			owner.must(204, "PUT", "conversations/"+chat.ID+"/members/"+qcMemberID, map[string]string{"access_level": "VIEWER"}, nil)
+			owner.must(201, "POST", base+"/automations", data, &rule)
+			revoke := func() {
+				t.Helper()
+				switch tc.revoke {
+				case "bot_use":
+					admin.must(204, "PUT", base+"/members", bots.MemberSelection{AskPolicy: "members", MemberIDs: []string{qcMemberID}}, nil)
+				case "bot_space":
+					admin.must(204, "DELETE", base+"/space-grants/"+source.ID, nil, nil)
+				case "recipient":
+					owner.must(204, "DELETE", "spaces/"+source.ID+"/members/"+qcMemberID, nil, nil)
+				case "new_recipient":
+					owner.must(204, "PUT", "conversations/"+chat.ID+"/members/"+qcAdminID, map[string]string{"access_level": "VIEWER"}, nil)
+				case "creator_space":
+					env.exec("UPDATE openfox.space_members SET status='REVOKED' WHERE space_id=$1 AND user_id=$2", source.ID, qcOwnerID)
+				case "disabled":
+					admin.must(204, "PATCH", base, map[string]string{"status": "disabled"}, nil)
+				default:
+					t.Fatal(tc.revoke)
+				}
+			}
+			if tc.stage == "before" {
+				revoke()
+			}
+			worker := env.worker()
+			env.exec("UPDATE openfox.automation_triggers SET next_run_at=clock_timestamp()-interval '1 second' WHERE automation_id=$1", rule.ID)
+			for range 2 {
+				if err := worker.RunAutomations(env.ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.stage == "before" {
+				var history struct {
+					Runs []struct{ Status, Reason string }
+				}
+				owner.must(200, "GET", base+"/automations/"+rule.ID+"/runs", nil, &history)
+				if len(history.Runs) != 1 || history.Runs[0].Status != "failed" || history.Runs[0].Reason != tc.reason {
+					t.Fatalf("失权后的运行历史 %+v，期望 %s", history, tc.reason)
+				}
+				if env.count("SELECT count(*) FROM openfox.messages WHERE conversation_id=$1 AND body='汇总进展'", chat.ID) != 0 {
+					t.Fatal("失权后仍发送了指令")
+				}
+				t.Logf("匹配前拒绝 %s，新增指令 0", history.Runs[0].Reason)
+				return
+			}
+			// 暂时让设备离线，使运行停在已排队且未获派发的阶段。
+			if tc.stage == "queued" {
+				env.exec("UPDATE openfox.physical_devices SET last_seen_at=clock_timestamp()-interval '1 day' WHERE id=$1", device.ID)
+			} else {
+				env.mustHeartbeat(device, map[string]any{"runtimes": map[string]any{"codex": map[string]any{"runnable": true, "approval_modes": []string{"READ_ONLY"}}}})
+			}
+			offers := env.pass(worker, env.org)
+			var run string
+			env.scalar(&run, `SELECT i.run_id::text FROM openfox.automation_runs a JOIN openfox.conversation_inputs i
+				ON i.organization_id=a.organization_id AND i.message_id=a.message_id WHERE a.automation_id=$1 AND i.target_bot_id=$2`, rule.ID, bot.ID)
+			if tc.stage == "queued" {
+				if offers[run] != "" || env.count("SELECT count(*) FROM openfox.runs WHERE id=$1 AND state='QUEUED'", run) != 1 {
+					t.Fatal("未停在排队阶段")
+				}
+				revoke()
+				env.pass(worker, env.org)
+				if env.count("SELECT count(*) FROM openfox.runs WHERE id=$1 AND started_at IS NULL AND failure_code='AUTHORIZATION_REVOKED'", run) != 1 {
+					t.Fatal("失权后未停止排队运行")
+				}
+				if env.count("SELECT count(*) FROM openfox.messages WHERE conversation_id=$1 AND author_kind='BOT'", chat.ID) != 0 {
+					t.Fatal("排队失权后仍有 Bot 回复")
+				}
+				t.Logf("排队中 %s 未启动，无 Bot 结果", run)
+				return
+			}
+			deviceBase := "/v1/device/organizations/" + env.org
+			route := deviceBase + "/runs/" + run
+			if resp := env.anonymous("POST", deviceBase+"/offers/"+offers[run]+"/claim", device.session, nil); resp.Status != 200 {
+				t.Fatalf("设备领取失败 %d %s", resp.Status, resp.Body)
+			}
+			if resp := env.anonymous("POST", route+"/start", device.session, map[string]any{"generation": 1}); resp.Status != 200 {
+				t.Fatalf("设备启动失败 %d %s", resp.Status, resp.Body)
+			}
+			revoke()
+			// 重放同一设备结果，只能有一条拒投记录和一条安全答复。
+			result := map[string]any{"id": qcNewID(t), "generation": 1, "status": "SUCCEEDED", "output": "不应投递的结果"}
+			for range 2 {
+				if resp := env.anonymous("POST", route+"/result", device.session, result); resp.Status != 200 {
+					t.Fatalf("设备回调失败 %d %s", resp.Status, resp.Body)
+				}
+			}
+			denials := env.count("SELECT count(*) FROM openfox.bot_access_events WHERE run_id=$1 AND action='denied' AND object_kind='reply' AND coalesce(space_id::text,'')=$2", run, source.ID)
+			replies := env.count("SELECT count(*) FROM openfox.messages WHERE conversation_id=$1 AND author_bot_id=$2 AND body=$3", chat.ID, bot.ID, bots.AccessDenied)
+			leaked := env.count("SELECT count(*) FROM openfox.messages WHERE conversation_id=$1 AND body='不应投递的结果'", chat.ID)
+			t.Logf("运行 %s 来源空间=%q 拒投审计=%d 拒绝回复=%d 受限结果=%d", run, source.ID, denials, replies, leaked)
+			if denials != 1 || replies != 1 || leaked != 0 {
+				t.Fatal("失权回投与审计不一致")
+			}
+		})
 	}
 }

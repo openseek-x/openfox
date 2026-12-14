@@ -4,12 +4,16 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"github.com/jackc/pgx/v5"
-	"openfox/internal/bots"
-	"openfox/internal/conversations"
-	"openfox/internal/membership"
+	"net/http"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"openfox/internal/bots"
+	"openfox/internal/collaboration"
+	"openfox/internal/conversations"
+	"openfox/internal/membership"
 )
 
 type BotAutomation struct {
@@ -131,18 +135,33 @@ func openBotAutomationChat(ctx context.Context, tx pgx.Tx, org string, a runSubj
 	var chatID, msgID string
 	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
 		c, err := bots.Open(ctx, sp, org, a.CreatedBy)
+		if errors.Is(err, bots.ErrForbidden) {
+			return errCreatorInactive
+		}
 		if err != nil {
 			return err
 		}
 		// 空间规则仅接受同空间的事件，无空间规则使用实际的事件来源。
 		if a.SpaceID != "" && src.SpaceID != "" && a.SpaceID != src.SpaceID {
-			return bots.ErrForbidden
+			return collaboration.NewRuleError(http.StatusConflict, "BOT_SOURCE_MISMATCH", "触发来源与规则指定的空间不一致")
 		}
 		sourceSpace := cmp.Or(src.SpaceID, a.SpaceID)
-		if err = botSpaceAllowed(ctx, sp, c, a.AssigneeID, sourceSpace); err != nil {
+		if err = botSpaceAllowed(ctx, sp, c, a.AssigneeID, sourceSpace); errors.Is(err, bots.ErrForbidden) {
+			// 仅在交集校验失败时区分创建者和 Bot 的来源空间读权，不改变触发条件。
+			if check := checkNotifyUsers(ctx, sp, sourceSpace, []string{a.CreatedBy}); errors.Is(check, ErrNotifyInvalid) {
+				return errCreatorNoSpaceAccess
+			} else if check != nil {
+				return check
+			}
+			return collaboration.NewRuleError(http.StatusConflict, "BOT_NO_SPACE_ACCESS", "Bot 无权访问来源空间")
+		} else if err != nil {
 			return err
 		}
-		if err = c.AuthorizeUse(ctx, sp, a.AssigneeID, true); err != nil {
+		if err = c.AuthorizeUse(ctx, sp, a.AssigneeID, true); errors.Is(err, bots.ErrForbidden) {
+			return collaboration.NewRuleError(http.StatusConflict, "CREATOR_NO_BOT_ACCESS", "创建者无权使用该 Bot")
+		} else if errors.Is(err, bots.ErrDisabled) {
+			return collaboration.NewRuleError(http.StatusConflict, "BOT_DISABLED", "Bot 已停用或组织已关闭 Bot 功能")
+		} else if err != nil {
 			return err
 		}
 		if a.Target == "conversation" {
@@ -158,7 +177,7 @@ func openBotAutomationChat(ctx context.Context, tx pgx.Tx, org string, a runSubj
 						return err
 					}
 					if !allowed {
-						return bots.ErrForbidden
+						return collaboration.NewRuleError(http.StatusConflict, "BOT_RECIPIENT_NO_SPACE_ACCESS", "共享对话中有收件人无权访问来源空间")
 					}
 				}
 				actor, err := runActor(ctx, sp, a.CreatedBy, nil)
@@ -192,7 +211,7 @@ func openBotAutomationChat(ctx context.Context, tx pgx.Tx, org string, a runSubj
 		return nil
 	})
 	if errors.Is(err, bots.ErrForbidden) || errors.Is(err, bots.ErrDisabled) {
-		err = errCreatorNoSpaceAccess
+		err = collaboration.NewRuleError(http.StatusConflict, "BOT_DESTINATION_UNAVAILABLE", "目标对话不可用或创建者无权发送消息")
 	}
 	return chatID, msgID, err
 }

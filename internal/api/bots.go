@@ -13,6 +13,7 @@ import (
 	"openfox/internal/automations"
 	"openfox/internal/bots"
 	"openfox/internal/collaboration"
+	"openfox/internal/policy"
 )
 
 type botRequest struct {
@@ -81,7 +82,15 @@ func (h *Handler) registerBotRoutes(mux *http.ServeMux) {
 					})
 					if errors.Is(err, bots.ErrForbidden) || errors.Is(err, bots.ErrDisabled) {
 						deniedSummon = err
-						return req.audit("bot.summon_denied", req.id(), map[string]string{"source": r.PathValue("taskID")})
+						reason := policy.ReasonActionForbidden
+						if errors.Is(err, bots.ErrDisabled) {
+							reason = "bot_disabled"
+						}
+						// 召唤已回滚，在外层事务单独保留拒绝决定。
+						actor := call.selected.Actor
+						return recordCollaborationDecision(ctx, tx, collaborationRequestID(w, r), call.organizationID, actor,
+							"bot.summon_denied", "bot", req.id(), "", actor.AuthorizationVersion, policy.Deny(reason),
+							map[string]string{"source": r.PathValue("taskID")})
 					}
 					return err
 				}

@@ -174,6 +174,7 @@ func (c *cli) automationCreate(ctx context.Context, args []string) error {
 		case "schedule":
 			body["config"] = map[string]any{"schedule": map[string]string{"frequency": "custom", "cron": *cronExpr, "timezone": *tz}}
 		case "once":
+			body["config"] = map[string]any{}
 			body["deadline"] = *deadline
 		case "comment":
 			body["config"] = map[string]string{"contains": *keyword}
