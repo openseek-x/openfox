@@ -11,6 +11,53 @@ import (
 	"testing"
 )
 
+func TestCLIBotAutomationSpace(t *testing.T) {
+	const botID = "00000000-0000-4000-8000-0000000000f2"
+	const otherSpaceID = "00000000-0000-4000-8000-0000000000b2"
+	for _, tc := range []struct {
+		name, env, flag, want string
+		wantErr               bool
+	}{
+		{"flag_overrides_env", "OPEN", otherSpaceID, otherSpaceID, false},
+		{"env_prefix", "OPEN", "", cliSpaceID, false},
+		{"unset", "", "", "", false},
+		{"unknown_env", "UNKNOWN", "", "", true},
+		{"unknown_flag", "OPEN", "UNKNOWN", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			center, h := newCLICenter(t), newCLIHarness(t)
+			h.login(center)
+			base := "/api/v1/organizations/" + cliOrgID
+			path := base + "/bots/" + botID + "/automations"
+			center.json("GET "+base+"/spaces", 200, `{"spaces":[{"id":"`+cliSpaceID+`","prefix":"OPEN"}]}`)
+			center.json("POST "+path, 201, `{"id":"rule"}`)
+			h.env["OPENFOX_SPACE"] = tc.env
+			args := []string{"automation", "create", "--bot", botID, "--title", "提醒", "--prompt", "整理进展", "--trigger-kind", "comment", "--contains", "周报"}
+			if tc.flag != "" {
+				args = append(args, "--space", tc.flag)
+			}
+			err := h.run(args...)
+			posts := center.requests("POST", path)
+			if tc.wantErr {
+				if exitCodeOf(err) != cliExitNotFound || len(posts) != 0 {
+					t.Fatalf("无法解析空间时不应创建规则，err=%v posts=%d", err, len(posts))
+				}
+				return
+			}
+			if err != nil || len(posts) != 1 {
+				t.Fatalf("创建规则失败，err=%v posts=%d", err, len(posts))
+			}
+			var body map[string]any
+			if err := json.Unmarshal([]byte(posts[0].Body), &body); err != nil {
+				t.Fatal(err)
+			}
+			if got, present := body["space_id"]; present != (tc.want != "") || (present && got != tc.want) {
+				t.Fatalf("space_id=%v present=%t, want %q", got, present, tc.want)
+			}
+		})
+	}
+}
+
 func TestCLIRunTokenFileAndAgentIterationAutomationCommands(t *testing.T) {
 	const (
 		orgID      = "11111111-1111-4111-8111-111111111111"

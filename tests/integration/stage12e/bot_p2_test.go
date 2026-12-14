@@ -206,25 +206,22 @@ func TestOrganizationBotAutomationDelivery(t *testing.T) {
 
 }
 
-func TestOrganizationBotCLI(t *testing.T) {
-	env := newQcEnv(t)
-	admin := env.admin()
+func newBotCLI(t *testing.T, env *qcEnv) func(bool, string, ...string) map[string]any {
+	t.Helper()
 	tool := filepath.Join(t.TempDir(), "openfox")
 	build := exec.CommandContext(env.ctx, "go", "build", "-o", tool, "../../../cmd/openfox")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build CLI: %v %s", err, out)
 	}
-	device := env.registerDevice(env.owner(), env.org)
-	space, _ := env.seedAgent(env.owner(), env.org, qcOwnerID, device.ID)
-	var bot, task struct{ ID string }
-	admin.must(201, "POST", "bots", map[string]string{"name": "CLI 助手"}, &bot)
-	env.owner().must(201, "POST", "spaces/"+space+"/tasks", map[string]string{"title": "CLI 召唤"}, &task)
 	var token struct{ Secret string }
 	env.member().must(201, "POST", "/v1/me/tokens", map[string]any{"name": "Bot CLI test", "expires_in_days": 30}, &token)
-	invoke := func(want bool, args ...string) map[string]any {
+	return func(want bool, defaultSpace string, args ...string) map[string]any {
 		t.Helper()
 		cmd := exec.CommandContext(env.ctx, tool, append(args, "--output", "json")...)
 		cmd.Env = []string{"OPENFOX_SERVER=" + env.server.URL, "OPENFOX_TOKEN=" + token.Secret, "OPENFOX_ORG=" + env.org, "XDG_CONFIG_HOME=" + t.TempDir(), "HOME=" + t.TempDir()}
+		if defaultSpace != "" {
+			cmd.Env = append(cmd.Env, "OPENFOX_SPACE="+defaultSpace)
+		}
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != want {
 			t.Fatalf("CLI %s: %v %s", args[0], err, out)
@@ -235,14 +232,88 @@ func TestOrganizationBotCLI(t *testing.T) {
 		}
 		return data
 	}
+}
+
+func TestOrganizationBotCLI(t *testing.T) {
+	env := newQcEnv(t)
+	admin := env.admin()
+	invoke := newBotCLI(t, env)
+	device := env.registerDevice(env.owner(), env.org)
+	space, _ := env.seedAgent(env.owner(), env.org, qcOwnerID, device.ID)
+	var bot, task struct{ ID string }
+	admin.must(201, "POST", "bots", map[string]string{"name": "CLI 助手"}, &bot)
+	env.owner().must(201, "POST", "spaces/"+space+"/tasks", map[string]string{"title": "CLI 召唤"}, &task)
 	args := []string{"task", "summon", task.ID, "--space", space, "--agent", "bot:" + bot.ID}
-	invoke(false, args...)
+	invoke(false, "", args...)
 	admin.must(204, "PUT", "bots/"+bot.ID+"/space-grants/"+space, map[string]string{"permission": "read"}, nil)
-	if invoke(true, args...)["task_id"] != task.ID {
+	if invoke(true, "", args...)["task_id"] != task.ID {
 		t.Fatal("CLI returned wrong task")
 	}
-	if invoke(true, "automation", "create", "--bot", bot.ID, "--title", "定时", "--prompt", "问候", "--trigger-kind", "schedule", "--cron", "0 9 * * *", "--timezone", "UTC")["id"] == nil {
+	if invoke(true, "", "automation", "create", "--bot", bot.ID, "--title", "定时", "--prompt", "问候", "--trigger-kind", "schedule", "--cron", "0 9 * * *", "--timezone", "UTC")["id"] == nil {
 		t.Fatal("CLI did not return automation")
+	}
+}
+
+func TestOrganizationBotCLIAutomationSpace(t *testing.T) {
+	env := newQcEnv(t)
+	owner, admin := env.owner(), env.admin()
+	invoke := newBotCLI(t, env)
+	var bot struct{ ID string }
+	admin.must(201, "POST", "bots", map[string]string{"name": "评论提醒助手"}, &bot)
+	// 创建者与 Bot 均可读两个空间，排除权限过滤对触发次数的影响。
+	createSpace := func(prefix string) string {
+		var space struct{ ID string }
+		owner.must(201, "POST", "spaces", map[string]string{"name": "空间 " + prefix, "prefix": prefix, "visibility": "shared"}, &space)
+		admin.must(204, "PUT", "bots/"+bot.ID+"/space-grants/"+space.ID, map[string]string{"permission": "read"}, nil)
+		return space.ID
+	}
+	a, b := createSpace("ALPHA"), createSpace("BRAVO")
+	rules := []struct {
+		title, env, flag, scope, id string
+		fromA, fromB                int
+	}{
+		{title: "显式指定 A 覆盖环境 B", env: b, flag: "ALPHA", scope: a, fromA: 1},
+		{title: "默认空间 A", env: a, scope: a, fromA: 1},
+		{title: "不限空间", fromA: 1, fromB: 1},
+	}
+	for i, rule := range rules {
+		args := []string{"automation", "create", "--bot", bot.ID, "--title", rule.title, "--prompt", rule.title, "--trigger-kind", "comment", "--contains", "周报", "--results-to", "new"}
+		if rule.flag != "" {
+			args = append(args, "--space", rule.flag)
+		}
+		id, _ := invoke(true, rule.env, args...)["id"].(string)
+		if id == "" {
+			t.Fatalf("%s 缺少规则 ID", rule.title)
+		}
+		rules[i].id = id
+	}
+	for _, space := range []string{a, b} {
+		var task struct{ ID string }
+		path := "spaces/" + space + "/tasks"
+		owner.must(201, "POST", path, map[string]string{"title": "汇总进展"}, &task)
+		owner.must(201, "POST", path+"/"+task.ID+"/comments", map[string]string{"body": "周报", "client_comment_id": qcNewID(t)}, nil)
+	}
+	worker := env.worker()
+	for range 2 {
+		if err := worker.RunAutomations(env.ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, rule := range rules {
+		id := rule.id
+		var scope string
+		env.scalar(&scope, "SELECT coalesce(bot_space_id::text,'') FROM openfox.automations WHERE id=$1", id)
+		total := env.count("SELECT count(*) FROM openfox.automation_runs WHERE automation_id=$1", id)
+		inputs := func(space string) int {
+			return env.count(`SELECT count(*) FROM openfox.automation_runs r
+				JOIN openfox.conversation_inputs i ON i.organization_id=r.organization_id AND i.message_id=r.message_id
+				WHERE r.automation_id=$1 AND r.status='started' AND r.trigger_payload->>'source_space_id'=$2`, id, space)
+		}
+		fromA, fromB := inputs(a), inputs(b)
+		t.Logf("%s 运行=%d 输入 A=%d B=%d", rule.title, total, fromA, fromB)
+		if scope != rule.scope || total != rule.fromA+rule.fromB || fromA != rule.fromA || fromB != rule.fromB {
+			t.Errorf("%s 空间=%q 运行=%d 输入 A=%d B=%d，期望空间=%q A=%d B=%d", rule.title, scope, total, fromA, fromB, rule.scope, rule.fromA, rule.fromB)
+		}
 	}
 }
 

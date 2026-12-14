@@ -159,8 +159,8 @@ func (c *cli) automationCreate(ctx context.Context, args []string) error {
 			return err
 		}
 		body := map[string]any{"title": *title, "prompt": promptText, "kind": *triggerKind, "enabled": true, "result_target": *target}
-		if *spaceRef != "" {
-			id, err := session.resolveSpace(ctx, *spaceRef)
+		if space != "" {
+			id, err := session.resolveSpace(ctx, space)
 			if err != nil {
 				return err
 			}
