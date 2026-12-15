@@ -239,6 +239,9 @@ func (s Store) ContextForDevice(ctx context.Context, tx pgx.Tx, organizationID, 
 	if err != nil {
 		return RunContext{}, err
 	}
+	if run.BotID != "" {
+		return botDeviceContext(ctx, tx, run)
+	}
 	result := RunContext{ActorID: run.ActorID,
 		SocialTools:        true,
 		WorkspaceSelection: run.Workspace,

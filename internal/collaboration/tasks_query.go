@@ -417,7 +417,7 @@ func (f TaskFilter) conditions(q *taskQuery) []string {
 	}
 	if f.Query != "" {
 		p := q.arg("%" + escapeLike(f.Query) + "%")
-		if prefix, sequence, ok := splitDisplayID(f.Query); ok {
+		if prefix, sequence, ok := SplitDisplayID(f.Query); ok {
 			// 输入形如 ENG-12 时同时按编号命中，含空间的历史标识符（阶段 3a 旧编号）。
 			pp, ps := q.arg(prefix), q.arg(sequence)
 			conds = append(conds, fmt.Sprintf(`(t.title ILIKE %s OR t.description ILIKE %s OR (t.sequence = %s::bigint AND (
@@ -1134,8 +1134,8 @@ func (s Service) enrichTasks(ctx context.Context, tx pgx.Tx, tasks []Task) error
 	return rows.Err()
 }
 
-// splitDisplayID 拆分形如 <前缀>-<序号> 的编号；不是编号格式时 ok = false。
-func splitDisplayID(value string) (string, int64, bool) {
+// SplitDisplayID 拆分形如 <前缀>-<序号> 的编号；不是编号格式时 ok = false。
+func SplitDisplayID(value string) (string, int64, bool) {
 	index := strings.LastIndex(value, "-")
 	if index <= 0 || index == len(value)-1 || len(value) > 64 {
 		return "", 0, false

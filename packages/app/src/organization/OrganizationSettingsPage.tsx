@@ -207,6 +207,7 @@ function SettingsBody({
           </SettingsSection>
         </>
       )}
+      {settings.can_manage && <BotSwitch org={orgId} />}
       <DangerSection orgId={orgId} settings={settings} />
       <ConfirmDialog
         open={downgrade !== null}
@@ -583,3 +584,4 @@ function DeleteDialog({
     </Dialog>
   );
 }
+import { BotSwitch } from "../bots/BotSwitch";

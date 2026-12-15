@@ -9,7 +9,7 @@ import { useLocation, useParams } from "react-router-dom";
 import { clearSessionPrefix, readSession, writeSession } from "../storage";
 
 /** 主导航的四个模块。 */
-export type NavModule = "home" | "chat" | "members" | "settings";
+export type NavModule = "home" | "chat" | "members" | "settings" | "bots";
 
 const PREFIX = "openfox:nav:";
 const MAX_LENGTH = 2048;
@@ -31,6 +31,7 @@ export function moduleOf(
   const base = `/o/${orgId}`;
   if (pathname !== base && !pathname.startsWith(`${base}/`)) return null;
   const rest = pathname.slice(base.length);
+  if (/^\/bots(\/|$)/.test(rest)) return "bots";
   if (/^\/chat(\/|$)/.test(rest))
     return new URLSearchParams(search).get("rail") === "home" ? "home" : "chat";
   if (/^\/tasks\/[^/]+$/.test(rest))

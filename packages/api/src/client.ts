@@ -1,3 +1,4 @@
+import { createBotsApi } from "./bots";
 import { createWorkspaceProposalsApi } from "./workspaceProposals";
 import { createWorkspaceCommentsApi } from "./workspaceComments";
 import { createArtifactReviewsApi } from "./artifactReviews";
@@ -57,6 +58,7 @@ const space = (orgId: string, spaceId: string) =>
 export function createApi(http = new HttpClient()) {
   return {
     http,
+    ...createBotsApi(http),
     // 阶段 1 · 全局配置：labelGroups / labels / taskStatuses / relationTypes / customFields / orgTaskTypes / typeFields
     ...createConfigApi(http),
     // 阶段 1 · 任务：tasks / comments / myTasks / members / spaceMembers / spaceAgents / agentDirectory

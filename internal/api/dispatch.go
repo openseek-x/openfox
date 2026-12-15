@@ -199,6 +199,9 @@ func (h *Handler) getRunContext(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		if result.BotID != "" {
+			return nil
+		}
 		// 环境变量在请求时解密（不固定到配置版本），只写进这次响应；不进日志、审计与事件。
 		result.Environment, err = dispatch.LoadRunEnvironment(ctx, tx, h.secrets, selection.OrganizationID, result.RunID, result.AgentID, principal.DeviceID)
 		if err != nil {

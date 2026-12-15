@@ -174,6 +174,7 @@ func (c *cli) dispatch(ctx context.Context, group string, args []string) error {
 	table := map[string]func(context.Context, []string) error{
 		"auth": c.runAuth, "profile": c.runProfile, "org": c.runOrg, "me": c.runMe,
 		"space": c.runSpace, "member": c.runMember, "task": c.runTask, "agent": c.runAgent,
+		"bot":       c.runBot,
 		"iteration": c.runIteration, "automation": c.runAutomation, "project": c.runProject, "crew": c.runCrew,
 		"search": c.runSearch, "conversation": c.runConversation, "run": c.runRunGroup,
 	}

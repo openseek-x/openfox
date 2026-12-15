@@ -49,8 +49,8 @@ type dispatchRun struct {
 	TriggerKind           string
 }
 
-const dispatchRunColumns = `organization_id::text, id::text, space_id::text, conversation_id::text,
-       COALESCE(task_id::text, ''), agent_id::text, computer_id::text,
+const dispatchRunColumns = `organization_id::text, id::text, COALESCE(space_id::text, ''), conversation_id::text,
+       COALESCE(task_id::text, ''), COALESCE(agent_id::text, ''), COALESCE(bot_id::text, ''), computer_id::text,
        grant_id::text, config_version, grant_version, actor_id::text,
        state, generation, reconciliation_required, COALESCE(retry_of::text, ''),
        reason, wait_reason, COALESCE(reservation_id::text, ''), COALESCE(offer_id::text, ''),
@@ -59,7 +59,7 @@ const dispatchRunColumns = `organization_id::text, id::text, space_id::text, con
 
 func dispatchRunArgs(run *dispatchRun) []any {
 	return []any{&run.OrganizationID, &run.ID, &run.SpaceID, &run.ConversationID,
-		&run.TaskID, &run.AgentID, &run.ComputerID, &run.GrantID, &run.ConfigVersion,
+		&run.TaskID, &run.AgentID, &run.BotID, &run.ComputerID, &run.GrantID, &run.ConfigVersion,
 		&run.GrantVersion, &run.ActorID, &run.State, &run.Generation,
 		&run.ReconciliationRequired, &run.RetryOf, &run.Reason, &run.WaitReason,
 		&run.ReservationID, &run.OfferID, &run.Version, &run.CreatedAt, &run.UpdatedAt,

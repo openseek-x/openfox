@@ -77,6 +77,7 @@ type Conversation struct {
 // Mention 是一条提及：user / agent / crew / all 恰好一个。
 // crew 与 all 只用于任务评论（阶段 11b）；会话消息只接受 user / agent。
 type Mention struct {
+	BotID   string `json:"bot_id,omitempty"`
 	UserID  string `json:"user_id,omitempty"`
 	AgentID string `json:"agent_id,omitempty"`
 	CrewID  string `json:"crew_id,omitempty"`
@@ -84,6 +85,7 @@ type Mention struct {
 }
 
 type Message struct {
+	AuthorBotID     string            `json:"author_bot_id,omitempty"`
 	BrowserContexts []BrowserContext  `json:"browser_contexts,omitempty"`
 	IsForkHistory   bool              `json:"is_fork_history,omitempty"`
 	AssistantAction string            `json:"assistant_action,omitempty"`
@@ -111,6 +113,7 @@ type Message struct {
 }
 
 type Comment struct {
+	AuthorBotID       string `json:"author_bot_id,omitempty"`
 	originalBodyHash  []byte
 	EditVersion       int64      `json:"edit_version"`
 	EditedAt          *time.Time `json:"edited_at,omitempty"`

@@ -35,6 +35,7 @@ type Chat struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 }
 type Message struct {
+	AuthorBotID string          `json:"author_bot_id,omitempty"`
 	Offer       json.RawMessage `json:"offer,omitempty"`
 	ID          string          `json:"id"`
 	Seq         int64           `json:"seq"`
@@ -52,6 +53,7 @@ type File struct {
 	Key         string `json:"-"`
 }
 type SendInput struct {
+	BotID           string   `json:"bot_id,omitempty"`
 	offerID         string   // only set by DeliverOffer; never decoded from a client
 	Body            string   `json:"body"`
 	ClientMessageID string   `json:"client_message_id"`
@@ -221,7 +223,7 @@ func MessageWindow(ctx context.Context, tx pgx.Tx, id string, before, after int6
 	if after != 0 {
 		condition, order, bound = "m.seq>$2::bigint", "m.seq ASC", after
 	}
-	rows, err := tx.Query(ctx, `SELECT m.id::text,m.seq,m.author_id::text,m.body,m.created_at,`+conversations.DirectMessageOfferSQL+`,
+	rows, err := tx.Query(ctx, `SELECT m.id::text,m.seq,coalesce(m.author_id::text,''),coalesce(m.author_bot_id::text,''),m.body,m.created_at,`+conversations.DirectMessageOfferSQL+`,
  COALESCE((SELECT jsonb_agg(jsonb_build_object('id',a.id,'name',a.name,'content_type',a.content_type,'size_bytes',a.size_bytes) ORDER BY a.created_at,a.id) FROM openfox.direct_attachments a WHERE a.organization_id=m.organization_id AND a.message_id=m.id),'[]')
  FROM openfox.direct_messages m WHERE m.organization_id=openfox_private.current_organization_id() AND m.chat_id=$1::uuid AND `+condition+` ORDER BY `+order+` LIMIT $3`, id, bound, limit+1)
 	if err != nil {
@@ -232,7 +234,7 @@ func MessageWindow(ctx context.Context, tx pgx.Tx, id string, before, after int6
 	for rows.Next() {
 		var m Message
 		var data []byte
-		if err = rows.Scan(&m.ID, &m.Seq, &m.AuthorID, &m.Body, &m.CreatedAt, &m.Offer, &data); err != nil {
+		if err = rows.Scan(&m.ID, &m.Seq, &m.AuthorID, &m.AuthorBotID, &m.Body, &m.CreatedAt, &m.Offer, &data); err != nil {
 			return nil, 0, err
 		}
 		if err = json.Unmarshal(data, &m.Attachments); err != nil {
@@ -274,9 +276,10 @@ func Send(ctx context.Context, tx pgx.Tx, id, actor string, in SendInput) (Messa
 		in.AttachmentIDs = []string{}
 	}
 	data, _ := json.Marshal(struct {
-		Body string
-		IDs  []string
-	}{in.Body, in.AttachmentIDs})
+		Body  string
+		IDs   []string
+		BotID string `json:",omitempty"`
+	}{in.Body, in.AttachmentIDs, in.BotID})
 	hash := fmt.Sprintf("%x", sha256.Sum256(data))
 	if err := Authorize(ctx, tx, id, true); err != nil {
 		return Message{}, err
@@ -318,6 +321,29 @@ func Send(ctx context.Context, tx pgx.Tx, id, actor string, in SendInput) (Messa
 	_, err = tx.Exec(ctx, `UPDATE openfox.direct_attachments SET message_id=$1::uuid WHERE organization_id=openfox_private.current_organization_id() AND id=ANY($2::uuid[])`, mid, in.AttachmentIDs)
 	if err != nil {
 		return Message{}, err
+	}
+	if in.BotID != "" {
+		if err := conversations.AuthorizeBotMention(ctx, tx, in.BotID, actor); err != nil {
+			return Message{}, err
+		}
+		var thread string
+		err = tx.QueryRow(ctx, `INSERT INTO openfox.conversations(organization_id,bot_id,owner_user_id,bot_direct_chat_id) VALUES(openfox_private.current_organization_id(),$1,$2,$3)
+ ON CONFLICT (organization_id,bot_direct_chat_id,bot_id,owner_user_id) WHERE bot_direct_chat_id IS NOT NULL DO NOTHING RETURNING id::text`, in.BotID, actor, id).Scan(&thread)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = tx.QueryRow(ctx, `SELECT id::text FROM openfox.conversations WHERE organization_id=openfox_private.current_organization_id() AND bot_id=$1 AND owner_user_id=$2 AND bot_direct_chat_id=$3`, in.BotID, actor, id).Scan(&thread)
+		}
+		if err != nil {
+			return Message{}, err
+		}
+		var source string
+		err = tx.QueryRow(ctx, `WITH advanced AS (UPDATE openfox.conversations SET next_message_seq=next_message_seq+1 WHERE organization_id=openfox_private.current_organization_id() AND id=$1 RETURNING next_message_seq-1 AS seq)
+ INSERT INTO openfox.messages(organization_id,conversation_id,seq,author_kind,author_user_id,body,client_message_id) SELECT openfox_private.current_organization_id(),$1,seq,'USER',$2,$3,$4 FROM advanced RETURNING id::text`, thread, actor, in.Body, mid).Scan(&source)
+		if err != nil {
+			return Message{}, err
+		}
+		if err = conversations.EnqueueBotInput(ctx, tx, thread, source, in.Body, in.BotID); err != nil {
+			return Message{}, err
+		}
 	}
 	if err = emit(ctx, tx, id, ""); err != nil {
 		return Message{}, err

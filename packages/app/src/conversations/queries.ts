@@ -27,6 +27,8 @@ import { activeRunId, mergeConversationPages } from "./model";
 // 置顶 / 已读 / 重命名 / 归档不产生 conversation.updated 事件（或不改 version），写成功后由这里直接更新缓存。
 
 const errorMessages: Record<string, MessageKey> = {
+  BOT_FORBIDDEN: "bots.restricted",
+  BOT_SPACE_NOT_GRANTED: "bots.unavailable",
   ASSISTANT_TRANSFER_NOT_READY: "chat.assistant.transferNotReady",
   ASSISTANT_TRANSFER_BUSY: "chat.assistant.transferBusy",
   RUN_ACTIVE: "chat.errors.runActive",

@@ -140,9 +140,9 @@ func (s PostgresStore) AuthenticateRunExecutionToken(ctx context.Context, tokenH
 	var scope RunScope
 	err := s.Pool.WithTransaction(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `
-			SELECT run_id::text, organization_id::text, space_id::text, agent_id::text, actor_user_id::text
+			SELECT run_id::text, organization_id::text, COALESCE(space_id::text,''), COALESCE(agent_id::text,''), actor_user_id::text, agent_id IS NULL
 			  FROM openfox_private.authenticate_run_execution_token($1)
-		`, tokenHash).Scan(&scope.RunID, &scope.OrganizationID, &scope.SpaceID, &scope.AgentID, &userID)
+		`, tokenHash).Scan(&scope.RunID, &scope.OrganizationID, &scope.SpaceID, &scope.AgentID, &userID, &scope.Bot)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", RunScope{}, ErrTokenNotFound

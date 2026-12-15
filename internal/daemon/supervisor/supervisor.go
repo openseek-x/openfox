@@ -665,7 +665,7 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 	if runContext.ActorID != "" && runContext.ConversationID != "" && runContext.AgentID != "" && runContext.OrganizationID != "" {
 		scope = strings.Join([]string{runContext.OrganizationID, runContext.SpaceID, runContext.AgentID, runContext.ConversationID, runContext.TaskID, runContext.ActorID, fmt.Sprint(runContext.ConfigVersion)}, "/")
 	}
-	if startLease.ExecutionToken != "" && client.BaseURL != "" &&
+	if runContext.BotTaskOperation == nil && startLease.ExecutionToken != "" && client.BaseURL != "" &&
 		runContext.Runtime != runtimepolicy.CodeBuddy && runContext.Runtime != runtimepolicy.Hermes && runContext.Runtime != runtimepolicy.Gemini {
 		settings.secrets = append(settings.secrets, startLease.ExecutionToken)
 		r.redact = newRedactor(append(settings.secrets, mcp.secrets...))
@@ -719,6 +719,9 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 	}
 	if cliReady {
 		artifactSection += buildCLISection(runContext, true)
+	}
+	if runContext.BotTaskOperation != nil {
+		tools, toolCall = nil, nil
 	}
 	if runContext.Runtime == "codex" {
 		args, _ := sanitizeCustomArgs(r.supervisor.DeviceSettings().Settings.CodexArgs)
@@ -830,6 +833,12 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 	// Redact before clipping so a secret spanning the preview boundary is not
 	// partially exposed, and replacement text cannot exceed the center budget.
 	input.Output = runtime.OutputPreview(r.redact.text(result.Output), maxResultOutput)
+	if ctx.Err() == nil && input.Status == "SUCCEEDED" && runContext.BotTaskOperation != nil {
+		input.Output, err = client.submitBotTask(ctx, runContext, startLease.ExecutionToken, result.Output)
+		if err != nil {
+			input.Status, input.Summary = "FAILED", "未能取得任务操作回执。"
+		}
+	}
 	input.Summary = boundUTF8(r.redact.text(input.Summary), maxResultSummary)
 	if errors.Is(context.Cause(ctx), errShutdown) && input.Status == "CANCELED" {
 		// Daemon 退出导致的停止不是用户取消，按失败上报。
@@ -1134,9 +1143,15 @@ func resolveWorkspace(runContext RunContext, roots map[string]string) (workdir.M
 // buildPrompt 把有界历史与本次输入合成单个 prompt；超长时优先丢弃最早的历史。
 // extra 是附加说明段（阶段 10d 的产物交付说明），与任务段一样排在最前、计入预算。
 func buildPrompt(runContext RunContext, extra ...string) string {
+	if runContext.BotTaskOperation != nil {
+		return botTaskPrompt(runContext)
+	}
 	budget := runtime.MaxPromptBytes - len(runContext.Instructions) - 64
 	// 任务段（有任务时）排在历史与本次输入之前，超长时优先丢弃历史。
 	taskSection := strings.Join(extra, "") + buildSpaceToolsSection(runContext.SpaceTools) + buildTaskSection(runContext.Task)
+	if runContext.BotID != "" {
+		taskSection = "按当前提问直接回答。仅在用户请求操作时使用工具。\n\n"
+	}
 	budget -= len(taskSection)
 	request := runContext.Prompt
 	if len(request) >= budget {

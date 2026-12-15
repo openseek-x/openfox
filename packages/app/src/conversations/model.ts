@@ -325,13 +325,15 @@ export function parseIdSet(raw: string | null): Set<string> {
  */
 export function buildMentions(
   body: string,
-  picked: ReadonlyArray<{ kind: "user" | "agent"; id: string; name: string }>,
+  picked: ReadonlyArray<import("./drafts").DraftMention>,
   agentId: string,
   autoMentionAgent: boolean,
   /** 小队对话：允许 @ 的成员 Agent（缺省只能 @ agentId） */
   memberIds?: ReadonlyArray<string>,
-): Array<{ user_id: string } | { agent_id: string }> {
-  const result: Array<{ user_id: string } | { agent_id: string }> = [];
+): Array<{ user_id: string } | { agent_id: string } | { bot_id: string }> {
+  const result: Array<
+    { user_id: string } | { agent_id: string } | { bot_id: string }
+  > = [];
   const seen = new Set<string>();
   const allowed = new Set(memberIds ?? [agentId]);
   for (const item of picked) {
@@ -341,7 +343,11 @@ export function buildMentions(
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(
-      item.kind === "agent" ? { agent_id: item.id } : { user_id: item.id },
+      item.kind === "bot"
+        ? { bot_id: item.id }
+        : item.kind === "agent"
+          ? { agent_id: item.id }
+          : { user_id: item.id },
     );
   }
   if (autoMentionAgent && !seen.has(`agent:${agentId}`))

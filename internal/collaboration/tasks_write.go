@@ -167,6 +167,15 @@ func (w *activityWriter) add(ctx context.Context, kind string, diff map[string]a
 	if diff == nil {
 		diff = map[string]any{}
 	}
+	if botID := BotAuthor(ctx); botID != "" {
+		diff["bot_id"] = botID
+		diff["trigger_user_id"] = w.actorID
+		var name string
+		if err := w.tx.QueryRow(ctx, "SELECT name FROM openfox.bots WHERE organization_id=openfox_private.current_organization_id() AND id=$1", botID).Scan(&name); err != nil {
+			return err
+		}
+		diff["bot_name"] = name
+	}
 	payload, err := json.Marshal(diff)
 	if err != nil {
 		return ErrInvalidTask

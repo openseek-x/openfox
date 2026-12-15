@@ -14,7 +14,6 @@ import (
 	"openfox/internal/dispatch"
 	"openfox/internal/idempotency"
 	"openfox/internal/policy"
-	"openfox/internal/tenancy"
 )
 
 // 阶段 1 任务接口：列表筛选与计数、创建（幂等）、更新（含排序/父子/多处理人）、软删除、按编号查找。
@@ -70,14 +69,18 @@ func (h *Handler) beginTaskCall(w http.ResponseWriter, r *http.Request, mutation
 
 // run 在租户事务里执行 fn。
 func (c taskCall) run(h *Handler, r *http.Request, fn func(ctx context.Context, tx pgx.Tx, service collaboration.Service) error) error {
-	return h.pool.RunForOrganization(r.Context(), c.organizationID, tenancy.SourceUserRequest,
-		staticCollaborationSelector(c.selected.Selection), func(ctx context.Context, tx pgx.Tx) error {
-			return fn(ctx, tx, collaboration.Service{})
-		})
+	return h.runConversationTransaction(r, c.selected.Selection, func(ctx context.Context, tx pgx.Tx) error {
+		return fn(ctx, tx, collaboration.Service{})
+	})
 }
 
 // authorizeSpace 读取空间访问信息并按策略检查，拒绝时返回 decisionError。
 func (c taskCall) authorizeSpace(ctx context.Context, tx pgx.Tx, service collaboration.Service, spaceID string, action policy.Action, objectID string) error {
+	if scope := c.selected.Auth.principal.RunScope; scope != nil && scope.Bot {
+		if err := checkBotSpace(ctx, tx, scope.RunID, spaceID, collaboration.IsObjectWrite(action)); err != nil {
+			return err
+		}
+	}
 	access, err := service.LoadSpaceAccess(ctx, tx, c.organizationID, spaceID, c.selected.Actor.UserID)
 	if err != nil {
 		return err
@@ -384,6 +387,7 @@ func (h *Handler) createTask(w http.ResponseWriter, r *http.Request) {
 		if claim.Replay {
 			replayed = true
 			task, err = service.GetTask(ctx, tx, call.organizationID, spaceID, claim.ResourceID, call.selected.Actor)
+			setBotWriteObject(ctx, task.ID)
 			return err
 		}
 		var sourceID string
@@ -423,6 +427,7 @@ func (h *Handler) createTask(w http.ResponseWriter, r *http.Request) {
 			Action: "create_task", ResourceType: "task", SpaceID: task.SpaceID, ResourceID: task.ID, Identifier: task.DisplayID, Name: task.Title,
 			Meta: map[string]string{"status": task.StatusName, "priority": task.Priority},
 		})
+		setBotWriteObject(ctx, task.ID)
 		return idempotency.Complete(ctx, tx, claim, task.ID)
 	})
 	if err != nil {

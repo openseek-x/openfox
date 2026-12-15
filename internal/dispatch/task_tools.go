@@ -275,6 +275,9 @@ func (s Store) CallTool(ctx context.Context, tx pgx.Tx, organizationID, deviceID
 	if run.State != execution.StateRunning {
 		return ToolResult{}, ErrStateConflict
 	}
+	if run.BotID != "" {
+		return ToolResult{}, ErrAuthorizationRevoked
+	}
 	if run.TaskID == "" && tool != "conversation_mention" && tool != "crew_delegate" {
 		return ToolResult{}, ErrNotFound
 	}

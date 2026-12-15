@@ -23,14 +23,15 @@ const maxOwnedOrganizations = 3
 var idempotencyKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,128}$`)
 
 type organizationResponse struct {
-	ID        string    `json:"id"`
-	Slug      string    `json:"slug"`
-	Name      string    `json:"name"`
-	Role      string    `json:"role"`
-	CreatedAt time.Time `json:"created_at"`
-	IconKind  *string   `json:"icon_kind"`
-	Icon      *string   `json:"icon"`
-	IconURL   *string   `json:"icon_url"`
+	BotsEnabled *bool     `json:"bots_enabled,omitempty"`
+	ID          string    `json:"id"`
+	Slug        string    `json:"slug"`
+	Name        string    `json:"name"`
+	Role        string    `json:"role"`
+	CreatedAt   time.Time `json:"created_at"`
+	IconKind    *string   `json:"icon_kind"`
+	Icon        *string   `json:"icon"`
+	IconURL     *string   `json:"icon_url"`
 }
 
 type createOrganizationRequest struct {
@@ -51,7 +52,7 @@ func (h *Handler) listMyOrganizations(w http.ResponseWriter, r *http.Request) {
 	items := make([]organizationResponse, 0)
 	err := h.pool.WithTransaction(r.Context(), func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT organization_id::text, slug, name, role, created_at, icon_kind, COALESCE(icon, icon_upload_id::text)
+			SELECT organization_id::text, slug, name, role, created_at, icon_kind, COALESCE(icon, icon_upload_id::text), bots_enabled
 			FROM openfox_private.list_user_organizations($1::uuid)
 		`, auth.principal.UserID)
 		if err != nil {
@@ -60,7 +61,7 @@ func (h *Handler) listMyOrganizations(w http.ResponseWriter, r *http.Request) {
 		defer rows.Close()
 		for rows.Next() {
 			var item organizationResponse
-			if err := rows.Scan(&item.ID, &item.Slug, &item.Name, &item.Role, &item.CreatedAt, &item.IconKind, &item.Icon); err != nil {
+			if err := rows.Scan(&item.ID, &item.Slug, &item.Name, &item.Role, &item.CreatedAt, &item.IconKind, &item.Icon, &item.BotsEnabled); err != nil {
 				return err
 			}
 			if item.IconKind != nil && *item.IconKind == "upload" && item.Icon != nil {

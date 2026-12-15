@@ -350,6 +350,13 @@ func (s Service) PostMessage(ctx context.Context, tx pgx.Tx, organizationID, con
 	if err := saveBrowserContexts(ctx, tx, input.ID, input.BrowserContexts); err != nil {
 		return Message{}, err
 	}
+	for _, mention := range input.Mentions {
+		if mention.BotID != "" {
+			if err := EnqueueBotInput(ctx, tx, conversationID, input.ID, input.Body, mention.BotID); err != nil {
+				return Message{}, err
+			}
+		}
+	}
 	runMentions := input.Mentions
 	if assistant {
 		// 小助手的 1:1 会话不需要 @，每条消息都交给助手执行。
@@ -484,7 +491,7 @@ func (s Service) ListMessagePage(ctx context.Context, tx pgx.Tx, organizationID,
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT m.organization_id::text, m.id::text, m.conversation_id::text, m.seq,
-		       m.author_kind, COALESCE(m.author_user_id::text, ''), COALESCE(m.author_agent_id::text, ''),
+		       m.author_kind, COALESCE(m.author_user_id::text, ''), COALESCE(m.author_agent_id::text, ''), COALESCE(m.author_bot_id::text,''),
 		       m.body, COALESCE(m.client_message_id, ''), COALESCE(m.reply_to_id::text, ''), m.created_at,
 		       m.kind, m.payload, COALESCE(m.assistant_action, ''), `+messageRunSQL+`
 		  FROM openfox.messages m
@@ -501,7 +508,7 @@ func (s Service) ListMessagePage(ctx context.Context, tx pgx.Tx, organizationID,
 		var item Message
 		var payload []byte
 		if err := rows.Scan(&item.OrganizationID, &item.ID, &item.ConversationID, &item.Seq,
-			&item.AuthorKind, &item.AuthorUserID, &item.AuthorAgentID, &item.Body,
+			&item.AuthorKind, &item.AuthorUserID, &item.AuthorAgentID, &item.AuthorBotID, &item.Body,
 			&item.ClientMessageID, &item.ReplyToID, &item.CreatedAt, &item.Kind, &payload, &item.AssistantAction, &item.RunID); err != nil {
 			return Page[Message]{}, err
 		}
@@ -575,6 +582,9 @@ func (s Service) PostComment(ctx context.Context, tx pgx.Tx, organizationID, spa
 	if existing, found, err := s.findCommentByClientID(ctx, tx, organizationID, taskID, input.ClientCommentID); err != nil {
 		return Comment{}, err
 	} else if found {
+		if existing.AuthorBotID != collaboration.BotAuthor(ctx) {
+			return Comment{}, ErrDuplicateMessage
+		}
 		matchesBody := existing.Body == input.Body
 		if existing.originalBodyHash != nil {
 			digest := sha256.Sum256([]byte(input.Body))
@@ -594,10 +604,10 @@ func (s Service) PostComment(ctx context.Context, tx pgx.Tx, organizationID, spa
 	_, err = tx.Exec(ctx, `
 		INSERT INTO openfox.task_comments (
 			organization_id, space_id, task_id, id, author_user_id, body,
-			client_comment_id, reply_to_id
+			client_comment_id, reply_to_id,author_bot_id
 		) VALUES (openfox_private.current_organization_id(), $1::uuid, $2::uuid, $3::uuid,
-		          openfox_private.current_actor_id(), $4, $5, NULLIF($6, '')::uuid)`,
-		spaceID, taskID, input.ID, input.Body, input.ClientCommentID, input.ReplyToID)
+		          openfox_private.current_actor_id(), $4, $5, NULLIF($6, '')::uuid,NULLIF($7,'')::uuid)`,
+		spaceID, taskID, input.ID, input.Body, input.ClientCommentID, input.ReplyToID, collaboration.BotAuthor(ctx))
 	if err != nil {
 		return Comment{}, mapError(err)
 	}
@@ -629,7 +639,7 @@ func (s Service) ListComments(ctx context.Context, tx pgx.Tx, organizationID, sp
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT organization_id::text, space_id::text, task_id::text, id::text,
-		       COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''), body, COALESCE(client_comment_id, ''),
+		       COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''), COALESCE(author_bot_id::text,''), body, COALESCE(client_comment_id, ''),
 		       COALESCE(reply_to_id::text, ''), created_at, edit_version, edited_at, resolved_at, COALESCE(resolved_comment_id::text,''), original_body_hash
 		  FROM openfox.task_comments
 		 WHERE organization_id = openfox_private.current_organization_id()
@@ -971,6 +981,16 @@ func (s Service) validateMentions(ctx context.Context, tx pgx.Tx, organizationID
 		}
 	}
 	for _, mention := range mentions {
+		if mention.BotID != "" {
+			if mention.UserID != "" || mention.AgentID != "" || mention.All || mention.CrewID != "" || seen["bot:"+mention.BotID] {
+				return ErrInvalidMention
+			}
+			if err := AuthorizeBotMention(ctx, tx, mention.BotID, actorID); err != nil {
+				return err
+			}
+			seen["bot:"+mention.BotID] = true
+			continue
+		}
 		if (mention.UserID == "") == (mention.AgentID == "") || mention.CrewID != "" || mention.All {
 			return ErrInvalidMention
 		}
@@ -1081,7 +1101,7 @@ func tokenMention(token mentiontext.Token) Mention {
 }
 
 func mentionTokenKey(mention Mention) string {
-	return mention.UserID + ":" + mention.AgentID + ":" + mention.CrewID + ":" + strconv.FormatBool(mention.All)
+	return mention.BotID + ":" + mention.UserID + ":" + mention.AgentID + ":" + mention.CrewID + ":" + strconv.FormatBool(mention.All)
 }
 
 func (s Service) conversationMember(ctx context.Context, tx pgx.Tx, organizationID string, conversation Conversation, userID string) bool {
@@ -1120,15 +1140,38 @@ func (s Service) enqueueAgentMention(ctx context.Context, tx pgx.Tx, organizatio
 
 // insertConversationInput 写一条执行输入、来源触发和 outbox 事件。targetAgentID 非空时记录小队对话的目标成员。
 func insertConversationInput(ctx context.Context, tx pgx.Tx, conversationID, messageID, body, sourceID, agentID, targetAgentID string) error {
-	payload, err := json.Marshal(map[string]string{"conversation_id": conversationID, "message_id": messageID, "agent_id": agentID})
+	return enqueueExecutorInput(ctx, tx, conversationID, messageID, body, sourceID, "agent_id", agentID, targetAgentID)
+}
+
+func AuthorizeBotMention(ctx context.Context, tx pgx.Tx, botID, actorID string) error {
+	if !membership.ValidateUUID(botID) {
+		return ErrInvalidMention
+	}
+	var allowed bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM openfox.bots b JOIN openfox.organizations o ON o.id=b.organization_id AND o.bots_enabled
+ JOIN openfox.organization_members m ON m.organization_id=b.organization_id AND m.user_id=$2 AND m.status='ACTIVE'
+ WHERE b.organization_id=openfox_private.current_organization_id() AND b.id=$1 AND b.deleted_at IS NULL AND b.status='active'
+ AND (b.ask_policy='all' OR EXISTS(SELECT FROM openfox.bot_members bm WHERE bm.organization_id=b.organization_id AND bm.bot_id=b.id AND bm.member_id=$2)) FOR SHARE OF b,o,m)`, botID, actorID).Scan(&allowed)
+	if err == nil && !allowed {
+		return ErrForbidden
+	}
+	return err
+}
+
+func EnqueueBotInput(ctx context.Context, tx pgx.Tx, conversationID, messageID, body, botID string) error {
+	return enqueueExecutorInput(ctx, tx, conversationID, messageID, body, "bot:"+messageID+":"+botID, "bot_id", botID, "")
+}
+
+func enqueueExecutorInput(ctx context.Context, tx pgx.Tx, conversationID, messageID, body, sourceID, executorKey, executorID, targetAgentID string) error {
+	payload, err := json.Marshal(map[string]string{"conversation_id": conversationID, "message_id": messageID, executorKey: executorID})
 	if err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO openfox.conversation_inputs (
-			organization_id, conversation_id, message_id, body, source_event_id, target_agent_id
-		) VALUES (openfox_private.current_organization_id(), $1::uuid, $2::uuid, $3, $4, NULLIF($5, '')::uuid)`,
-		conversationID, messageID, body, sourceID, targetAgentID); err != nil {
+			organization_id, conversation_id, message_id, body, source_event_id, target_agent_id,target_bot_id
+		) VALUES (openfox_private.current_organization_id(), $1::uuid, $2::uuid, $3, $4, NULLIF($5, '')::uuid, CASE WHEN $6='bot_id' THEN $7::uuid END)`,
+		conversationID, messageID, body, sourceID, targetAgentID, executorKey, executorID); err != nil {
 		return mapError(err)
 	}
 	if _, err := tx.Exec(ctx, `
@@ -1164,8 +1207,8 @@ func insertMentions(ctx context.Context, tx pgx.Tx, organizationID, messageID st
 	for position, mention := range mentions {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO openfox.message_mentions (
-				organization_id, message_id, position, mentioned_user_id, mentioned_agent_id
-			) VALUES (openfox_private.current_organization_id(), $1::uuid, $2, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid)`, messageID, position, mention.UserID, mention.AgentID); err != nil {
+				organization_id, message_id, position, mentioned_user_id, mentioned_agent_id,mentioned_bot_id
+			) VALUES (openfox_private.current_organization_id(), $1::uuid, $2, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid,NULLIF($5,'')::uuid)`, messageID, position, mention.UserID, mention.AgentID, mention.BotID); err != nil {
 			return mapError(err)
 		}
 	}
@@ -1208,7 +1251,7 @@ func (s Service) findMessageByClientID(ctx context.Context, tx pgx.Tx, organizat
 	}
 	row := tx.QueryRow(ctx, `
 		SELECT organization_id::text, id::text, conversation_id::text, seq,
-		       author_kind, COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''),
+		       author_kind, COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''), COALESCE(author_bot_id::text,''),
 		       body, COALESCE(client_message_id, ''), COALESCE(reply_to_id::text, ''), created_at,
 		       kind, payload, COALESCE(assistant_action, '')
 		  FROM openfox.messages
@@ -1240,7 +1283,7 @@ func (s Service) findMessageByClientID(ctx context.Context, tx pgx.Tx, organizat
 func (s Service) findCommentByClientID(ctx context.Context, tx pgx.Tx, organizationID, taskID, clientID string) (Comment, bool, error) {
 	row := tx.QueryRow(ctx, `
 		SELECT organization_id::text, space_id::text, task_id::text, id::text,
-		       COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''), body, COALESCE(client_comment_id, ''),
+		       COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''), COALESCE(author_bot_id::text,''), body, COALESCE(client_comment_id, ''),
 		       COALESCE(reply_to_id::text, ''), created_at, edit_version, edited_at, resolved_at, COALESCE(resolved_comment_id::text,''), original_body_hash
 		  FROM openfox.task_comments
 		 WHERE organization_id = openfox_private.current_organization_id()
@@ -1261,7 +1304,7 @@ func (s Service) findCommentByClientID(ctx context.Context, tx pgx.Tx, organizat
 func (s Service) loadMessage(ctx context.Context, tx pgx.Tx, organizationID, id string) (Message, error) {
 	message, err := scanMessage(tx.QueryRow(ctx, `
 		SELECT organization_id::text, id::text, conversation_id::text, seq,
-		       author_kind, COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''),
+		       author_kind, COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''), COALESCE(author_bot_id::text,''),
 		       body, COALESCE(client_message_id, ''), COALESCE(reply_to_id::text, ''), created_at,
 		       kind, payload, COALESCE(assistant_action, '')
 		  FROM openfox.messages
@@ -1298,7 +1341,7 @@ func (s Service) loadMessage(ctx context.Context, tx pgx.Tx, organizationID, id 
 func (s Service) loadComment(ctx context.Context, tx pgx.Tx, organizationID, id string) (Comment, error) {
 	comment, err := scanComment(tx.QueryRow(ctx, `
 		SELECT organization_id::text, space_id::text, task_id::text, id::text,
-		       COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''), body, COALESCE(client_comment_id, ''),
+		       COALESCE(author_user_id::text, ''), COALESCE(author_agent_id::text, ''), COALESCE(author_bot_id::text,''), body, COALESCE(client_comment_id, ''),
 		       COALESCE(reply_to_id::text, ''), created_at, edit_version, edited_at, resolved_at, COALESCE(resolved_comment_id::text,''), original_body_hash
 		  FROM openfox.task_comments
 		 WHERE organization_id = openfox_private.current_organization_id() AND id = $1::uuid`, id))
@@ -1313,7 +1356,7 @@ func (s Service) loadComment(ctx context.Context, tx pgx.Tx, organizationID, id 
 
 func loadOneMessageMentions(ctx context.Context, tx pgx.Tx, message *Message) error {
 	rows, err := tx.Query(ctx, `
-		SELECT COALESCE(mentioned_user_id::text, ''), COALESCE(mentioned_agent_id::text, '')
+		SELECT COALESCE(mentioned_user_id::text, ''), COALESCE(mentioned_agent_id::text, ''), COALESCE(mentioned_bot_id::text,'')
 		  FROM openfox.message_mentions
 		 WHERE organization_id = openfox_private.current_organization_id() AND message_id = $1::uuid
 		 ORDER BY position`, message.ID)
@@ -1323,7 +1366,7 @@ func loadOneMessageMentions(ctx context.Context, tx pgx.Tx, message *Message) er
 	defer rows.Close()
 	for rows.Next() {
 		var mention Mention
-		if err := rows.Scan(&mention.UserID, &mention.AgentID); err != nil {
+		if err := rows.Scan(&mention.UserID, &mention.AgentID, &mention.BotID); err != nil {
 			return err
 		}
 		message.Mentions = append(message.Mentions, mention)
@@ -1416,7 +1459,7 @@ func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 	var item Message
 	var payload []byte
 	err := row.Scan(&item.OrganizationID, &item.ID, &item.ConversationID, &item.Seq,
-		&item.AuthorKind, &item.AuthorUserID, &item.AuthorAgentID, &item.Body,
+		&item.AuthorKind, &item.AuthorUserID, &item.AuthorAgentID, &item.AuthorBotID, &item.Body,
 		&item.ClientMessageID, &item.ReplyToID, &item.CreatedAt, &item.Kind, &payload, &item.AssistantAction)
 	if len(payload) > 0 {
 		item.Payload = json.RawMessage(payload)
@@ -1427,11 +1470,13 @@ func scanMessage(row interface{ Scan(...any) error }) (Message, error) {
 func scanComment(row interface{ Scan(...any) error }) (Comment, error) {
 	var item Comment
 	err := row.Scan(&item.OrganizationID, &item.SpaceID, &item.TaskID, &item.ID,
-		&item.AuthorUserID, &item.AuthorAgentID, &item.Body, &item.ClientID, &item.ReplyToID, &item.CreatedAt, &item.EditVersion, &item.EditedAt, &item.ResolvedAt, &item.ResolvedCommentID, &item.originalBodyHash)
+		&item.AuthorUserID, &item.AuthorAgentID, &item.AuthorBotID, &item.Body, &item.ClientID, &item.ReplyToID, &item.CreatedAt, &item.EditVersion, &item.EditedAt, &item.ResolvedAt, &item.ResolvedCommentID, &item.originalBodyHash)
 	// Agent 任务工具写的评论没有用户作者（见 000044）。
 	item.AuthorKind = "USER"
 	if item.AuthorAgentID != "" {
 		item.AuthorKind = "AGENT"
+	} else if item.AuthorBotID != "" {
+		item.AuthorKind = "BOT"
 	}
 	return item, err
 }
@@ -1591,9 +1636,9 @@ func (s Service) AuthorizeInvocation(ctx context.Context, tx pgx.Tx, organizatio
 	return item, nil
 }
 
-// commentRecipientReadableSQL 判断收件人（om 为其组织成员行）能否读取任务所在空间（s），
+// RecipientSpaceReadableSQL 判断收件人（om 为其组织成员行）能否读取任务所在空间（s），
 // 与 collaboration.SpaceReadableSQL 的规则一致，但按收件人自己的身份计算。
-const commentRecipientReadableSQL = `(EXISTS (
+const RecipientSpaceReadableSQL = `(EXISTS (
 	    SELECT 1 FROM openfox.space_members sm
 	     WHERE sm.organization_id = s.organization_id AND sm.space_id = s.id
 	       AND sm.user_id = om.user_id AND sm.status = 'ACTIVE'
@@ -1645,7 +1690,7 @@ func (s Service) notifyComment(ctx context.Context, tx pgx.Tx, organizationID, s
 			  JOIN openfox.spaces s ON s.organization_id = om.organization_id AND s.id = $1::uuid
 			 WHERE om.organization_id = openfox_private.current_organization_id()
 			   AND om.user_id = ANY($4::uuid[]) AND om.status = 'ACTIVE'
-			   AND `+commentRecipientReadableSQL, spaceID, taskID, input.ID, mentioned, string(summary)); err != nil {
+			   AND `+RecipientSpaceReadableSQL, spaceID, taskID, input.ID, mentioned, string(summary)); err != nil {
 			return err
 		}
 	}
@@ -1701,7 +1746,7 @@ func (s Service) commentMentionRecipients(ctx context.Context, tx pgx.Tx, spaceI
 				  JOIN openfox.spaces s ON s.organization_id = om.organization_id AND s.id = $1::uuid
 				 WHERE om.organization_id = openfox_private.current_organization_id()
 				   AND om.status = 'ACTIVE' AND om.role <> 'GUEST' AND om.user_id <> $2::uuid
-				   AND `+commentRecipientReadableSQL+`
+				   AND `+RecipientSpaceReadableSQL+`
 				 ORDER BY om.user_id LIMIT $3`, spaceID, actor.UserID, MaxMentionAudience+1); err != nil {
 				return nil, err
 			}
@@ -1713,7 +1758,7 @@ func (s Service) commentMentionRecipients(ctx context.Context, tx pgx.Tx, spaceI
 				  JOIN openfox.spaces s ON s.organization_id = om.organization_id AND s.id = $1::uuid
 				 WHERE h.organization_id = openfox_private.current_organization_id() AND h.crew_id = $2::uuid
 				   AND om.status = 'ACTIVE' AND om.user_id <> $3::uuid
-				   AND `+commentRecipientReadableSQL+`
+				   AND `+RecipientSpaceReadableSQL+`
 				 ORDER BY om.user_id LIMIT $4`, spaceID, mention.CrewID, actor.UserID, MaxMentionAudience+1); err != nil {
 				return nil, err
 			}

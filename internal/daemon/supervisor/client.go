@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"openfox/internal/bots"
 	"openfox/internal/reposource"
 	"strconv"
 	"strings"
@@ -106,6 +107,8 @@ type WorkspaceSelection struct {
 }
 
 type RunContext struct {
+	BotTaskOperation        *bots.TaskOperation     `json:"bot_task_operation,omitempty"`
+	BotID                   string                  `json:"bot_id,omitempty"`
 	BrowserClientMessageIDs []string                `json:"browser_client_message_ids,omitempty"`
 	FileComments            bool                    `json:"file_comments,omitempty"`
 	Repositories            []reposource.Repository `json:"repositories,omitempty"`
@@ -661,7 +664,7 @@ func (c *Client) doLimited(ctx context.Context, method, path string, body, out a
 	}
 }
 
-func (c *Client) send(ctx context.Context, method, path, token string, encoded []byte, hasBody bool, out any, limit int64) error {
+func (c *Client) send(ctx context.Context, method, path, token string, encoded []byte, hasBody bool, out any, limit int64, headers ...http.Header) error {
 	var reader io.Reader
 	if hasBody {
 		reader = bytes.NewReader(encoded)
@@ -673,6 +676,11 @@ func (c *Client) send(ctx context.Context, method, path, token string, encoded [
 		return err
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
+	for _, header := range headers {
+		for name, values := range header {
+			request.Header[name] = values
+		}
+	}
 	if method == http.MethodGet && strings.HasSuffix(request.URL.Path, "/context") {
 		request.Header.Set("X-OpenFox-Conversation-Workdir", "1")
 		request.Header.Set("X-OpenFox-Agent-MCP", "1")

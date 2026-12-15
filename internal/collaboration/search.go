@@ -76,7 +76,7 @@ func (Service) SearchTasks(ctx context.Context, tx pgx.Tx, scope SearchScope) ([
 	pattern := q.arg(SearchPattern(scope.Query))
 	exact := "false::boolean"
 	match := "t.title ILIKE " + pattern + ` ESCAPE '\'`
-	if prefix, sequence, ok := splitDisplayID(scope.Query); ok {
+	if prefix, sequence, ok := SplitDisplayID(scope.Query); ok {
 		pp, ps := q.arg(prefix), q.arg(sequence)
 		// 精确编号：当前前缀或历史前缀；阶段 9c-1 起也匹配移动前的旧编号（别名表，源空间的当前或历史前缀）。
 		exact = `((t.sequence = ` + ps + `::bigint AND (lower(s.prefix) = lower(` + pp + `) OR EXISTS (

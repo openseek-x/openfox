@@ -76,6 +76,7 @@ import {
 } from "../desktop";
 import { SearchLauncher } from "../search/SearchLauncher";
 import { DesktopNav } from "./DesktopNav";
+import { BotsPanel } from "../bots/BotsPanel";
 import { PanelResizeHandle } from "./PanelResizeHandle";
 import { RailIcon } from "./RailIcon";
 import { usePanelWidth } from "./panelWidth";
@@ -221,6 +222,8 @@ export function OrgLayout() {
     <SettingsNavigation orgId={orgId} />
   ) : inMembers ? (
     <MembersNavigation orgId={orgId} />
+  ) : moduleOf(orgId, location.pathname) === "bots" ? (
+    <BotsPanel key={orgId} org={orgId} />
   ) : inChat ? (
     <ChatPanel orgId={orgId} />
   ) : (
@@ -231,7 +234,7 @@ export function OrgLayout() {
       showNewTask={narrow || !sidebarHidden}
     />
   );
-  const rail = <Rail orgId={orgId} />;
+  const rail = <Rail orgId={orgId} botsEnabled={org.bots_enabled === true} />;
 
   return (
     <WorkspacePersistence key={orgId} orgId={orgId}>
@@ -565,7 +568,7 @@ function TitleBar({
   );
 }
 
-function Rail({ orgId }: { orgId: string }) {
+function Rail({ orgId, botsEnabled }: { orgId: string; botsEnabled: boolean }) {
   const t = useT();
   const location = useLocation();
   const current = location.pathname + location.search;
@@ -599,6 +602,20 @@ function Rail({ orgId }: { orgId: string }) {
           <RailIcon name={item.icon} active={active === item.module} />
         </Link>
       ))}
+      {botsEnabled && (
+        <Link
+          to={navTarget(orgId, "bots", current, `/o/${orgId}/bots`)}
+          className={cn(
+            "flex size-9 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-sidebar-hover",
+            active === "bots" && "bg-surface-sidebar-active text-fg-default",
+          )}
+          aria-label="Bots"
+          title="Bots"
+          aria-current={active === "bots" ? "page" : undefined}
+        >
+          <Icon name="robot-head" size={20} />
+        </Link>
+      )}
       <div className="mt-auto flex flex-col items-center gap-1">
         <LayoutModeButton />
         <ComputersRailButton orgId={orgId} />

@@ -63,7 +63,7 @@ func withExitCode(code int, err error) error {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: openfox <version|computer|daemon|runtime|mcp|auth|profile|org|space|member|task|agent|iteration|automation|project|crew|conversation|run|search|me>")
+		return errors.New("usage: openfox <version|computer|daemon|runtime|mcp|auth|profile|org|space|member|task|agent|bot|iteration|automation|project|crew|conversation|run|search|me>")
 	}
 	switch args[0] {
 	case "version":
@@ -77,7 +77,7 @@ func run(args []string) error {
 		return runDaemon(args[1:])
 	case "runtime":
 		return runRuntime(args[1:])
-	case "auth", "profile", "org", "space", "member", "task", "agent", "iteration", "automation", "project", "crew", "conversation", "run", "search", "me":
+	case "auth", "profile", "org", "space", "member", "task", "agent", "bot", "iteration", "automation", "project", "crew", "conversation", "run", "search", "me":
 		return runCLI(args[0], args[1:], defaultCLIDeps())
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
