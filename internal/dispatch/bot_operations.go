@@ -14,7 +14,12 @@ var botCreateRequest = regexp.MustCompile(`(?i)(创建|新建|建立|新增).{0,
 var botCommentRequest = regexp.MustCompile(`(?i)(发表|添加|发布|追加|回复|留下|发|写).{0,6}(评论|留言)|\b(post|add|leave)\b.{0,20}\bcomment\b|\bcomment on\b`)
 var botDeleteRequest = regexp.MustCompile(`(?i)(删除|移除).{0,8}(任务|工单)|\b(delete|remove)\b.{0,25}\b(task|ticket)\b`)
 
+var forbidCreation = regexp.MustCompile(`(?:不要|禁止|不允许|无需|请勿)\s*(?:实际)?(?:创建|新建|建立|新增)`)
+
 func botRequestedWrite(prompt string) string {
+	if _, _, _, ok := bots.TitleChange(prompt); ok {
+		return bots.UpdateTask
+	}
 	switch {
 	case botDeleteRequest.MatchString(prompt):
 		return bots.DeleteTask
@@ -33,6 +38,14 @@ func bindBotTaskOperation(ctx context.Context, tx pgx.Tx, run dispatchRun, kind 
 	var number int64
 	if kind != bots.CreateTask {
 		refs := botDisplayReference.FindAllString(prompt, 2)
+		if kind == bots.UpdateTask {
+			// 标题中的编号是内容，不是操作目标。
+			ref, _, _, ok := bots.TitleChange(prompt)
+			if !ok {
+				return ErrInvalidRequest
+			}
+			refs = []string{ref}
+		}
 		if len(refs) != 1 {
 			result.Prompt = "请用户提供一个明确的任务编号。"
 			return nil

@@ -53,26 +53,26 @@ func (s Service) PendingWork(ctx context.Context, tx pgx.Tx) ([]PendingRun, []st
 // pendingSchedules 列出到期的定时触发器。错过的多个周期只产生一次运行，下一次时刻是 now 之后的第一个匹配时刻。
 func (s Service) pendingSchedules(ctx context.Context, tx pgx.Tx) ([]PendingRun, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT t.id::text, t.automation_id::text, t.next_run_at, t.version, t.config::text, a.created_by::text
+		SELECT t.kind,t.id::text, t.automation_id::text, t.next_run_at, t.version, t.config::text, a.created_by::text
 		  FROM openfox.automation_triggers t
 		  JOIN openfox.automations a ON a.organization_id = t.organization_id AND a.id = t.automation_id
-		  JOIN openfox.spaces s ON s.organization_id = a.organization_id AND s.id = a.space_id AND s.deleted_at IS NULL AND s.status = 'ACTIVE'
+		  LEFT JOIN openfox.spaces s ON s.organization_id = a.organization_id AND s.id = a.space_id AND s.deleted_at IS NULL AND s.status = 'ACTIVE'
 		 WHERE t.organization_id = openfox_private.current_organization_id()
-		   AND t.enabled AND a.enabled AND t.kind = 'schedule' AND t.next_run_at <= $1::timestamptz
+		   AND (a.assignee_kind='BOT' OR s.id IS NOT NULL) AND t.enabled AND a.enabled AND t.kind IN ('schedule','once') AND t.next_run_at <= $1::timestamptz
 		 ORDER BY t.next_run_at, t.id
 		 LIMIT $2`, s.now(), dueScheduleBatch)
 	if err != nil {
 		return nil, err
 	}
 	type due struct {
-		triggerID, automationID, config, creatorID string
-		plannedAt                                  time.Time
-		version                                    int64
+		kind, triggerID, automationID, config, creatorID string
+		plannedAt                                        time.Time
+		version                                          int64
 	}
 	var dues []due
 	for rows.Next() {
 		var d due
-		if err := rows.Scan(&d.triggerID, &d.automationID, &d.plannedAt, &d.version, &d.config, &d.creatorID); err != nil {
+		if err := rows.Scan(&d.kind, &d.triggerID, &d.automationID, &d.plannedAt, &d.version, &d.config, &d.creatorID); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -86,13 +86,17 @@ func (s Service) pendingSchedules(ctx context.Context, tx pgx.Tx) ([]PendingRun,
 	now := s.now()
 	var out []PendingRun
 	for _, d := range dues {
-		var config TriggerConfig
-		if err := json.Unmarshal([]byte(d.config), &config); err != nil || config.Schedule == nil {
-			return nil, invalidf("定时触发器配置无效")
-		}
-		next, err := NextRunAfter(*config.Schedule, now)
-		if err != nil {
-			return nil, err
+		var next time.Time
+		if d.kind == "schedule" {
+			var config TriggerConfig
+			if err := json.Unmarshal([]byte(d.config), &config); err != nil || config.Schedule == nil {
+				return nil, invalidf("定时触发器配置无效")
+			}
+			var err error
+			next, err = NextRunAfter(*config.Schedule, now)
+			if err != nil {
+				return nil, err
+			}
 		}
 		version, err := creatorVersion(ctx, tx, d.creatorID)
 		if err != nil {
@@ -100,10 +104,10 @@ func (s Service) pendingSchedules(ctx context.Context, tx pgx.Tx) ([]PendingRun,
 		}
 		planned := d.plannedAt.UTC().Format(time.RFC3339Nano)
 		out = append(out, PendingRun{
-			Kind: "schedule", AutomationID: d.automationID, CreatorID: d.creatorID, CreatorVersion: version,
+			Kind: d.kind, AutomationID: d.automationID, CreatorID: d.creatorID, CreatorVersion: version,
 			TriggerID: d.triggerID, NextRunAt: next, TriggerVersion: d.version, PlannedAt: d.plannedAt,
 			Source: Source{
-				TriggerID: d.triggerID, Kind: "schedule",
+				TriggerID: d.triggerID, Kind: d.kind,
 				Title:     "定时运行（计划 " + planned + "）",
 				Payload:   map[string]any{"planned_at": planned},
 				Context:   "- 触发原因：定时（计划时间 " + planned + "）",
@@ -116,7 +120,7 @@ func (s Service) pendingSchedules(ctx context.Context, tx pgx.Tx) ([]PendingRun,
 
 // ApplyPending 在创建者身份的事务里启动一次运行。停用与找不到自动化不算失败，直接跳过。
 func (s Service) ApplyPending(ctx context.Context, tx pgx.Tx, organizationID string, p PendingRun) error {
-	if p.Kind == "schedule" {
+	if p.Kind == "schedule" || p.Kind == "once" {
 		// Match the editor's lock order so a saved schedule supersedes stale scans.
 		var enabled bool
 		err := tx.QueryRow(ctx, `SELECT enabled FROM openfox.automations
@@ -127,10 +131,10 @@ func (s Service) ApplyPending(ctx context.Context, tx pgx.Tx, organizationID str
 		if err != nil || !enabled {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `UPDATE openfox.automation_triggers SET next_run_at=$2
+		tag, err := tx.Exec(ctx, `UPDATE openfox.automation_triggers SET next_run_at=CASE WHEN kind='once' THEN NULL ELSE $2::timestamptz END,enabled=(kind<>'once')
 			WHERE organization_id=openfox_private.current_organization_id() AND id=$1
-			  AND automation_id=$3 AND enabled AND kind='schedule' AND version=$4 AND next_run_at=$5`,
-			p.TriggerID, p.NextRunAt, p.AutomationID, p.TriggerVersion, p.PlannedAt)
+			  AND automation_id=$3 AND enabled AND kind=$6 AND version=$4 AND next_run_at=$5`,
+			p.TriggerID, p.NextRunAt, p.AutomationID, p.TriggerVersion, p.PlannedAt, p.Kind)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}
@@ -269,7 +273,7 @@ func (s Service) matchTaskStatus(ctx context.Context, tx pgx.Tx, e eventRow) ([]
 			continue
 		}
 		run, err := pendingFor(ctx, tx, t, e.ID, Source{
-			TriggerID: t.id, Kind: "task_status",
+			SpaceID: e.SpaceID, TriggerID: t.id, Kind: "task_status",
 			Title:     "任务 " + task.DisplayID + " 变为 " + statusName,
 			Payload:   map[string]any{"event_id": e.ID, "task_id": e.TaskID, "status_id": e.StatusID},
 			Context:   "- 触发原因：任务状态变更为「" + statusName + "」\n- 任务：" + task.DisplayID + " " + task.Title,
@@ -314,7 +318,7 @@ func (s Service) matchComment(ctx context.Context, tx pgx.Tx, e eventRow) ([]Pen
 			continue
 		}
 		run, err := pendingFor(ctx, tx, t, e.ID, Source{
-			TriggerID: t.id, Kind: "comment",
+			SpaceID: e.SpaceID, TriggerID: t.id, Kind: "comment",
 			Title:     "任务 " + displayID + " 收到包含「" + config.Contains + "」的评论",
 			Payload:   map[string]any{"event_id": e.ID, "task_id": e.TaskID, "comment_id": e.CommentID},
 			Context:   "- 触发原因：评论包含「" + config.Contains + "」\n- 任务：" + displayID + " " + title + "\n- 评论内容：\n" + truncateRunes(body, 2000),
@@ -371,8 +375,9 @@ func enabledTriggers(ctx context.Context, tx pgx.Tx, spaceID, kind string) ([]en
 		SELECT t.id::text, t.automation_id::text, t.config::text
 		  FROM openfox.automation_triggers t
 		  JOIN openfox.automations a ON a.organization_id = t.organization_id AND a.id = t.automation_id
-		 WHERE t.organization_id = openfox_private.current_organization_id() AND t.space_id = $1::uuid
+		 WHERE t.organization_id = openfox_private.current_organization_id() AND (t.space_id = $1::uuid OR t.space_id IS NULL)
 		   AND t.kind = $2 AND t.enabled AND a.enabled
+           AND (a.assignee_kind <> 'BOT' OR EXISTS (`+botSpaceReadSQL+`))
 		 ORDER BY t.id`, spaceID, kind)
 	if err != nil {
 		return nil, err

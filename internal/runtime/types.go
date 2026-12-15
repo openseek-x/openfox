@@ -108,6 +108,8 @@ type Capabilities struct {
 }
 
 type RunRequest struct {
+	// TextOnly 指示适配器在只需正文的请求中关闭内置工具。
+	TextOnly bool
 	// Assigned only by the supervisor after the center authorizes the run.
 	ProcessScope                  string
 	SessionIdleTTL, SessionMaxAge time.Duration

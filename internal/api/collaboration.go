@@ -285,6 +285,11 @@ func collaborationActorPolicy(organizationID string, actor collaboration.Actor) 
 
 func recordCollaborationAudit(ctx context.Context, tx pgx.Tx, requestID, organizationID string, actor collaboration.Actor,
 	action, resourceKind, resourceID, spaceID string, version uint64, metadata map[string]string) error {
+	return recordCollaborationDecision(ctx, tx, requestID, organizationID, actor, action, resourceKind, resourceID, spaceID, version, policy.Allow(), metadata)
+}
+
+func recordCollaborationDecision(ctx context.Context, tx pgx.Tx, requestID, organizationID string, actor collaboration.Actor,
+	action, resourceKind, resourceID, spaceID string, version uint64, decision policy.Decision, metadata map[string]string) error {
 	eventID, err := collaboration.NewID()
 	if err != nil {
 		return err
@@ -295,7 +300,7 @@ func recordCollaborationAudit(ctx context.Context, tx pgx.Tx, requestID, organiz
 	metadata["resource_kind"] = resourceKind
 	return audit.Record(ctx, audit.PGXWriter{Tx: tx}, audit.Event{
 		ID: eventID, OrganizationID: organizationID, ActorID: actor.UserID, Action: action,
-		Decision: "allow", Reason: "allowed", Resource: audit.ResourceRef{Kind: resourceKind,
+		Decision: string(decision.Kind), Reason: string(decision.Reason), Resource: audit.ResourceRef{Kind: resourceKind,
 			OrganizationID: organizationID, SpaceID: spaceID, ID: resourceID}, RequestID: requestID,
 		AuthorizationVersion: version, SafeMetadata: metadata, CreatedAt: time.Now().UTC(),
 	})

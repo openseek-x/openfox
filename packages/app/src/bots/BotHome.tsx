@@ -1,15 +1,37 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import type { MessageKey } from "@openfox/i18n";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { OrganizationBot } from "@openfox/api";
 import { useI18n } from "@openfox/i18n";
-import { Badge, Button, Icon } from "@openfox/ui";
+import { Badge, Button, Icon, useToast } from "@openfox/ui";
 import { useApi } from "../context";
 import { useSpaces } from "../agents/queries";
 import { useCopy } from "../tasks/parts";
 import { personName, useOrgPeople } from "../tasks/queries";
-import { runLabel } from "./BotManagement";
-import { botError, botKey, botPath, useBotChats, useOpenChat } from "./queries";
+import { entryLabels, runLabel } from "./BotManagement";
+import {
+  botError,
+  botKey,
+  botPath,
+  useBotAction,
+  useBotAutomations,
+  useBotChats,
+  useOpenChat,
+} from "./queries";
+
+const changeLabels: Record<string, MessageKey> = {
+  body: "tasks.fields.content",
+  title: "automations.form.titleLabel",
+  description: "bots.descriptionField",
+  acceptance: "bots.acceptanceField",
+  priority: "tasks.fields.priority",
+  type_id: "tasks.fields.type",
+  status_id: "tasks.fields.status",
+  start_date: "tasks.fields.startDate",
+  due_date: "tasks.fields.dueDate",
+  estimate: "bots.estimateField",
+};
 
 function Section({
   title,
@@ -61,7 +83,45 @@ export function BotHome({
   const createChat = useOpenChat(org, bot.id);
   const people = useOrgPeople(org);
   const spaces = useSpaces(org);
+  const toast = useToast();
+  const automations = useBotAutomations(org, bot.id);
+  const submitted = useRef(new Set<string>());
+  const confirmations = useQuery({
+    queryKey: [...botKey(org), bot.id, "confirmations"],
+    queryFn: () => api.bots.confirmations(org, bot.id),
+    refetchInterval: 10000,
+  });
+  const decide = useBotAction(
+    org,
+    ({ id, confirm }: { id: string; confirm: boolean }) =>
+      api.bots.decide(org, bot.id, id, confirm),
+    (result) => {
+      const denied = result.state === "denied";
+      toast(
+        t(
+          denied
+            ? "bots.decisionDenied"
+            : result.state === "confirmed"
+              ? "bots.decisionConfirmed"
+              : "bots.decisionRejected",
+        ),
+        { tone: denied ? "error" : "success" },
+      );
+    },
+  );
   const owner = people.data?.find((person) => person.id === bot.owner_id);
+  const submitDecision = (id: string, confirm: boolean) => {
+    if (submitted.current.has(id)) return;
+    submitted.current.add(id);
+    decide.mutate(
+      { id, confirm },
+      {
+        onError: () => {
+          submitted.current.delete(id);
+        },
+      },
+    );
+  };
   const runs = useQuery({
     queryKey: [...botKey(org), bot.id, "runs", {}],
     queryFn: () => api.bots.runs(org, bot.id),
@@ -143,9 +203,87 @@ export function BotHome({
       </div>
       <Section
         title={t("bots.needsYou")}
-        count={Number(needsGrant)}
+        count={
+          confirmations.isSuccess
+            ? Number(needsGrant) + confirmations.data.length
+            : undefined
+        }
         mark={<span className="size-2 rounded-full bg-warning" />}
       >
+        {confirmations.isError ? (
+          <p role="alert" className={quiet}>
+            {botError(confirmations.error)}
+          </p>
+        ) : confirmations.isPending ? (
+          <p className={quiet}>{t("bots.loading")}</p>
+        ) : (
+          confirmations.data.map((item) => (
+            <article
+              key={item.id}
+              className="grid min-w-0 gap-2 border-b border-line-subtle px-4 py-3"
+            >
+              <h3 className="font-medium">
+                {t(
+                  item.kind === "task.comment"
+                    ? "bots.confirmComment"
+                    : item.kind === "task.create"
+                      ? "bots.confirmCreate"
+                      : "bots.confirmUpdate",
+                )}
+              </h3>
+              <p className="break-words text-body-sm text-fg-muted">
+                {t("bots.targetSpace", {
+                  space:
+                    spaces.data?.find((space) => space.id === item.space_id)
+                      ?.name ?? item.space_id,
+                })}{" "}
+                {item.task_id && t("bots.targetTask", { task: item.task_id })}
+              </p>
+              {Object.keys(item.payload).length ? (
+                <dl className="grid gap-1 rounded-lg bg-surface-muted p-3 text-body-sm">
+                  {Object.entries(item.payload).map(([field, value]) => (
+                    <div key={field} className="min-w-0">
+                      <dt className="font-medium">
+                        {changeLabels[field] ? t(changeLabels[field]) : field}
+                      </dt>
+                      <dd className="whitespace-pre-wrap break-words">
+                        {typeof value === "string"
+                          ? value
+                          : JSON.stringify(value)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p>{t("bots.unavailable")}</p>
+              )}
+              <div className="flex gap-2">
+                <Button
+                  size="28"
+                  disabled={
+                    !Object.keys(item.payload).length || decide.isPending
+                  }
+                  onClick={() => submitDecision(item.id, true)}
+                >
+                  {t("common.confirm")}
+                </Button>
+                <Button
+                  size="28"
+                  variant="outline"
+                  disabled={decide.isPending}
+                  onClick={() => submitDecision(item.id, false)}
+                >
+                  {t("bots.reject")}
+                </Button>
+              </div>
+            </article>
+          ))
+        )}
+        {decide.isError && (
+          <p role="alert" className={quiet}>
+            {botError(decide.error)}
+          </p>
+        )}
         {needsGrant ? (
           <div className="flex flex-wrap items-center gap-2 px-4 py-3">
             <p className="mr-auto">{t("bots.noGrant")}</p>
@@ -157,7 +295,10 @@ export function BotHome({
             </Button>
           </div>
         ) : (
-          <p className={quiet}>{t("bots.noAction")}</p>
+          confirmations.isSuccess &&
+          confirmations.data.length === 0 && (
+            <p className={quiet}>{t("bots.noAction")}</p>
+          )
         )}
       </Section>
       <Section
@@ -184,9 +325,7 @@ export function BotHome({
                 <Badge tone="info" dot>
                   {runLabel(run)}
                 </Badge>
-                <span>
-                  {t(run.entry === "dm" ? "bots.dm" : "bots.invocation")}
-                </span>
+                <span>{t(entryLabels[run.entry])}</span>
                 {actor && <span>{personName(actor)}</span>}
                 <time
                   className="ml-auto text-fg-muted"
@@ -248,6 +387,39 @@ export function BotHome({
         {createChat.isError && (
           <p role="alert" className={quiet}>
             {botError(createChat.error)}
+          </p>
+        )}
+      </Section>
+      <Section
+        title={t("automations.title")}
+        count={automations.data?.length}
+        action={
+          <Button
+            variant="ghost"
+            size="28"
+            onClick={() => navigateTab("automations")}
+          >
+            {t("bots.manage")}
+          </Button>
+        }
+      >
+        {automations.isError ? (
+          <p role="alert" className={quiet}>
+            {botError(automations.error)}
+          </p>
+        ) : automations.data?.length ? (
+          automations.data.slice(0, 3).map((rule) => (
+            <div
+              key={rule.id}
+              className="flex min-w-0 items-center gap-3 border-b border-line-subtle px-4 py-3"
+            >
+              <span className="min-w-0 flex-1 truncate">{rule.title}</span>
+              <Badge>{t(rule.enabled ? "bots.active" : "bots.paused")}</Badge>
+            </div>
+          ))
+        ) : (
+          <p className={quiet}>
+            {t(automations.isPending ? "bots.loading" : "bots.noAutomations")}
           </p>
         )}
       </Section>

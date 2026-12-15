@@ -1,16 +1,27 @@
 import { useState } from "react";
-import { Button, Dialog, Field, Select, TextInput } from "@openfox/ui";
+import {
+  Button,
+  Dialog,
+  Field,
+  Select,
+  Switch,
+  TextInput,
+  Textarea,
+} from "@openfox/ui";
+import { useQuery } from "@tanstack/react-query";
+import { BotAutomationFields, validAutomation } from "./BotAutomationFields";
 import {
   isApiError,
   type OrganizationBot,
   type BotMembers,
+  type BotAutomation,
 } from "@openfox/api";
 import { useT } from "@openfox/i18n";
 import { isOrgAdmin } from "../spaces/queries";
 import { useDevices } from "../computers/queries";
 import { useMemberDetails } from "../organization/MembersSettingsPage";
 import { useApi } from "../context";
-import { botError, useBotAction } from "./queries";
+import { botError, botKey, useBotAction } from "./queries";
 export const control =
   "min-h-9 w-full rounded-lg border border-line-default bg-surface-card px-2 text-body";
 export function MembersInput({
@@ -95,6 +106,15 @@ export function BotForm({
     member_ids: [],
   });
   const [serverConflict, setServerConflict] = useState("");
+  const [writeConfirm, setWriteConfirm] = useState(bot?.write_confirm ?? true);
+  const templates = useQuery({
+    queryKey: [...botKey(org), "templates"],
+    queryFn: () => api.bots.templates(org),
+    enabled: !bot,
+    retry: false,
+  });
+  const [templateName, setTemplateName] = useState("");
+  const [recommendation, setRecommendation] = useState<BotAutomation>();
   const [rejectedOwner, setRejectedOwner] = useState<string>();
   const administrators = (people.data ?? []).filter((person) =>
     isOrgAdmin(person.role),
@@ -108,6 +128,9 @@ export function BotForm({
     org,
     async () => {
       const fields = {
+        ...(!bot || writeConfirm !== bot.write_confirm
+          ? { write_confirm: writeConfirm }
+          : {}),
         name: name.trim(),
         avatar,
         description,
@@ -130,6 +153,11 @@ export function BotForm({
           await api.bots.create(org, {
             ...fields,
             ...members,
+            ...(recommendation
+              ? {
+                  recommended_automation: { ...recommendation, enabled: false },
+                }
+              : {}),
             member_ids: members.ask_policy === "all" ? [] : members.member_ids,
           })
         ).id;
@@ -164,7 +192,13 @@ export function BotForm({
             取消
           </Button>
           <Button
-            disabled={!normal || duplicate || invalidOwner || save.isPending}
+            disabled={
+              !normal ||
+              duplicate ||
+              invalidOwner ||
+              save.isPending ||
+              (!!recommendation && !validAutomation(recommendation))
+            }
             onClick={() => save.mutate(undefined)}
           >
             {bot ? "保存" : "创建"}
@@ -173,6 +207,33 @@ export function BotForm({
       }
     >
       <div className="grid max-h-[65vh] gap-3 overflow-auto px-1 py-1 text-body-sm">
+        {!bot && (
+          <Field label={t("bots.template")}>
+            <Select
+              role="combobox"
+              value={templateName}
+              onChange={(value) => {
+                const template = templates.data?.find(
+                  (item) => item.name === value,
+                );
+                setTemplateName(value);
+                setName(template?.name ?? "");
+                setInstructions(template?.instructions ?? "");
+                setRecommendation(template?.recommended_automation);
+              }}
+              options={[
+                { value: "", label: t("bots.blank") },
+                ...(templates.data ?? []).map((item) => ({
+                  value: item.name,
+                  label: item.name,
+                })),
+              ]}
+            />
+            {templates.isError && (
+              <p className="text-fg-muted">{t("bots.templateError")}</p>
+            )}
+          </Field>
+        )}
         <Field
           label="名称"
           error={
@@ -191,7 +252,7 @@ export function BotForm({
           />
         </Field>
         <Field label="使命 / 指令">
-          <textarea
+          <Textarea
             className={control + " py-2"}
             rows={3}
             value={instructions}
@@ -279,12 +340,31 @@ export function BotForm({
         </Field>
         {!bot && (
           <>
+            {recommendation && (
+              <fieldset className="min-w-0 border-t border-line-subtle pt-3">
+                <legend className="font-medium">{t("bots.recommended")}</legend>
+                <BotAutomationFields
+                  org={org}
+                  value={recommendation}
+                  change={setRecommendation}
+                  template
+                />
+              </fieldset>
+            )}
             <MembersInput value={members} change={setMembers} org={org} />
             <p className="rounded-lg bg-surface-muted p-3 text-fg-secondary">
               新建的 Bot 默认没有任何空间授权，创建后可在「空间授权」中添加。
             </p>
           </>
         )}
+        <div className="flex items-center justify-between gap-2">
+          <span>{t("bots.writeConfirm")}</span>
+          <Switch
+            label={t("bots.writeConfirm")}
+            checked={writeConfirm}
+            onCheckedChange={setWriteConfirm}
+          />
+        </div>
         {save.isError &&
           !duplicate &&
           !isApiError(save.error, "BOT_OWNER_INVALID") && (

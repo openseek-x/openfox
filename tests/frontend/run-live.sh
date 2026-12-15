@@ -49,7 +49,8 @@ export OPENFOX_LIVE_OTP_CODE
 umask 077
 printf '%s\n' "$OPENFOX_TEST_DATABASE_URL" >"$directory/database-url"
 go build -o "$directory/server" ./cmd/openfox-server
-# 浏览器套件从同一回环 IP 连续登录多个会话，给本次临时服务预留发码额度。
+# 浏览器套件在同一回环 IP 上反复登录同一种子邮箱，只给临时服务预留发码额度。
+OPENFOX_AUTH_EMAIL_DAILY_SENDS=30 \
 OPENFOX_AUTH_EMAIL_REQUEST_PER_IP=30 \
 OPENFOX_ENV=development OPENFOX_SERVER_LISTEN=127.0.0.1:$port \
   OPENFOX_SERVER_PUBLIC_URL=http://127.0.0.1:$port \

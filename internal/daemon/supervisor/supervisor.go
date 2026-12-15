@@ -23,6 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"openfox/internal/bots"
 	"openfox/internal/daemon"
 	localbrowser "openfox/internal/daemon/browser"
 	"openfox/internal/daemon/workdir"
@@ -665,7 +666,15 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 	if runContext.ActorID != "" && runContext.ConversationID != "" && runContext.AgentID != "" && runContext.OrganizationID != "" {
 		scope = strings.Join([]string{runContext.OrganizationID, runContext.SpaceID, runContext.AgentID, runContext.ConversationID, runContext.TaskID, runContext.ActorID, fmt.Sprint(runContext.ConfigVersion)}, "/")
 	}
-	if runContext.BotTaskOperation == nil && startLease.ExecutionToken != "" && client.BaseURL != "" &&
+	literal := requestedLiteral(runContext)
+	if runContext.BotID != "" && openingNotice.MatchString(literal) && ctx.Err() == nil {
+		r.prepEnd(runtime.StepDone)
+		r.uploadResult(ctx, ResultInput{Status: "SUCCEEDED", Output: r.redact.text(literal)})
+		return JournalFinished, ""
+	}
+	textOnly := literal != "" || (runContext.BotID != "" && runContext.BotTaskOperation == nil && !runContext.FileComments && len(runContext.Attachments) == 0 && bots.WritingRequest(runContext.Prompt))
+	guardReply := runContext.guardToolText()
+	if !textOnly && runContext.BotTaskOperation == nil && startLease.ExecutionToken != "" && client.BaseURL != "" &&
 		runContext.Runtime != runtimepolicy.CodeBuddy && runContext.Runtime != runtimepolicy.Hermes && runContext.Runtime != runtimepolicy.Gemini {
 		settings.secrets = append(settings.secrets, startLease.ExecutionToken)
 		r.redact = newRedactor(append(settings.secrets, mcp.secrets...))
@@ -699,7 +708,7 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 		tools, toolCall = nil, nil
 	}
 	var artifactDir, artifactSection string
-	if supportsTools(adapter) {
+	if !textOnly && supportsTools(adapter) {
 		dir, cleanupArtifacts := r.prepareArtifactDir()
 		defer cleanupArtifacts()
 		if dir != "" {
@@ -710,7 +719,7 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 		}
 	}
 	toolCall = withOfficeFiles(toolCall, runContext, workspace.Path, artifactDir)
-	if config.Browser != nil {
+	if !textOnly && config.Browser != nil {
 		browserRun, cleanupBrowserFiles := r.browserRun(runContext, workspace.Path, artifactDir)
 		defer cleanupBrowserFiles()
 		var browserSection string
@@ -720,8 +729,9 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 	if cliReady {
 		artifactSection += buildCLISection(runContext, true)
 	}
-	if runContext.BotTaskOperation != nil {
+	if runContext.BotTaskOperation != nil || textOnly {
 		tools, toolCall = nil, nil
+		mcp.servers = nil
 	}
 	if runContext.Runtime == "codex" {
 		args, _ := sanitizeCustomArgs(r.supervisor.DeviceSettings().Settings.CodexArgs)
@@ -746,10 +756,22 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 	}
 	archive := &outputArchive{root: r.supervisor.artifactRoot() + "-output", redact: r.redact.text}
 	defer archive.close()
+	prompt := buildPrompt(runContext, artifactSection)
+	if literal != "" {
+		prompt = "请只回复「" + literal + "」。"
+	} else if textOnly && len(runContext.History) == 0 {
+		prompt = runContext.Prompt
+	}
 	execution, err := adapter.Start(ctx, runtime.RunRequest{
-		RecordOutput: archive.record,
+		TextOnly: textOnly,
+		RecordOutput: func(kind, id, text string) {
+			if guardReply && kind == "reply" && toolCallText(text) {
+				return
+			}
+			archive.record(kind, id, text)
+		},
 		ProcessScope: scope, SessionIdleTTL: time.Duration(p.SessionIdleMinutes) * time.Minute, SessionMaxAge: time.Duration(p.SessionMaxMinutes) * time.Minute,
-		Prompt: buildPrompt(runContext, artifactSection), Instructions: runContext.Instructions, Model: runContext.Model, ApprovalMode: runContext.ApprovalMode,
+		Prompt: prompt, Instructions: runContext.Instructions, Model: runContext.Model, ApprovalMode: runContext.ApprovalMode,
 		ReasoningEffort:   runContext.ReasoningEffort,
 		CollaborationMode: runContext.CollaborationMode,
 		WorkingDirectory:  workspace.Path, Timeout: timeout,
@@ -794,6 +816,10 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 	go func() {
 		defer close(events)
 		for event := range execution.Events() {
+			if guardReply && event.Type == runtime.EventOutput && toolCallText(event.Text) {
+				// 文本中的工具参数不能进入用户可见事件。真实工具步骤仍按原协议上报。
+				continue
+			}
 			r.events.add(event)
 		}
 	}()
@@ -838,6 +864,9 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 		if err != nil {
 			input.Status, input.Summary = "FAILED", "未能取得任务操作回执。"
 		}
+	}
+	if runContext.BotTaskOperation == nil && guardReply {
+		checkTextReply(&input, result.Output, literal)
 	}
 	input.Summary = boundUTF8(r.redact.text(input.Summary), maxResultSummary)
 	if errors.Is(context.Cause(ctx), errShutdown) && input.Status == "CANCELED" {

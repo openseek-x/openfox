@@ -21,6 +21,8 @@ import {
 import type { OrganizationBot } from "@openfox/api";
 import { useI18n, useT } from "@openfox/i18n";
 import { BotHome } from "./BotHome";
+import { BotAutomations } from "./BotAutomations";
+import { BotPreferences } from "./BotPreferences";
 import { useApi } from "../context";
 import { personName, useOrgPeople, type Person } from "../tasks/queries";
 import {
@@ -457,6 +459,7 @@ function BotDetail({
         ]
       : []),
     { id: "runs", label: t("bots.runs") },
+    { id: "automations", label: t("automations.title") },
     ...(admin ? [{ id: "settings", label: t("bots.settings") }] : []),
   ];
   const tab = tabs.find((item) => item.id === params.get("tab"))?.id ?? "home";
@@ -515,6 +518,14 @@ function BotDetail({
         {tab === "grants" && admin && <BotGrants org={org} id={bot.id} />}{" "}
         {tab === "members" && admin && <BotPeople org={org} id={bot.id} />}{" "}
         {tab === "runs" && <BotRuns org={org} id={bot.id} />}
+        {tab === "automations" && (
+          <BotAutomations
+            name={bot.name}
+            org={org}
+            bot={bot.id}
+            active={bot.status === "active"}
+          />
+        )}
         {tab === "settings" && admin && (
           <section className="space-y-4">
             <h2>基本配置</h2>
@@ -534,6 +545,7 @@ function BotDetail({
                 删除 Bot
               </Button>
             </div>
+            <BotPreferences org={org} bot={bot.id} />
           </section>
         )}
         {[toggle, chat].some((action) => action.isError) && (

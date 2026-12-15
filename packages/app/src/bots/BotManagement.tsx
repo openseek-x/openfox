@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Dialog } from "@openfox/ui";
+import { useT } from "@openfox/i18n";
 import type { BotMembers, BotRun, BotRunFilter } from "@openfox/api";
 import { useApi } from "../context";
 import { useSpaces } from "../agents/queries";
@@ -112,12 +113,19 @@ const stateLabels: Record<string, string> = {
 };
 export const runLabel = (run: BotRun) =>
   stateLabels[run.state.toLowerCase()] ?? run.state;
+export const entryLabels = {
+  dm: "bots.dm",
+  mention: "bots.invocation",
+  summon: "bots.summon",
+  automation: "automations.title",
+} as const;
 const waitLabels: Record<string, string> = {
   bot_space_not_granted: "Bot 未获得该空间授权",
   no_capacity: "正在等待运行容量",
   device_offline: "电脑离线",
 };
 export function BotRuns({ org, id }: Props) {
+  const t = useT();
   const api = useApi(),
     spaces = useSpaces(org),
     people = useOrgPeople(org);
@@ -155,8 +163,11 @@ export function BotRuns({ org, id }: Props) {
           onChange={(event) => update("entry", event.target.value)}
         >
           <option value="">全部入口</option>
-          <option value="dm">私聊</option>
-          <option value="mention">对话提及</option>
+          {Object.entries(entryLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {t(label)}
+            </option>
+          ))}
         </select>
         <select
           aria-label="触发者"
@@ -208,7 +219,7 @@ export function BotRuns({ org, id }: Props) {
           className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-line-subtle py-3 text-left"
           onClick={() => setSelected(run.id)}
         >
-          <strong>{run.entry === "dm" ? "私聊" : "对话提及"}</strong>
+          <strong>{t(entryLabels[run.entry])}</strong>
           <span>{actor(run.actor_id)}</span>
           <span>{runLabel(run)}</span>
           <time>{new Date(run.created_at).toLocaleString()}</time>

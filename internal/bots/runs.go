@@ -57,7 +57,7 @@ func (catalog Catalog) RunDetail(ctx context.Context, tx pgx.Tx, run Run, actor 
 		err = directchat.Authorize(ctx, tx, directID, false)
 	case botID != "":
 		target.Kind, target.BotID = "bot", botID
-		err = catalog.privateChat(ctx, tx, botID, target.ID, false)
+		err = catalog.CheckPrivateChat(ctx, tx, botID, target.ID, false)
 	default:
 		target.Kind = "space"
 		_, err = (conversations.Service{}).Get(ctx, tx, catalog.OrganizationID, target.ID, actor)
@@ -77,7 +77,7 @@ func (catalog Catalog) Runs(ctx context.Context, tx pgx.Tx, botID string, filter
 			return nil, ErrInvalid
 		}
 	}
-	if filter.Entry != "" && filter.Entry != "dm" && filter.Entry != "mention" {
+	if filter.Entry != "" && filter.Entry != "dm" && filter.Entry != "mention" && filter.Entry != "summon" && filter.Entry != "automation" {
 		return nil, ErrInvalid
 	}
 	rows, err := tx.Query(ctx, `SELECT r.id::text,r.actor_id::text,r.conversation_id::text,r.bot_entry,r.state,r.wait_reason,r.created_at,r.started_at,r.finished_at,

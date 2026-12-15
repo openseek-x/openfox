@@ -14,10 +14,11 @@ type Chat struct {
 	Title     string    `json:"title"`
 	Main      bool      `json:"main"`
 	UpdatedAt time.Time `json:"updated_at"`
+	TaskID    string    `json:"task_id,omitempty"`
 	Deleted   bool      `json:"bot_deleted,omitempty"`
 }
 
-func (catalog Catalog) authorizeUse(ctx context.Context, tx pgx.Tx, id string, send bool) error {
+func (catalog Catalog) AuthorizeUse(ctx context.Context, tx pgx.Tx, id string, send bool) error {
 	enabled, err := catalog.Enabled(ctx, tx)
 	if err != nil {
 		return err
@@ -50,12 +51,12 @@ func (catalog Catalog) authorizeUse(ctx context.Context, tx pgx.Tx, id string, s
 }
 
 func (catalog Catalog) Chats(ctx context.Context, tx pgx.Tx, id string) ([]Chat, error) {
-	if err := catalog.authorizeUse(ctx, tx, id, false); err != nil {
+	if err := catalog.AuthorizeUse(ctx, tx, id, false); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `SELECT c.id::text,coalesce(c.title,''),c.bot_main,c.updated_at,b.deleted_at IS NOT NULL
+	rows, err := tx.Query(ctx, `SELECT c.id::text,coalesce(c.title,''),c.bot_main,c.updated_at,coalesce(c.bot_task_id::text,''),b.deleted_at IS NOT NULL
        FROM openfox.conversations c JOIN openfox.bots b ON b.organization_id=c.organization_id AND b.id=c.bot_id
-       WHERE c.organization_id=$1 AND c.bot_id=$2 AND c.owner_user_id=$3 AND c.bot_direct_chat_id IS NULL ORDER BY c.bot_main DESC,c.updated_at DESC,c.id`, catalog.OrganizationID, id, catalog.UserID)
+       WHERE c.organization_id=$1 AND c.bot_id=$2 AND c.owner_user_id=$3 AND c.bot_direct_chat_id IS NULL AND (c.bot_task_id IS NULL OR `+TaskGrantSQL+`) ORDER BY c.bot_main DESC,c.updated_at DESC,c.id`, catalog.OrganizationID, id, catalog.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +65,7 @@ func (catalog Catalog) Chats(ctx context.Context, tx pgx.Tx, id string) ([]Chat,
 
 func (catalog Catalog) CreateChat(ctx context.Context, tx pgx.Tx, id, title string, main bool) (Chat, error) {
 	var chat Chat
-	if err := catalog.authorizeUse(ctx, tx, id, true); err != nil {
+	if err := catalog.AuthorizeUse(ctx, tx, id, true); err != nil {
 		return chat, err
 	}
 	title = strings.TrimSpace(title)

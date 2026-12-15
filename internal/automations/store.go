@@ -23,7 +23,9 @@ SELECT a.id::text, a.space_id::text, a.title, a.prompt, a.assignee_kind, a.assig
 const runSelect = `
 SELECT ar.id::text, ar.automation_id::text, COALESCE(ar.trigger_id::text, ''), ar.trigger_kind, ar.status,
        ar.reason, ar.trigger_title, ar.created_at, COALESCE(ar.conversation_id::text, ''),
-       COALESCE(r.id::text, ''), COALESCE(r.state, ''), r.finished_at, ar.trigger_payload::text
+       COALESCE(r.id::text, ''),
+       CASE WHEN ci.target_bot_id IS NOT NULL AND ci.status='REJECTED' THEN 'FAILED' ELSE COALESCE(r.state, '') END,
+       r.finished_at, ar.trigger_payload::text
   FROM openfox.automation_runs ar
   LEFT JOIN openfox.conversation_inputs ci ON ci.organization_id = ar.organization_id AND ci.message_id = ar.message_id
   LEFT JOIN openfox.runs r ON r.organization_id = ci.organization_id AND r.id = ci.run_id`

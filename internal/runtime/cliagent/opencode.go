@@ -111,6 +111,9 @@ func buildOpenCode(a *Adapter, req runtime.RunRequest, bridge *toolbridge.Server
 	args = append(args, "--", prompt)
 	// 非交互运行无法回答权限请求（OpenCode 会自动拒绝），因此显式放行常用工具，与 Codex 的 workspace-write 对应。
 	env := map[string]string{"OPENCODE_PERMISSION": openCodePermission(req.ApprovalMode)}
+	if req.TextOnly {
+		env["OPENCODE_PERMISSION"] = `{"*":"deny"}`
+	}
 	// OpenCode merges environment, project, home and global configs. Isolate
 	// each source to keep unbound servers out of the CLI, including default runs.
 	servers := map[string]any{}
