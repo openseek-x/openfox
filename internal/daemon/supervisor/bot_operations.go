@@ -16,7 +16,7 @@ var explicitBotCreate = regexp.MustCompile(`^(?:请(?:你|帮我)?|帮我)?(?:�
 var explicitBotComment = regexp.MustCompile(`^(?:请(?:你|帮我)?|帮我)?在[^，。！？；：\s「」“”]{1,80}的任务\s+[a-zA-Z0-9_-]+-\d+\s*(?:中)?(?:实际)?(?:发表|添加|发布|追加)(?:一条)?评论[，,]\s*(?:评论内容(?:是|为)?|内容(?:是|为|[:：]))\s*[:：]?\s*(.*)$`)
 var botFieldValue = regexp.MustCompile(`^(?:「([^」]*)」|“([^”]*)”|《([^》]*)》|"([^"]*)"|([^，,。！？；;\n]+))([。！？；;\n].*)?$`)
 var botResultRequest = regexp.MustCompile(`^(?:创建后|完成后|提交后|然后|最后)?(?:请|告诉我|回复|返回|提交|实际提交|提供|给我)`)
-var botCreateConfirmation = regexp.MustCompile(`^(?:只(?:创建|新建)(?:这一条|一个|一条)[，,]\s*)?(?:按写前确认流程)?(?:请)?等我确认[。.]?$`)
+var botCreateConfirmation = regexp.MustCompile(`^(?:只(?:创建|新建)(?:这一条|一个|一条)[，,]\s*)?(?:按写前确认流程)?(?:请)?等(?:待)?(?:我)?确认[。.]?$`)
 var conditionalBotRequest = regexp.MustCompile(`(?i)不要|取消|不必|不准|禁止|别(?:发|建|创|删|提交)|如果|假设|示例|演示|模拟|如何|怎么|是否|[?？]|\b(if|example|simulate|don't|not|never|how)\b`)
 
 func explicitBotValue(kind, prompt string) (string, bool) {
@@ -29,6 +29,11 @@ func explicitBotValue(kind, prompt string) (string, bool) {
 		return "", false
 	}
 	value := botFieldValue.FindStringSubmatch(match[1])
+	if value == nil && kind == bots.CreateTask {
+		if head, tail, ok := strings.Cut(match[1], "，"); ok && botCreateConfirmation.MatchString(strings.TrimSpace(tail)) {
+			value = botFieldValue.FindStringSubmatch(head)
+		}
+	}
 	if value == nil {
 		field := strings.TrimSpace(match[1])
 		missing := field == "" || strings.TrimLeft(field, "。！？；;") != field

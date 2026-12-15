@@ -35,6 +35,15 @@ func TestBotWritingPreferences(t *testing.T) {
 	}
 }
 
+func TestNoticeNames(t *testing.T) {
+	for _, date := range []string{"2026-12-23", "2026-11-17"} {
+		got := Memory{"回复语言": "英文"}.WritingPrompt("写一条通知，云溪展会开幕日为" + date)
+		if !strings.Contains(got, "云溪") || !strings.Contains(got, "专名逐字保留") {
+			t.Fatal(got)
+		}
+	}
+}
+
 func TestLiteralReply(t *testing.T) {
 	for prompt, want := range map[string]string{
 		"请只回复「V3B63-RM08 已送达」。": "V3B63-RM08 已送达",

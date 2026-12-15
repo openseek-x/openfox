@@ -56,5 +56,5 @@ func (m Memory) WritingPrompt(prompt string) string {
 	if len(dates) > 0 {
 		instruction += "，包含事件名称和日期（" + strings.Join(dates, "、") + "）"
 	}
-	return prompt + "\n\n" + instruction + "，不加解释或标题。"
+	return prompt + "\n\n" + instruction + "，中文专名逐字保留原字，不翻译、不音译，活动类型可翻译，不加解释或标题。"
 }

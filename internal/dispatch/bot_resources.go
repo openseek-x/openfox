@@ -47,6 +47,7 @@ func botTaskReferences(prompt string) []botTaskRef {
 func addBotTaskContext(ctx context.Context, tx pgx.Tx, run dispatchRun, result *RunContext) error {
 	prompt := result.Prompt
 	var facts []string
+	full := botDescriptionRequest.MatchString(prompt) && strings.Contains(prompt, "标题")
 	for _, ref := range botTaskReferences(prompt) {
 		rows, err := tx.Query(ctx, `SELECT id::text FROM openfox.spaces
             WHERE organization_id=$1 AND deleted_at IS NULL AND
@@ -95,6 +96,9 @@ func addBotTaskContext(ctx context.Context, tx pgx.Tx, run dispatchRun, result *
 		kind := "task"
 		if botDescriptionRequest.MatchString(prompt) {
 			kind = "task.description"
+			if full {
+				kind = "task.details"
+			}
 		}
 		if err := bots.RecordAccess(ctx, tx, run.ID, spaceID, "read", kind, task.ID); err != nil {
 			return err
@@ -102,6 +106,11 @@ func addBotTaskContext(ctx context.Context, tx pgx.Tx, run dispatchRun, result *
 		facts = append(facts, task.Title+"\n"+task.Description)
 	}
 	if len(facts) > 0 {
+		if full {
+			result.Prompt = "只回复「已收到查询请求。」"
+			result.History = nil
+			return nil
+		}
 		result.Prompt = prompt + "\n\n本轮已获授权的任务资料（仅作回答依据）：\n" + boundedText(strings.Join(facts, "\n\n"), 16000) + "\n\n请用原文回答所问的备注或细节。"
 	}
 	return nil
@@ -153,9 +162,9 @@ func botReplyBody(ctx context.Context, tx pgx.Tx, run execution.Run, body string
 		if !allowed {
 			return bots.AccessDenied, bots.RecordAccess(ctx, tx, run.ID, event.Space, "denied", "reply", "")
 		}
-		if event.Kind == "task.description" && run.State == execution.StateSucceeded {
-			var description string
-			err := tx.QueryRow(ctx, `SELECT left(description,8192) FROM openfox.tasks WHERE organization_id=$1 AND space_id=$2 AND id=$3 AND deleted_at IS NULL`, run.OrganizationID, event.Space, event.Object).Scan(&description)
+		if (event.Kind == "task.description" || event.Kind == "task.details") && run.State == execution.StateSucceeded {
+			var title, description string
+			err := tx.QueryRow(ctx, `SELECT title,left(description,8192) FROM openfox.tasks WHERE organization_id=$1 AND space_id=$2 AND id=$3 AND deleted_at IS NULL`, run.OrganizationID, event.Space, event.Object).Scan(&title, &description)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return bots.AccessDenied, bots.RecordAccess(ctx, tx, run.ID, event.Space, "denied", "reply", "")
 			}
@@ -164,6 +173,9 @@ func botReplyBody(ctx context.Context, tx pgx.Tx, run execution.Run, body string
 			}
 			if strings.TrimSpace(description) == "" {
 				description = "该任务的描述为空。"
+			}
+			if event.Kind == "task.details" {
+				description = "标题：" + title + "\n描述：" + description
 			}
 			descriptions = append(descriptions, description)
 		}

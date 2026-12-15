@@ -58,7 +58,7 @@ func botDeviceContext(ctx context.Context, tx pgx.Tx, run dispatchRun) (RunConte
 	if err != nil {
 		return RunContext{}, err
 	}
-	if eventTask != "" {
+	if eventTask != "" && botRequestedWrite(result.Prompt) != bots.CreateTask {
 		result.Prompt += "\n触发任务：" + eventTask
 	}
 	// 历史仅带入同一成员明确交给当前 Bot 的输入，涉及空间数据时本轮重新鉴权。
@@ -92,6 +92,11 @@ func botDeviceContext(ctx context.Context, tx pgx.Tx, run dispatchRun) (RunConte
 	}
 	slices.Reverse(result.History)
 	if kind := botRequestedWrite(result.Prompt); kind != "" {
+		if kind == bots.CreateTask && forbidCreation.MatchString(result.Prompt) {
+			result.Prompt = "只回复「未创建任务。」"
+			result.History = nil
+			return result, nil
+		}
 		if len(parts) != 1 {
 			result.Prompt = "请用户分别发送需要执行的任务操作，并明确每次操作的空间和目标。"
 			result.History = nil

@@ -16,6 +16,7 @@ func TestBotWriteScope(t *testing.T) {
 	const update = "请把 A松月库3B63 中 SMA-6 的标题改为「V3B63-更新验证-冬青」，按当前版本 5 提交更新，等我确认。"
 	for _, tt := range []struct{ kind, prompt, method, title string }{
 		{bots.CreateTask, create, "POST", "RW02-青瓦工单3B63"},
+		{bots.CreateTask, "请在松月库新建任务，标题为「白露工单」，等待确认。", "POST", "白露工单"},
 		{bots.CreateTask, "请在样本库新建任务，标题为「新建」。不要修改当前任务。", "POST", "新建"},
 		{bots.CreateTask, "请在样本库新建任务，标题为「新建」。不要修改当前任务。不要创建。", "", ""},
 		{bots.CreateTask, "不要修改当前任务。不要创建新任务，标题为「新建」。", "", ""},
