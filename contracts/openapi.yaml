@@ -32166,7 +32166,7 @@ components:
           type: object
           required: [kind, space_id]
           properties:
-            kind: { type: string, enum: [task.create, task.comment] }
+            kind: { type: string, enum: [task.create, task.update, task.comment] }
             space_id: { type: string, format: uuid }
             task_id: { type: string, format: uuid }
         browser_client_message_ids:

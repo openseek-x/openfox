@@ -22387,7 +22387,7 @@ export interface components {
         DeviceRunContext: {
             bot_task_operation?: {
                 /** @enum {string} */
-                kind: "task.create" | "task.comment";
+                kind: "task.create" | "task.update" | "task.comment";
                 /** Format: uuid */
                 space_id: string;
                 /** Format: uuid */

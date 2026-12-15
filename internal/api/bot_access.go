@@ -159,7 +159,10 @@ func (h *Handler) botDataTransaction(r *http.Request, selection tenancy.Organiza
 			}
 			var botID string
 			var confirm bool
-			if err := inner.QueryRow(ctx, `SELECT b.id::text,b.write_confirm FROM openfox.runs r JOIN openfox.bots b ON b.organization_id=r.organization_id AND b.id=r.bot_id WHERE r.organization_id=$1 AND r.id=$2 AND r.actor_id=$3`, selection.OrganizationID, p.RunScope.RunID, p.UserID).Scan(&botID, &confirm); err != nil {
+			if err := inner.QueryRow(ctx, `SELECT b.id::text,b.write_confirm OR EXISTS (
+                    SELECT 1 FROM openfox.conversation_inputs i
+                    WHERE i.organization_id=r.organization_id AND i.run_id=r.id AND i.body ~ '等我确认([。.]|$)'
+                ) FROM openfox.runs r JOIN openfox.bots b ON b.organization_id=r.organization_id AND b.id=r.bot_id WHERE r.organization_id=$1 AND r.id=$2 AND r.actor_id=$3`, selection.OrganizationID, p.RunScope.RunID, p.UserID).Scan(&botID, &confirm); err != nil {
 				return err
 			}
 			if action == "write" {
@@ -168,7 +171,7 @@ func (h *Handler) botDataTransaction(r *http.Request, selection tenancy.Organiza
 					return bots.ErrInvalid
 				}
 				if r.Method == http.MethodPatch {
-					kind = "task.update"
+					kind = bots.UpdateTask
 				}
 				key := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 				if key == "" && kind == bots.PostComment {

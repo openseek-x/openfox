@@ -39,6 +39,10 @@ func botDeviceContext(ctx context.Context, tx pgx.Tx, run dispatchRun) (RunConte
 	}
 	result.Prompt = strings.Join(parts, "\n\n")
 	if len(parts) == 1 {
+		// 固定文本回复无须展开触发任务内容。授权和最终投递复核仍按来源执行。
+		if bots.LiteralReply(parts[0]) != "" {
+			return result, nil
+		}
 		if _, directive := bots.PreferenceRequest(parts[0]); directive {
 			// 对话声明只由服务端解析，不让声明中夹带的空间原文或操作指令进入运行时。
 			result.Prompt = "请简短回复已收到偏好设置请求。"
@@ -96,7 +100,9 @@ func botDeviceContext(ctx context.Context, tx pgx.Tx, run dispatchRun) (RunConte
 		err := bindBotTaskOperation(ctx, tx, run, kind, &result)
 		return result, err
 	}
-	if err := addBotTaskContext(ctx, tx, run, &result); err != nil {
+	if len(parts) == 1 && eventTask == "" && bots.WritingRequest(result.Prompt) && len(botTaskReferences(result.Prompt)) == 0 {
+		result.Prompt = memory.WritingPrompt(result.Prompt)
+	} else if err := addBotTaskContext(ctx, tx, run, &result); err != nil {
 		return RunContext{}, err
 	}
 	if preference := memory.Instructions(); preference != "" {
