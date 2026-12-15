@@ -105,8 +105,8 @@ func botDeviceContext(ctx context.Context, tx pgx.Tx, run dispatchRun) (RunConte
 		err := bindBotTaskOperation(ctx, tx, run, kind, &result)
 		return result, err
 	}
-	if len(parts) == 1 && eventTask == "" && bots.WritingRequest(result.Prompt) && len(botTaskReferences(result.Prompt)) == 0 {
-		result.Prompt = memory.WritingPrompt(result.Prompt)
+	if prompt, ok := botWritingPrompt(memory, result.Prompt); len(parts) == 1 && eventTask == "" && ok {
+		result.Prompt = prompt
 	} else if err := addBotTaskContext(ctx, tx, run, &result); err != nil {
 		return RunContext{}, err
 	}
@@ -114,6 +114,15 @@ func botDeviceContext(ctx context.Context, tx pgx.Tx, run dispatchRun) (RunConte
 		result.Instructions = strings.TrimSpace(result.Instructions + "\n" + preference)
 	}
 	return result, nil
+}
+
+func botWritingPrompt(memory bots.Memory, prompt string) (string, bool) {
+	if !bots.WritingRequest(prompt) {
+		return "", false
+	}
+	formatted := memory.WritingPrompt(prompt)
+	// 完整通知中的 ISO 日期也能匹配任务编号。
+	return formatted, len(botTaskReferences(bots.WritingReferenceText(prompt))) == 0
 }
 
 const botInvocationScope = `

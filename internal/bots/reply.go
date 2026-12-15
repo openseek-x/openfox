@@ -22,6 +22,10 @@ var calendarDate = regexp.MustCompile(`\b[0-9]{4}(?:年[0-9]{1,2}月[0-9]{1,2}�
 
 var exhibitionOpening = regexp.MustCompile(`^[，,] *(?:告诉同事|通知大家)?([\p{Han}A-Za-z0-9]+)展会的?开幕日(?:期)?(?:是|为|定于) *` + calendarDate.String() + `(?:。请包含完整日期)?。?$`)
 
+func WritingReferenceText(prompt string) string {
+	return calendarDate.ReplaceAllString(prompt, " ")
+}
+
 func WritingRequest(prompt string) bool { return writingRequest.MatchString(strings.TrimSpace(prompt)) }
 
 // WritingPrompt 只格式化供模型撰写正文的副本。持久化输入、任务引用、工具参数均保留原文。

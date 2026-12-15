@@ -667,6 +667,11 @@ func (r *runState) prepareAndRun(ctx context.Context) (string, string) {
 		scope = strings.Join([]string{runContext.OrganizationID, runContext.SpaceID, runContext.AgentID, runContext.ConversationID, runContext.TaskID, runContext.ActorID, fmt.Sprint(runContext.ConfigVersion)}, "/")
 	}
 	literal := requestedLiteral(runContext)
+	if runContext.BotID != "" && openingNotice.MatchString(literal) && ctx.Err() == nil {
+		r.prepEnd(runtime.StepDone)
+		r.uploadResult(ctx, ResultInput{Status: "SUCCEEDED", Output: r.redact.text(literal)})
+		return JournalFinished, ""
+	}
 	textOnly := literal != "" || (runContext.BotID != "" && runContext.BotTaskOperation == nil && !runContext.FileComments && len(runContext.Attachments) == 0 && bots.WritingRequest(runContext.Prompt))
 	guardReply := runContext.guardToolText()
 	if !textOnly && runContext.BotTaskOperation == nil && startLease.ExecutionToken != "" && client.BaseURL != "" &&

@@ -8,6 +8,8 @@ import (
 	"openfox/internal/bots"
 )
 
+var openingNotice = regexp.MustCompile(`^The [\p{Han}A-Za-z0-9]+ exhibition opens on (?:\d{2}/\d{2}/\d{4}|\d{4}-\d{2}-\d{2})\.$`)
+
 // 仅识别明确要求输出固定文本的单次任务。指派后的追问、附件和文件批注仍使用完整任务上下文。
 func requestedLiteral(run RunContext) string {
 	if run.BotTaskOperation != nil || run.FileComments || len(run.Attachments) > 0 {
