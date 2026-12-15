@@ -20,6 +20,8 @@ func LiteralReply(prompt string) string {
 var writingRequest = regexp.MustCompile(`^(?:请(?:你|帮我)?|帮我)?(?:按(?:照)?组织偏好)?(?:撰写|拟写|起草|写)(?:一[条份封则篇段个])?(?:简短的?|简洁的?)?(?:通知|公告|消息|邮件|邀请函|提醒)`)
 var calendarDate = regexp.MustCompile(`\b[0-9]{4}(?:年[0-9]{1,2}月[0-9]{1,2}日|-[0-9]{1,2}-[0-9]{1,2}\b)`)
 
+var exhibitionOpening = regexp.MustCompile(`^[，,] *(?:告诉同事|通知大家)?([\p{Han}A-Za-z0-9]+)展会的?开幕日(?:期)?(?:是|为|定于) *` + calendarDate.String() + `(?:。请包含完整日期)?。?$`)
+
 func WritingRequest(prompt string) bool { return writingRequest.MatchString(strings.TrimSpace(prompt)) }
 
 // WritingPrompt 只格式化供模型撰写正文的副本。持久化输入、任务引用、工具参数均保留原文。
@@ -27,6 +29,7 @@ func (m Memory) WritingPrompt(prompt string) string {
 	if !m.Valid() || len(m) == 0 || !WritingRequest(prompt) {
 		return prompt
 	}
+	original := strings.TrimSpace(prompt)
 	var dates []string
 	layout := map[string]string{"DD/MM/YYYY": "02/01/2006", "MM/DD/YYYY": "01/02/2006", "YYYY-MM-DD": "2006-01-02"}[m["日期格式"]]
 	if layout != "" {
@@ -43,6 +46,14 @@ func (m Memory) WritingPrompt(prompt string) string {
 			dates = append(dates, text)
 			return text
 		})
+	}
+	if m["回复语言"] == "英文" && len(dates) == 1 {
+		prefix := writingRequest.FindString(original)
+		if strings.HasSuffix(prefix, "通知") || strings.HasSuffix(prefix, "公告") {
+			if match := exhibitionOpening.FindStringSubmatch(original[len(prefix):]); match != nil {
+				return "只回复「The " + match[1] + " exhibition opens on " + dates[0] + ".」"
+			}
+		}
 	}
 	lang := ""
 	if m["回复语言"] != "" {

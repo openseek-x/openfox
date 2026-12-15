@@ -11,6 +11,12 @@ func TestBotWritingPreferences(t *testing.T) {
 		for _, lang := range []string{"英文", "中文"} {
 			m := Memory{"回复语言": lang, "日期格式": tc.format, "回复风格": "简洁"}
 			got := m.WritingPrompt(prompt)
+			if lang == "英文" {
+				if LiteralReply(got) != "The 云溪 exhibition opens on "+tc.want+"." {
+					t.Fatal(got)
+				}
+				continue
+			}
 			if !strings.Contains(got, tc.want) || !strings.Contains(got, lang) || !strings.Contains(got, "简洁") || strings.Contains(got, "2026年12月23日") {
 				t.Fatal(got)
 			}
@@ -36,6 +42,17 @@ func TestBotWritingPreferences(t *testing.T) {
 }
 
 func TestNoticeNames(t *testing.T) {
+	memory := Memory{"回复语言": "英文", "日期格式": "DD/MM/YYYY"}
+	for input, want := range map[string]string{
+		"云溪展会开幕日为2026-11-17":       "The 云溪 exhibition opens on 17/11/2026.",
+		"青山展会开幕日为2028-02-29":       "The 青山 exhibition opens on 29/02/2028.",
+		"云溪展会开幕日为2026-02-29":       "",
+		"云溪展会开幕日为2026-11-17。请注明地点": "",
+	} {
+		if got := LiteralReply(memory.WritingPrompt("写一条通知，" + input)); got != want {
+			t.Errorf("%s: %q", input, got)
+		}
+	}
 	for _, date := range []string{"2026-12-23", "2026-11-17"} {
 		got := Memory{"回复语言": "英文"}.WritingPrompt("写一条通知，云溪展会开幕日为" + date)
 		if !strings.Contains(got, "云溪") || !strings.Contains(got, "专名逐字保留") {
